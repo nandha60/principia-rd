@@ -2,7 +2,7 @@
 
 1/ Introducing **principia-rd** (`principia-rd-kernel`): an open-source, cross-platform R&D kernel for scientific agents across Antigravity/Gemini, Codex/ChatGPT Business, and Claude Code/Cowork.
 
-GitHub: [INSERT_GITHUB_URL]
+GitHub: https://github.com/nandha60/principia-rd
 
 2/ Most AI coding setups break down on real R&D: they silently overwrite raw data, hallucinate citations, or collapse competing hypotheses into premature consensus.
 
@@ -30,4 +30,4 @@ GitHub: [INSERT_GITHUB_URL]
 7/ Zero external Python dependencies for the kernel validator (stdlib Python 3.10+).
 
 Clone, inspect, and contribute:
-[INSERT_GITHUB_URL]
+https://github.com/nandha60/principia-rd
