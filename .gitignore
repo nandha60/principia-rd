@@ -2,8 +2,11 @@
 .android/
 .bash_logout
 .bashrc
+.cache/
 .gemini/
+.gitconfig
 .gradle/
+.local/
 .profile
 
 # Python bytecode & caches
