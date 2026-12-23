@@ -1,0 +1,14 @@
+{
+  "claims": [
+    {
+      "claim_id": "q-0001",
+      "doc_id": "10.1016/j.compchemeng.2025.108901",
+      "quote": "Continuous-flow reactor conversion reached 91.4% (95% CI: 89.8\u201393.0%) at 353 K"
+    },
+    {
+      "claim_id": "q-0002",
+      "doc_id": "10.1038/s41591-025-03112-4",
+      "quote": "Heterogeneity dropped to zero across all prospective cohorts with 99% specificity."
+    }
+  ]
+}

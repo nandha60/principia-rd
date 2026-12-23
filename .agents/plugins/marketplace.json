@@ -25,7 +25,8 @@
         "grounded-humanizer-and-linter",
         "publisher-compiler",
         "adversarial-review-board",
-        "workspace-provisioner"
+        "workspace-provisioner",
+        "prisma-s-calibration"
       ]
     }
   ]

@@ -110,6 +110,18 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
             expected_exit=1,
         ),
         CheckSpec(
+            name="verify_quotes (invalid fixture)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/prisma-s-calibration/scripts/verify_quotes.py",
+                "--corpus",
+                "tests/fixtures/quote_corpus.json",
+                "--claims",
+                "tests/fixtures/quote_claims_invalid.json",
+            ),
+            expected_exit=1,
+        ),
+        CheckSpec(
             name="build_platform_bundles",
             cmd=(sys.executable, "scripts/build_platform_bundles.py"),
             expected_exit=0,

@@ -22,6 +22,7 @@
     "../.agents/skills/grounded-humanizer-and-linter",
     "../.agents/skills/publisher-compiler",
     "../.agents/skills/adversarial-review-board",
-    "../.agents/skills/workspace-provisioner"
+    "../.agents/skills/workspace-provisioner",
+    "../.agents/skills/prisma-s-calibration"
   ]
 }

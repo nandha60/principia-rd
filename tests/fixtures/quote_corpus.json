@@ -1,0 +1,14 @@
+{
+  "passages": [
+    {
+      "doc_id": "10.1016/j.compchemeng.2025.108901",
+      "page": 4,
+      "text": "Continuous-flow reactor conversion reached 91.4% (95% CI: 89.8-93.0%) at 353 K across 48 steady-state runs."
+    },
+    {
+      "doc_id": "10.1038/s41591-025-03112-4",
+      "page": 7,
+      "text": "Across 12 prospective cohorts (n = 1,240), heterogeneity remained substantial (I^2 = 68%) under baseline stratification."
+    }
+  ]
+}
