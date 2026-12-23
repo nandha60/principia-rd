@@ -30,7 +30,7 @@ Project memory and evidence ledgers follow **Append / Change-Event (ACE) delta-o
 ## 5. Immutability Invariants
 The following paths are **strictly immutable** once locked:
 - `data/raw/` (all files and subdirectories)
-- `metadata-lock.yaml`
+- `metadata-lock.yaml` and `memory/semantic/metadata-lock.yaml`
 
 No agent, skill, hook, or automated script may create, modify, overwrite, rename, or delete locked immutable artifacts. Any attempt to mutate these paths must be blocked by the `PreToolUse` immutable-path guard (`scripts/validate_kernel.py --guard-immutable`).
 

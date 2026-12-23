@@ -16,6 +16,7 @@ architecture:
     - "Nano"
   memory_mode: "ace-delta-only"
   evidence_ledger_path: "evidence/ledger.json"
+  delta_ledger_path: "memory/semantic/evidence-ledger.jsonl"
 
 provenance:
   allowed_deliverable_tiers:
@@ -30,6 +31,7 @@ immutability:
   locked_paths:
     - "data/raw/"
     - "metadata-lock.yaml"
+    - "memory/semantic/metadata-lock.yaml"
   enforce_guard: true
 
 citations:

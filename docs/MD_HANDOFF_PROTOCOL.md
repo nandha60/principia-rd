@@ -4,12 +4,12 @@
 Keep human-facing reasoning legible and author-controlled using stage-named `.md` handoff documents, while converting cleanly into deterministic JSON/CSV envelopes for `Nano` verification gates.
 
 ## 1. Stage-Prefixed `.md` Naming & YAML Frontmatter
-Every stage handoff brief MUST use one of the five canonical stage prefixes followed by a run/topic slug:
-- `evidence-brief-<slug>.md`: Synthesized `T1`–`T4` findings, exact quotes, and explicit evidence gaps.
-- `problem-options-<slug>.md`: Candidate research problem combinations (single, paired, or composite bottlenecks) prepared for author selection.
-- `citation-audit-<slug>.md`: Dedicated citation/DOI/quote verification notes produced by a narrow citation sub-agent.
-- `interpretation-memo-<slug>.md`: Bounded analytical interpretation notes produced by a narrow interpretation sub-agent without rewriting author prose.
-- `rebuttal-delta-<slug>.md`: Targeted revision-delta responses tied to Adversarial Review Board blockers.
+Every stage handoff brief MUST use one of the five canonical stage tokens, optionally preceded by a numeric ordering prefix (`(?:\d+[_-])?`) and followed by a `-` or `_` delimiter and slug (e.g., `evidence-brief-0001.md` or `01_evidence-brief_sim.md`):
+- `evidence-brief[-_]<slug>.md`: Synthesized `T1`–`T4` findings, exact quotes, and explicit evidence gaps.
+- `problem-options[-_]<slug>.md`: Candidate research problem combinations (single, paired, or composite bottlenecks) prepared for author selection.
+- `citation-audit[-_]<slug>.md`: Dedicated citation/DOI/quote verification notes produced by a narrow citation sub-agent.
+- `interpretation-memo[-_]<slug>.md`: Bounded analytical interpretation notes produced by a narrow interpretation sub-agent without rewriting author prose.
+- `rebuttal-delta[-_]<slug>.md`: Targeted revision-delta responses tied to Adversarial Review Board blockers.
 
 ### Required YAML Frontmatter
 ```yaml

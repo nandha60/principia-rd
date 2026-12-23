@@ -15,6 +15,7 @@ CANONICAL_PLUGIN_NAME = "principia-rd-kernel"
 IMMUTABLE_PATH_PATTERNS = (
     re.compile(r"(^|/|\\)data(/|\\)raw(/|\\|$)"),
     re.compile(r"(^|/|\\)metadata-lock\.yaml$"),
+    re.compile(r"(^|/|\\)memory(/|\\)semantic(/|\\)metadata-lock\.yaml$"),
 )
 MUTATING_SHELL_PATTERNS = (
     re.compile(r"(^|\s)(rm|mv|cp|tee|touch|truncate|chmod|chown|ln|dd|install)\b"),
@@ -77,6 +78,7 @@ def validate_kernel(root: Path) -> list[str]:
         "ACE",
         "data/raw/",
         "metadata-lock.yaml",
+        "memory/semantic/metadata-lock.yaml",
         "Pandoc",
         "Mendeley",
         "Zotero",
@@ -159,7 +161,13 @@ def validate_kernel(root: Path) -> list[str]:
 
     # 6. Validate YAML templates (stdlib structural check)
     manifest_yaml = (root / "schemas/manifest.template.yaml").read_text(encoding="utf-8")
-    for required_line in ("schema_version:", "kernel_name:", "data/raw/", "metadata-lock.yaml"):
+    for required_line in (
+        "schema_version:",
+        "kernel_name:",
+        "data/raw/",
+        "metadata-lock.yaml",
+        "memory/semantic/metadata-lock.yaml",
+    ):
         if required_line not in manifest_yaml:
             errors.append(f"schemas/manifest.template.yaml missing '{required_line}'")
 

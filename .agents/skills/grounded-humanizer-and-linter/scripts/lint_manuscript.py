@@ -52,7 +52,7 @@ def _normalize_target(raw: str) -> str:
 
 
 def _is_acronym_defined_before_or_at(text: str, acronym: str, pos: int) -> bool:
-    window = text[: min(len(text), pos + len(acronym) + 80)]
+    window = text[: min(len(text), pos + len(acronym) + 80)].replace("`", "")
     # Pattern 1: "Some Expansion (ACRONYM)"
     if re.search(rf"[A-Za-z][A-Za-z0-9\-\s]{{2,}}\(\s*{re.escape(acronym)}\s*\)", window):
         return True
@@ -111,6 +111,11 @@ def main(argv: list[str] | None = None) -> int:
         default="",
         help="Comma-separated declared targets (e.g. Fig.1,Table.1,Section.2).",
     )
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Exit 1 on warnings (undefined acronyms or AI-slop phrases) as well as errors.",
+    )
     args = parser.parse_args(argv)
 
     if not args.input.is_file():
@@ -127,7 +132,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: {e}", file=sys.stderr)
 
     print(json.dumps(result, indent=2))
-    return 1 if result["errors"] else 0
+    if result["errors"] or (args.strict and result["warnings"]):
+        return 1
+    return 0
 
 
 if __name__ == "__main__":

@@ -16,6 +16,8 @@ SCAFFOLD_DIRS = (
     "data/raw",
     "data/extracted",
     "data/analyzed",
+    "evidence",
+    "handoffs",
     "memory/semantic",
     "memory/working",
     "state",
@@ -26,9 +28,55 @@ SCAFFOLD_DIRS = (
     "dist",
 )
 
+DISCIPLINE_ALIASES = {
+    "agricultural-nanobiotechnology": "interdisciplinary-bridging",
+    "nanobiotechnology": "interdisciplinary-bridging",
+    "agritech": "interdisciplinary-bridging",
+    "biomedical": "life-medical",
+    "clinical": "life-medical",
+    "chemistry": "materials-chemical",
+    "materials": "materials-chemical",
+    "engineering": "physical-engineering",
+    "physics": "physical-engineering",
+    "ai": "computational-ai",
+    "ml": "computational-ai",
+    "social": "social-behavioral",
+    "general-rd": "interdisciplinary-bridging",
+}
+
 
 def repo_root() -> Path:
     return Path(__file__).resolve().parent.parent
+
+
+def load_known_discipline_profiles(root: Path) -> set[str]:
+    profiles_path = (
+        root / ".agents/skills/discipline-lens-adapter/references/discipline-profiles.yaml"
+    )
+    if not profiles_path.is_file():
+        return set()
+    known: set[str] = set()
+    in_profiles = False
+    for line in profiles_path.read_text(encoding="utf-8").splitlines():
+        if line.strip() == "profiles:":
+            in_profiles = True
+            continue
+        if in_profiles:
+            m = re.match(r"^  ([a-z0-9-]+):\s*$", line)
+            if m:
+                known.add(m.group(1))
+    return known
+
+
+def resolve_discipline_profile(root: Path, raw_discipline: str) -> tuple[str, bool]:
+    slug = raw_discipline.strip().lower()
+    known = load_known_discipline_profiles(root)
+    if slug in known:
+        return slug, False
+    mapped = DISCIPLINE_ALIASES.get(slug, "interdisciplinary-bridging")
+    if known and mapped not in known:
+        mapped = sorted(known)[0]
+    return mapped, True
 
 
 def render_manifest(
@@ -36,6 +84,7 @@ def render_manifest(
     slug: str,
     article_type: str,
     discipline: str,
+    discipline_profile: str,
     created_at: str,
 ) -> str:
     text = template_text
@@ -55,7 +104,7 @@ def render_manifest(
     )
     text = re.sub(
         r'^(\s*domain:\s*).*$',
-        rf'\1"{discipline}"',
+        rf'\1"{discipline_profile}"',
         text,
         count=1,
         flags=re.MULTILINE,
@@ -72,6 +121,7 @@ def render_manifest(
         f'  project_id: "{slug}"\n'
         f'  article_type: "{article_type}"\n'
         f'  discipline: "{discipline}"\n'
+        f'  discipline_profile: "{discipline_profile}"\n'
     )
     text = re.sub(
         r'(^\s*domain:\s*".*"\n)',
@@ -102,6 +152,13 @@ def provision_workspace(
     if not manifest_tpl.is_file() or not connectors_tpl.is_file():
         raise FileNotFoundError("Kernel schema templates not found under schemas/.")
 
+    discipline_profile, aliased = resolve_discipline_profile(root, discipline)
+    if aliased:
+        print(
+            f"NOTE: Custom discipline '{discipline}' mapped to profile '{discipline_profile}'.",
+            file=sys.stderr,
+        )
+
     resolved_base = base_dir if base_dir.is_absolute() else (root / base_dir)
     target_dir = resolved_base / slug
 
@@ -119,6 +176,7 @@ def provision_workspace(
         slug=slug,
         article_type=article_type,
         discipline=discipline,
+        discipline_profile=discipline_profile,
         created_at=now_iso,
     )
     (target_dir / "manifest.yaml").write_text(manifest_content, encoding="utf-8")
@@ -127,6 +185,10 @@ def provision_workspace(
     )
 
     (target_dir / "data/raw/.gitkeep").write_text("", encoding="utf-8")
+    (target_dir / "evidence/ledger.json").write_text(
+        '{\n  "ledgerVersion": "0.1.0",\n  "projectId": "' + slug + '",\n  "entries": []\n}\n',
+        encoding="utf-8",
+    )
     (target_dir / "memory/semantic/evidence-ledger.jsonl").write_text("", encoding="utf-8")
     (target_dir / "state/handoff_queue.jsonl").write_text("", encoding="utf-8")
     (target_dir / "requests/author_pdf_queue.csv").write_text(
@@ -137,7 +199,7 @@ def provision_workspace(
         f"# ACTIVE_RESUME — {slug}\n\n"
         f"- **Project ID**: `{slug}`\n"
         f"- **Article Type**: `{article_type}`\n"
-        f"- **Discipline**: `{discipline}`\n"
+        f"- **Discipline**: `{discipline}` (profile: `{discipline_profile}`)\n"
         f"- **Initialized (UTC)**: `{now_iso}`\n",
         encoding="utf-8",
     )
