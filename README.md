@@ -22,10 +22,23 @@ Every claim in `evidence/ledger.json` (`schemas/evidence-ledger.schema.json`) ca
 - **Tier A (Free / Open-Access)**: Local Python 3.10+ stdlib toolchain, SQLite FTS5/BM25 (`scripts/corpus_search.py`), Pandoc citekeys (`[@authorYYYYkeyword]`), OpenAlex, Unpaywall, PubMed, and Europe PMC.
 - **Tier B (Opt-In Institutional / Licensed)**: `mcp_config.json` and `schemas/connectors.template.yaml` ship with `consensus`, `google-drive`, `zotero`, and `mendeley` disabled by default (`disabled: true` / `enabled: false`). Scopus/WoS, Elsevier LeapSpace, Consensus, and Elicit exports merge cleanly via `external-tool-ingestor` with strict `T3`/`T4` separation.
 
+## Choose Your Pillar
+All three AI platforms execute the same canonical `SKILL.md` bundles under `.agents/skills/` and the same `AGENTS.md` kernel constitution:
+
+| Pillar | Runtime & Surface | Manifest / Entrypoint | Adapter Guide | Shared Skill Bundles |
+| --- | --- | --- | --- | --- |
+| **Google** | Antigravity + Gemini / NotebookLM | `plugin.json` + `dist/gemini-app-bundles/` | [adapters/google/orchestration-guide.md](adapters/google/orchestration-guide.md) | `.agents/skills/*/SKILL.md` |
+| **OpenAI** | Codex + ChatGPT Business | `.agents/plugins/marketplace.json` | [adapters/openai/codex-cloud-and-projects.md](adapters/openai/codex-cloud-and-projects.md) | `.agents/skills/*/SKILL.md` |
+| **Anthropic** | Claude Code + Cowork / apps | `.claude-plugin/plugin.json` & `marketplace.json` | [adapters/claude/cowork-and-hooks-guide.md](adapters/claude/cowork-and-hooks-guide.md) | `.agents/skills/*/SKILL.md` |
+
 ## Cross-Platform Install Paths
 - **Google Antigravity / Gemini**: Load root `plugin.json` (`principia-rd-kernel`) and `adapters/google/orchestration-guide.md`, or upload the `<40`-file ZIP bundle built in `dist/gemini-app-bundles/` via `scripts/build_platform_bundles.py`.
 - **OpenAI Codex / ChatGPT Business**: Register via `.agents/plugins/marketplace.json` and follow `adapters/openai/codex-cloud-and-projects.md` (with `scripts/corpus_search.py` for local PDF/text passage retrieval).
 - **Claude Code / Cowork**: Install via `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`; configure hooks in `hooks.json` and read-only Review Board profiles via `adapters/claude/cowork-and-hooks-guide.md`.
+
+## Data Sovereignty & Private Workspaces
+- Workspaces are provisioned on demand under gitignored `workspace/<project_slug>/` via `python3 scripts/init_workspace.py`.
+- See [docs/DATA_SOVEREIGNTY.md](docs/DATA_SOVEREIGNTY.md) for local-first defaults, zero third-party retention, licensing boundaries, and secret hygiene.
 
 ## Quickstart
 ```bash
@@ -35,7 +48,10 @@ python3 scripts/validate_kernel.py
 # 2. Run the full deterministic check suite
 python3 scripts/run_all_checks.py
 
-# 3. Build <40-file Gemini upload bundles
+# 3. Provision an isolated private workspace
+python3 scripts/init_workspace.py --slug my-study-slug
+
+# 4. Build <40-file Gemini upload bundles
 python3 scripts/build_platform_bundles.py
 ```
 
