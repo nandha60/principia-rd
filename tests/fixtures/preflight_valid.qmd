@@ -1,0 +1,24 @@
+---
+title: "Droplet Stability of Botanical Nanoemulsions"
+format:
+  ieee-pdf:
+    keep-tex: true
+---
+
+# Title
+
+## Abstract
+Alginate-coated neem oil-in-water nanoemulsions maintained droplet sizes near 68.4 nm over 60 days at 25 C [@neem2024stability]. Unmodified pungam formulations drifted under accelerated storage [@pungam2025blend].
+
+## Introduction
+Botanical nanoemulsions improve dispersion uniformity for foliar applications [@neem2024stability].
+
+### Stabilization Mechanisms
+Anionic biopolymer shells add steric-electrostatic barriers against Ostwald ripening [@pungam2025blend].
+
+![Droplet diameter drift over 60 days across coated and uncoated nanoemulsions](figures/stability.png)
+
+| Formulation | n | Mean Drift (%) |
+| --- | ---: | ---: |
+| Coated Neem | 18 | 8.5 |
+| Uncoated Pungam | 12 | 34.2 |

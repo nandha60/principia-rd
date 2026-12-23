@@ -38,3 +38,6 @@ python3 .agents/skills/adversarial-review-board/scripts/score_review_gate.py \
 For every blocker or axis `< 7.0`:
 - Record a structured rebuttal row (`blocker_id`, `axis`, `reviewer_critique`, `author_response`, `evidence_delta_ref`, `verification_status: resolved | open`).
 - On re-review, verify only the targeted revision delta and re-run `score_review_gate.py` until verdict is `PASS`.
+
+## 5. Dual-Model Critique & Journal-Fit Rubric (`references/cross-pillar-critique.md`)
+Follow `references/cross-pillar-critique.md` for strictly read-only `Model A` vs. `Model B` diff triage (separating consensus defects from single-model flags) and non-ghostwriting journal-fit scope matching against target venue profiles.

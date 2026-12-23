@@ -14,6 +14,12 @@ templates:
     quarto_format: "elsevier-pdf"
     docx_reference: "clean-elsevier.docx"
     csl: "elsevier-with-titles.csl"
+    preflight_limits:
+      max_words: 8000
+      max_abstract_words: 250
+      max_references: 80
+      max_figures: 8
+      max_tables: 6
     yaml_frontmatter:
       format:
         elsevier-pdf:
@@ -25,6 +31,12 @@ templates:
     quarto_format: "sn-article-pdf"
     docx_reference: "clean-springer.docx"
     csl: "springer-basic-author-date.csl"
+    preflight_limits:
+      max_words: 8000
+      max_abstract_words: 250
+      max_references: 80
+      max_figures: 8
+      max_tables: 6
     yaml_frontmatter:
       format:
         pdf:
@@ -36,6 +48,12 @@ templates:
     quarto_format: "pdf"
     docx_reference: "clean-wiley.docx"
     csl: "wiley-vch.csl"
+    preflight_limits:
+      max_words: 7500
+      max_abstract_words: 250
+      max_references: 75
+      max_figures: 8
+      max_tables: 6
     yaml_frontmatter:
       format:
         docx:
@@ -45,6 +63,12 @@ templates:
     quarto_format: "ieee-pdf"
     docx_reference: "clean-ieee.docx"
     csl: "ieee.csl"
+    preflight_limits:
+      max_words: 6000
+      max_abstract_words: 200
+      max_references: 50
+      max_figures: 8
+      max_tables: 5
     yaml_frontmatter:
       format:
         ieee-pdf:
@@ -54,6 +78,12 @@ templates:
     quarto_format: "acs-pdf"
     docx_reference: "clean-acs.docx"
     csl: "american-chemical-society.csl"
+    preflight_limits:
+      max_words: 7000
+      max_abstract_words: 250
+      max_references: 70
+      max_figures: 8
+      max_tables: 5
     yaml_frontmatter:
       format:
         acs-pdf:
@@ -65,6 +95,12 @@ templates:
     quarto_format: "plos-pdf"
     docx_reference: "clean-plos.docx"
     csl: "plos.csl"
+    preflight_limits:
+      max_words: 9000
+      max_abstract_words: 300
+      max_references: 90
+      max_figures: 10
+      max_tables: 6
     yaml_frontmatter:
       format:
         plos-pdf:
@@ -74,6 +110,12 @@ templates:
     quarto_format: "mdpi-pdf"
     docx_reference: "clean-mdpi.docx"
     csl: "mdpi.csl"
+    preflight_limits:
+      max_words: 10000
+      max_abstract_words: 250
+      max_references: 100
+      max_figures: 10
+      max_tables: 8
     yaml_frontmatter:
       format:
         mdpi-pdf:
@@ -83,6 +125,12 @@ templates:
     quarto_format: "book"
     docx_reference: "clean-thesis.docx"
     csl: "chicago-author-date.csl"
+    preflight_limits:
+      max_words: 80000
+      max_abstract_words: 500
+      max_references: 500
+      max_figures: 80
+      max_tables: 40
     late_binding_notes:
       - "Maintain chapter-level .qmd files linked to a single master references/library.bib."
       - "Export clean .docx per chapter or compiled book before Mendeley/Zotero late binding."
