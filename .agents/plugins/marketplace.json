@@ -24,7 +24,8 @@
         "contradiction-and-reconciler",
         "grounded-humanizer-and-linter",
         "publisher-compiler",
-        "adversarial-review-board"
+        "adversarial-review-board",
+        "workspace-provisioner"
       ]
     }
   ]

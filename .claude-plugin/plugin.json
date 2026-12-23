@@ -21,6 +21,7 @@
     "../.agents/skills/contradiction-and-reconciler",
     "../.agents/skills/grounded-humanizer-and-linter",
     "../.agents/skills/publisher-compiler",
-    "../.agents/skills/adversarial-review-board"
+    "../.agents/skills/adversarial-review-board",
+    "../.agents/skills/workspace-provisioner"
   ]
 }

@@ -17,3 +17,6 @@ __pycache__/
 # Release-only Gemini upload bundles & runtime queues
 dist/gemini-app-bundles/*.zip
 requests/*.csv
+
+# User-private active R&D workspaces & manuscripts
+workspace/
