@@ -122,6 +122,26 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
             expected_exit=1,
         ),
         CheckSpec(
+            name="check_effect_parity (valid)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/stats-meta-reconciler/scripts/check_effect_parity.py",
+                "--input",
+                "tests/fixtures/stats_parity_valid.json",
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="check_effect_parity (invalid)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/stats-meta-reconciler/scripts/check_effect_parity.py",
+                "--input",
+                "tests/fixtures/stats_parity_invalid.json",
+            ),
+            expected_exit=1,
+        ),
+        CheckSpec(
             name="build_platform_bundles",
             cmd=(sys.executable, "scripts/build_platform_bundles.py"),
             expected_exit=0,

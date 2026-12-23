@@ -25,6 +25,7 @@
     "./.agents/skills/publisher-compiler",
     "./.agents/skills/adversarial-review-board",
     "./.agents/skills/workspace-provisioner",
-    "./.agents/skills/prisma-s-calibration"
+    "./.agents/skills/prisma-s-calibration",
+    "./.agents/skills/stats-meta-reconciler"
   ]
 }

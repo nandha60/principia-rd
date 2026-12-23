@@ -1,0 +1,89 @@
+# Principia R&D Quarto & Publisher Profile Templates
+schema_version: "0.1.0"
+
+quarto_defaults:
+  bibliography: "references/library.bib"
+  cite_method: "citeproc"
+  draft_citekeys: "pandoc-citekey"
+  late_binding_note: >
+    Draft and render clean .docx/.pdf/.tex using Pandoc citekeys ([@authorYYYYkeyword]).
+    Defer Mendeley Cite or Zotero field-code binding until final human assembly.
+
+templates:
+  elsevier:
+    quarto_format: "elsevier-pdf"
+    docx_reference: "clean-elsevier.docx"
+    csl: "elsevier-with-titles.csl"
+    yaml_frontmatter:
+      format:
+        elsevier-pdf:
+          keep-tex: true
+        docx:
+          toc: false
+
+  springer-nature:
+    quarto_format: "sn-article-pdf"
+    docx_reference: "clean-springer.docx"
+    csl: "springer-basic-author-date.csl"
+    yaml_frontmatter:
+      format:
+        pdf:
+          documentclass: "sn-jnl"
+        docx:
+          toc: false
+
+  wiley:
+    quarto_format: "pdf"
+    docx_reference: "clean-wiley.docx"
+    csl: "wiley-vch.csl"
+    yaml_frontmatter:
+      format:
+        docx:
+          number-sections: true
+
+  ieee:
+    quarto_format: "ieee-pdf"
+    docx_reference: "clean-ieee.docx"
+    csl: "ieee.csl"
+    yaml_frontmatter:
+      format:
+        ieee-pdf:
+          keep-tex: true
+
+  acs:
+    quarto_format: "acs-pdf"
+    docx_reference: "clean-acs.docx"
+    csl: "american-chemical-society.csl"
+    yaml_frontmatter:
+      format:
+        acs-pdf:
+          keep-tex: true
+        docx:
+          toc: false
+
+  plos:
+    quarto_format: "plos-pdf"
+    docx_reference: "clean-plos.docx"
+    csl: "plos.csl"
+    yaml_frontmatter:
+      format:
+        plos-pdf:
+          keep-tex: true
+
+  mdpi:
+    quarto_format: "mdpi-pdf"
+    docx_reference: "clean-mdpi.docx"
+    csl: "mdpi.csl"
+    yaml_frontmatter:
+      format:
+        mdpi-pdf:
+          keep-tex: true
+
+  phd-thesis:
+    quarto_format: "book"
+    docx_reference: "clean-thesis.docx"
+    csl: "chicago-author-date.csl"
+    late_binding_notes:
+      - "Maintain chapter-level .qmd files linked to a single master references/library.bib."
+      - "Export clean .docx per chapter or compiled book before Mendeley/Zotero late binding."
+      - "Preserve institutional front-matter (abstract, acknowledgements, ethics/AI disclosure)."

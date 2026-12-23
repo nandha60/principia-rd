@@ -26,7 +26,8 @@
         "publisher-compiler",
         "adversarial-review-board",
         "workspace-provisioner",
-        "prisma-s-calibration"
+        "prisma-s-calibration",
+        "stats-meta-reconciler"
       ]
     }
   ]

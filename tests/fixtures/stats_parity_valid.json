@@ -1,0 +1,50 @@
+{
+  "canonical": {
+    "total_n": 1240,
+    "subgroups": {
+      "cohort_a": {
+        "n": 740,
+        "effect": 1.42,
+        "ci_low": 1.18,
+        "ci_high": 1.71,
+        "provenance_tier": "T2_FULLTEXT_LOCAL"
+      },
+      "cohort_b": {
+        "n": 500,
+        "effect": 1.25,
+        "ci_low": 1.02,
+        "ci_high": 1.53,
+        "provenance_tier": "T3_LICENSED_FULLTEXT_EXTRACT"
+      }
+    },
+    "pooled": {
+      "n": 1240,
+      "effect": 1.35,
+      "ci_low": 1.17,
+      "ci_high": 1.56
+    }
+  },
+  "reported": {
+    "total_n": 1240,
+    "subgroups": {
+      "cohort_a": {
+        "n": 740,
+        "effect": 1.42,
+        "ci_low": 1.18,
+        "ci_high": 1.71
+      },
+      "cohort_b": {
+        "n": 500,
+        "effect": 1.25,
+        "ci_low": 1.02,
+        "ci_high": 1.53
+      }
+    },
+    "pooled": {
+      "n": 1240,
+      "effect": 1.35,
+      "ci_low": 1.17,
+      "ci_high": 1.56
+    }
+  }
+}
