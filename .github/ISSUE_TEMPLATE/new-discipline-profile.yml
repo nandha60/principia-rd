@@ -1,0 +1,51 @@
+name: New Discipline Profile / Lens Proposal
+description: Propose a new scientific or R&D discipline profile in discipline-lens-adapter.
+title: "[Discipline]: <discipline-slug>"
+labels: ["discipline-lens", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Propose a new reporting and verification profile for `.agents/skills/discipline-lens-adapter/references/discipline-profiles.yaml`.
+  - type: input
+    id: discipline_slug
+    attributes:
+      label: Discipline Profile Slug & Label
+      description: Lowercase kebab-case profile key and human-readable label.
+      placeholder: "e.g., clinical-trials / geosciences-remote-sensing"
+    validations:
+      required: true
+  - type: textarea
+    id: reporting_standards
+    attributes:
+      label: Authoritative Reporting Standards & Units
+      description: List peer-reviewed/ISO reporting checklists (e.g., CONSORT, GUM, IUPAC) and primary SI/domain units.
+    validations:
+      required: true
+  - type: textarea
+    id: manifest_registration
+    attributes:
+      label: Manifest & Profile Registration
+      description: Confirm target keys in `references/discipline-profiles.yaml`, `schemas/manifest.template.yaml` (`project.domain`), and cross-platform manifest sync (`plugin.json`, `.agents/plugins/marketplace.json`, `.claude-plugin/plugin.json`).
+    validations:
+      required: true
+  - type: textarea
+    id: stdlib_checks
+    attributes:
+      label: Zero-Dependency Stdlib Verification Note
+      description: Describe any deterministic checks needed and confirm compatibility with Python 3.10+ stdlib (`scripts/run_all_checks.py`) without external packages.
+    validations:
+      required: true
+  - type: checkboxes
+    id: compliance_checks
+    attributes:
+      label: Sovereignty, Licensing & Provenance Checks
+      options:
+        - label: Profile enforces `T1`-`T4` provenance (`T5` prohibited) and `T4` methodology blocking (`docs/DATA_SOVEREIGNTY.md`).
+          required: true
+        - label: Profile respects OA/institutional licensing boundaries and excludes PII/PHI or dual-use content.
+          required: true
+        - label: No private datasets, institutional secrets, or raw files (`data/raw/`) are included in the proposal.
+          required: true
+        - label: Confirmed `python3 scripts/run_all_checks.py` passes with exit code 0.
+          required: true

@@ -1,0 +1,45 @@
+name: New Platform Adapter Proposal
+description: Propose a cross-platform adapter under adapters/<platform>/ while preserving principia-rd-kernel parity.
+title: "[Adapter]: <platform-name>"
+labels: ["adapter", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Propose a new runtime or IDE adapter for `principia-rd-kernel`. All kernel validators must remain zero-dependency Python 3.10+ stdlib.
+  - type: input
+    id: platform_name
+    attributes:
+      label: Target Platform / Runtime
+      description: Name of the runtime, CLI, or workspace host (e.g., adapters/<platform>/).
+      placeholder: "e.g., cursor / windsurf / local-ollama"
+    validations:
+      required: true
+  - type: textarea
+    id: manifest_registration
+    attributes:
+      label: Manifest Registration & Hook Mapping
+      description: Specify how the adapter maps to `plugin.json`, `.agents/plugins/marketplace.json`, `.claude-plugin/plugin.json`, and `hooks.json` (`SessionStart` + `PreToolUse` immutable-path guard).
+      placeholder: "Detail canonical `principia-rd-kernel` manifest fields and hook wiring..."
+    validations:
+      required: true
+  - type: textarea
+    id: stdlib_plan
+    attributes:
+      label: Zero-Dependency Stdlib Compatibility
+      description: Confirm any helper scripts use Python 3.10+ stdlib only (no third-party pip dependencies) and integrate cleanly with `scripts/validate_kernel.py` and `scripts/run_all_checks.py`.
+    validations:
+      required: true
+  - type: checkboxes
+    id: sovereignty_checks
+    attributes:
+      label: Sovereignty, Licensing & Kernel Checks
+      options:
+        - label: Adapter defaults to local-first execution with zero third-party data retention (`docs/DATA_SOVEREIGNTY.md`).
+          required: true
+        - label: Optional external connectors ship disabled by default (`disabled: true` / `enabled: false`) with zero embedded secrets.
+          required: true
+        - label: Immutable paths (`data/raw/`, `metadata-lock.yaml`) remain guarded via `PreToolUse`.
+          required: true
+        - label: Verified `python3 scripts/run_all_checks.py` exits with code 0.
+          required: true

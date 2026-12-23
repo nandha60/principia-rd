@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Data Sovereignty, Licensing & Secret Hygiene Policy
+    url: https://github.com/nandha60/principia-rd/blob/main/docs/DATA_SOVEREIGNTY.md
+    about: Review local-first defaults, zero third-party retention, OA/licensing boundaries, and secret hygiene before opening an issue or PR.

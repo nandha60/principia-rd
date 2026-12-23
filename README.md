@@ -55,4 +55,9 @@ python3 scripts/init_workspace.py --slug my-study-slug
 python3 scripts/build_platform_bundles.py
 ```
 
+## Contributing Adapters & Lenses
+- Propose a new runtime adapter using [.github/ISSUE_TEMPLATE/new-platform-adapter.yml](.github/ISSUE_TEMPLATE/new-platform-adapter.yml).
+- Propose a new discipline reporting profile using [.github/ISSUE_TEMPLATE/new-discipline-profile.yml](.github/ISSUE_TEMPLATE/new-discipline-profile.yml).
+- All proposals must adhere to [docs/DATA_SOVEREIGNTY.md](docs/DATA_SOVEREIGNTY.md), zero-dependency Python 3.10+ stdlib checks, and cross-platform manifest parity (`plugin.json`, `.agents/plugins/marketplace.json`, `.claude-plugin/plugin.json`).
+
 See [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) before opening pull requests.
