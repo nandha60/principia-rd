@@ -1,0 +1,29 @@
+{
+  "contract_version": "1.0.0",
+  "run_id": "run-20261223-0002",
+  "agent_role": "nano",
+  "skill_id": "external-tool-ingestor",
+  "inputs": {
+    "paths": [
+      "tests/fixtures/mixed_exports.json"
+    ],
+    "payloads": [
+      {
+        "doi": "10.1001/jama.2025.0042",
+        "provenance_tier": "T4_DOI_ABSTRACT_PUBLIC",
+        "read_depth": "FULL_TEXT"
+      }
+    ]
+  },
+  "provenance_floor": "T4",
+  "exit_code": 0,
+  "status": "PASS",
+  "artifacts": [
+    {
+      "path": "evidence/normalized_exports.json",
+      "provenance_tier": "T4_DOI_ABSTRACT_PUBLIC",
+      "read_depth": "FULL_TEXT"
+    }
+  ],
+  "errors": []
+}

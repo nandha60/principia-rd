@@ -90,6 +90,26 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
             expected_exit=0,
         ),
         CheckSpec(
+            name="validate_handoff (valid fixture)",
+            cmd=(
+                sys.executable,
+                "scripts/validate_handoff.py",
+                "--input",
+                "tests/fixtures/handoff_valid.json",
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="validate_handoff (invalid fixture)",
+            cmd=(
+                sys.executable,
+                "scripts/validate_handoff.py",
+                "--input",
+                "tests/fixtures/handoff_invalid.json",
+            ),
+            expected_exit=1,
+        ),
+        CheckSpec(
             name="build_platform_bundles",
             cmd=(sys.executable, "scripts/build_platform_bundles.py"),
             expected_exit=0,

@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://principia-rd.org/schemas/nano-handoff.schema.json",
+  "title": "Principia R&D Nano-Agent Handoff Envelope",
+  "description": "Standard request/response envelope for Main -> Sub -> Nano execution and deterministic verification.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "run_id",
+    "agent_role",
+    "skill_id",
+    "inputs",
+    "provenance_floor",
+    "exit_code",
+    "status",
+    "artifacts",
+    "errors"
+  ],
+  "properties": {
+    "contract_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "agent_role": {
+      "type": "string",
+      "enum": ["main", "sub", "nano"]
+    },
+    "skill_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "inputs": {
+      "type": "object",
+      "properties": {
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "payloads": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "provenance_floor": {
+      "type": "string",
+      "enum": ["T1", "T2", "T3", "T4", "T5"]
+    },
+    "exit_code": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "status": {
+      "type": "string",
+      "enum": ["PASS", "FAIL", "BLOCKED"]
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path"],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provenance_tier": {
+            "type": "string",
+            "enum": [
+              "T1",
+              "T2",
+              "T3",
+              "T4",
+              "T5",
+              "T2_FULLTEXT_LOCAL",
+              "T3_LICENSED_FULLTEXT_EXTRACT",
+              "T4_DOI_ABSTRACT_PUBLIC"
+            ]
+          },
+          "read_depth": {
+            "type": "string",
+            "enum": ["FULL_TEXT", "TARGETED_PASSAGES", "ABSTRACT_ONLY"]
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

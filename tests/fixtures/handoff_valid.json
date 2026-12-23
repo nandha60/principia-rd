@@ -1,0 +1,29 @@
+{
+  "contract_version": "1.0.0",
+  "run_id": "run-20261223-0001",
+  "agent_role": "nano",
+  "skill_id": "source-acquisition-and-doi-gate",
+  "inputs": {
+    "paths": [
+      "tests/fixtures/valid_paper.pdf"
+    ],
+    "payloads": [
+      {
+        "doi": "10.1038/s41586-020-2649-2",
+        "provenance_tier": "T2_FULLTEXT_LOCAL",
+        "read_depth": "FULL_TEXT"
+      }
+    ]
+  },
+  "provenance_floor": "T4",
+  "exit_code": 0,
+  "status": "PASS",
+  "artifacts": [
+    {
+      "path": "requests/author_pdf_queue.csv",
+      "provenance_tier": "T2_FULLTEXT_LOCAL",
+      "read_depth": "FULL_TEXT"
+    }
+  ],
+  "errors": []
+}
