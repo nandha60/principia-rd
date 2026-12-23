@@ -1,6 +1,6 @@
 ---
 name: publisher-compiler
-description: Compiles grounded Pandoc manuscripts into publisher-specific formats (Elsevier, Springer Nature, Wiley, IEEE, ACS, PLOS, MDPI, PhD Thesis) using profiles/publisher_profiles.yaml and enforces clean .docx Mendeley/Zotero late binding. Do NOT use this skill for raw source verification, contradiction auditing, or prose slop linting.
+description: Compiles grounded Pandoc manuscripts into publisher-specific formats (Elsevier, Springer Nature, Wiley, IEEE, ACS, PLOS, MDPI, PhD Thesis) using profiles/publisher_profiles.yaml and profiles/quarto_profiles.yaml while enforcing clean .docx Mendeley/Zotero late binding. Do NOT use this skill for raw source verification, contradiction auditing, or prose slop linting.
 ---
 
 # `publisher-compiler` — Target Profile Compilation & Late Binding

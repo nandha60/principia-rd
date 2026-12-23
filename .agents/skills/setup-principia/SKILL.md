@@ -1,6 +1,6 @@
 ---
 name: setup-principia
-description: Plain-language 5-question project intake, workspace provisioning from kernel templates, and active pack/skill budget enforcement (<=2 packs, <=10 skills) for Principia R&D workspaces. Do NOT use this skill for running scientific analyses, drafting manuscripts, or routing ongoing multi-agent tasks once a project is already initialized.
+description: First-time 5-question project intake, initial manifest.yaml creation, and active pack/skill budget enforcement (<=2 packs, <=10 skills) for Principia R&D. Do NOT use to provision additional isolated workspace/<slug>/ folders once initialized, or for running scientific analyses, drafting manuscripts, or routing ongoing tasks.
 ---
 
 # `setup-principia` — Project Intake & Workspace Provisioning

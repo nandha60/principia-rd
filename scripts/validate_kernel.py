@@ -35,6 +35,7 @@ REQUIRED_FILES = (
     "schemas/manifest.template.yaml",
     "schemas/connectors.template.yaml",
     "schemas/evidence-ledger.schema.json",
+    "schemas/skill-routing.yaml",
     "scripts/validate_kernel.py",
 )
 
@@ -179,6 +180,9 @@ def validate_kernel(root: Path) -> list[str]:
     # 7. Validate every directory inside .agents/skills/ and cross-check manifests
     _validate_skills_directory(root, agy_manifest, claude_manifest, errors)
 
+    # 8. Validate schemas/skill-routing.yaml against disk skills & stage/tier/disjoint invariants
+    _validate_skill_routing(root, errors)
+
     return errors
 
 
@@ -265,9 +269,9 @@ def _validate_skills_directory(
             errors.append(
                 f".agents/skills/{skill_name}/SKILL.md description exceeds 1024 chars ({len(desc)})"
             )
-        if "Do NOT use" not in desc:
+        if "Do NOT use" not in desc or not desc.split("Do NOT use", 1)[1].strip(" .:;"):
             errors.append(
-                f".agents/skills/{skill_name}/SKILL.md description missing 'Do NOT use...' negative trigger"
+                f".agents/skills/{skill_name}/SKILL.md description missing non-empty 'Do NOT use...' negative trigger"
             )
 
         if skill_name not in agy_skills:
@@ -278,6 +282,150 @@ def _validate_skills_directory(
             )
         if skill_name not in claude_skills:
             errors.append(f"Skill '{skill_name}' is not registered in .claude-plugin/plugin.json")
+
+
+VALID_ROUTING_STAGES = {
+    "global",
+    "framing_discovery",
+    "acquisition_screening",
+    "synthesis_verification",
+    "authoring_review",
+    "preflight_publishing",
+}
+VALID_ROUTING_TIERS = {"main", "sub", "guard"}
+
+
+def _parse_skill_routing_yaml(text: str) -> dict[str, dict[str, Any]]:
+    """Parse the skills: mapping from schemas/skill-routing.yaml using stdlib only."""
+    skills: dict[str, dict[str, Any]] = {}
+    in_skills = False
+    current_skill: str | None = None
+    current_list_key: str | None = None
+
+    for raw_line in text.splitlines():
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+
+        if raw_line.startswith("skills:"):
+            in_skills = True
+            current_skill = None
+            current_list_key = None
+            continue
+
+        if not in_skills:
+            continue
+
+        # Top-level key ending skills: block
+        if not raw_line.startswith(" "):
+            break
+
+        # 2-space indented skill ID
+        m_skill = re.match(r"^  ([a-z0-9-]+):\s*$", raw_line)
+        if m_skill:
+            current_skill = m_skill.group(1)
+            skills[current_skill] = {}
+            current_list_key = None
+            continue
+
+        if current_skill is None:
+            continue
+
+        # 4-space indented field
+        m_field = re.match(r"^    ([a-z_]+):(.*)$", raw_line)
+        if m_field:
+            key = m_field.group(1)
+            val = m_field.group(2).strip()
+            if val == "[]":
+                skills[current_skill][key] = []
+                current_list_key = None
+            elif val == "":
+                skills[current_skill][key] = []
+                current_list_key = key
+            elif val.startswith("[") and val.endswith("]"):
+                inner = val[1:-1].strip()
+                items = [
+                    it.strip().strip('"').strip("'")
+                    for it in inner.split(",")
+                    if it.strip()
+                ]
+                skills[current_skill][key] = items
+                current_list_key = None
+            else:
+                skills[current_skill][key] = val.strip('"').strip("'")
+                current_list_key = None
+            continue
+
+        # 6-space indented list item
+        m_item = re.match(r"^      -\s+(.+)$", raw_line)
+        if m_item and current_list_key is not None:
+            item_val = m_item.group(1).strip().strip('"').strip("'")
+            skills[current_skill].setdefault(current_list_key, []).append(item_val)
+
+    return skills
+
+
+def _validate_skill_routing(root: Path, errors: list[str]) -> None:
+    routing_path = root / "schemas" / "skill-routing.yaml"
+    if not routing_path.is_file():
+        return
+
+    skills_root = root / ".agents" / "skills"
+    disk_skills = {
+        p.name for p in skills_root.iterdir() if p.is_dir() and not p.name.startswith(".")
+    } if skills_root.is_dir() else set()
+
+    routing = _parse_skill_routing_yaml(routing_path.read_text(encoding="utf-8"))
+    routing_skills = set(routing.keys())
+
+    missing_in_routing = sorted(disk_skills - routing_skills)
+    if missing_in_routing:
+        errors.append(
+            f"schemas/skill-routing.yaml missing disk skill(s): {missing_in_routing}"
+        )
+
+    extra_in_routing = sorted(routing_skills - disk_skills)
+    if extra_in_routing:
+        errors.append(
+            f"schemas/skill-routing.yaml lists unknown skill(s) not on disk: {extra_in_routing}"
+        )
+
+    for skill_id in sorted(routing_skills):
+        spec = routing[skill_id]
+        stage = spec.get("stage")
+        if stage not in VALID_ROUTING_STAGES:
+            errors.append(
+                f"schemas/skill-routing.yaml '{skill_id}' invalid stage {stage!r}"
+            )
+        tier = spec.get("tier")
+        if tier not in VALID_ROUTING_TIERS:
+            errors.append(
+                f"schemas/skill-routing.yaml '{skill_id}' invalid tier {tier!r}"
+            )
+        if not isinstance(spec.get("required_inputs"), list):
+            errors.append(
+                f"schemas/skill-routing.yaml '{skill_id}' missing required_inputs list"
+            )
+        produces = spec.get("produces")
+        if not isinstance(produces, str) or not produces.strip():
+            errors.append(
+                f"schemas/skill-routing.yaml '{skill_id}' missing non-empty produces"
+            )
+        disjoint = spec.get("disjoint_from")
+        if not isinstance(disjoint, list):
+            errors.append(
+                f"schemas/skill-routing.yaml '{skill_id}' missing disjoint_from list"
+            )
+        else:
+            if skill_id in disjoint:
+                errors.append(
+                    f"schemas/skill-routing.yaml '{skill_id}' lists itself in disjoint_from"
+                )
+            for target in disjoint:
+                if target not in disk_skills:
+                    errors.append(
+                        f"schemas/skill-routing.yaml '{skill_id}' disjoint_from unknown target '{target}'"
+                    )
 
 
 def _references_immutable_path(text: str) -> bool:

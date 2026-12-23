@@ -1,0 +1,175 @@
+# Principia R&D Stage-Aware Trigger Router & Overlap Lock
+schema_version: "0.1.0"
+
+stages:
+  - global
+  - framing_discovery
+  - acquisition_screening
+  - synthesis_verification
+  - authoring_review
+  - preflight_publishing
+
+tiers:
+  - main
+  - sub
+  - guard
+
+skills:
+  coordinator-state-bus:
+    stage: global
+    tier: main
+    required_inputs: []
+    produces: "state/handoff_queue.jsonl"
+    disjoint_from:
+      - setup-principia
+      - session-checkpoint-handoff
+
+  session-checkpoint-handoff:
+    stage: global
+    tier: guard
+    required_inputs:
+      - "evidence/ledger.json"
+      - "state/handoff_queue.jsonl"
+    produces: "ACTIVE_RESUME.md"
+    disjoint_from:
+      - coordinator-state-bus
+      - workspace-provisioner
+
+  public-research-compliance-guard:
+    stage: global
+    tier: guard
+    required_inputs: []
+    produces: "state/ai_disclosure.jsonl"
+    disjoint_from:
+      - discipline-lens-adapter
+      - adversarial-review-board
+
+  setup-principia:
+    stage: framing_discovery
+    tier: main
+    required_inputs: []
+    produces: "manifest.yaml"
+    disjoint_from:
+      - workspace-provisioner
+      - coordinator-state-bus
+
+  workspace-provisioner:
+    stage: framing_discovery
+    tier: sub
+    required_inputs:
+      - "schemas/manifest.template.yaml"
+      - "schemas/connectors.template.yaml"
+    produces: "workspace/<project_slug>/"
+    disjoint_from:
+      - setup-principia
+      - session-checkpoint-handoff
+
+  discipline-lens-adapter:
+    stage: framing_discovery
+    tier: sub
+    required_inputs:
+      - "manifest.yaml"
+      - ".agents/skills/discipline-lens-adapter/references/discipline-profiles.yaml"
+    produces: "handoffs/01_evidence-brief_<slug>.md"
+    disjoint_from:
+      - publisher-compiler
+      - public-research-compliance-guard
+
+  source-acquisition-and-doi-gate:
+    stage: acquisition_screening
+    tier: guard
+    required_inputs:
+      - "sources.jsonl"
+    produces: "requests/author_pdf_queue.csv"
+    disjoint_from:
+      - external-tool-ingestor
+      - contradiction-and-reconciler
+
+  external-tool-ingestor:
+    stage: acquisition_screening
+    tier: sub
+    required_inputs:
+      - "exports.json"
+    produces: "evidence/normalized_exports.json"
+    disjoint_from:
+      - source-acquisition-and-doi-gate
+      - contradiction-and-reconciler
+
+  prisma-s-calibration:
+    stage: acquisition_screening
+    tier: sub
+    required_inputs:
+      - "handoffs/01_evidence-brief_<slug>.md"
+      - "passages.json"
+    produces: "handoffs/03_citation-audit_<slug>.md"
+    disjoint_from:
+      - stats-meta-reconciler
+      - source-acquisition-and-doi-gate
+
+  epistemic-perspective-engine:
+    stage: synthesis_verification
+    tier: main
+    required_inputs:
+      - "evidence/ledger.json"
+    produces: "synthesis/perspective_matrix.json"
+    disjoint_from:
+      - contradiction-and-reconciler
+      - stats-meta-reconciler
+
+  contradiction-and-reconciler:
+    stage: synthesis_verification
+    tier: guard
+    required_inputs:
+      - "evidence/normalized_exports.json"
+      - "tables_and_prose.json"
+    produces: "synthesis/contradiction_clusters.json"
+    disjoint_from:
+      - external-tool-ingestor
+      - source-acquisition-and-doi-gate
+      - stats-meta-reconciler
+
+  stats-meta-reconciler:
+    stage: synthesis_verification
+    tier: guard
+    required_inputs:
+      - "stats_canonical.json"
+      - "handoffs/04_interpretation-memo_<slug>.md"
+    produces: "synthesis/effect_parity_report.json"
+    disjoint_from:
+      - prisma-s-calibration
+      - contradiction-and-reconciler
+
+  grounded-humanizer-and-linter:
+    stage: authoring_review
+    tier: guard
+    required_inputs:
+      - "manuscript/sections/*.md"
+    produces: "manuscript/lint_report.json"
+    disjoint_from:
+      - adversarial-review-board
+      - publisher-compiler
+
+  adversarial-review-board:
+    stage: authoring_review
+    tier: guard
+    required_inputs:
+      - "manuscript/sections/*.md"
+      - "evidence/ledger.json"
+      - "synthesis/perspective_matrix.json"
+    produces: "reviews/scorecard.json"
+    disjoint_from:
+      - grounded-humanizer-and-linter
+      - publisher-compiler
+
+  publisher-compiler:
+    stage: preflight_publishing
+    tier: sub
+    required_inputs:
+      - "manuscript/sections/*.md"
+      - "references/library.bib"
+      - ".agents/skills/publisher-compiler/profiles/publisher_profiles.yaml"
+      - ".agents/skills/publisher-compiler/profiles/quarto_profiles.yaml"
+    produces: "dist/manuscript.docx"
+    disjoint_from:
+      - discipline-lens-adapter
+      - grounded-humanizer-and-linter

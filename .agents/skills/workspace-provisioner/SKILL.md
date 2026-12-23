@@ -1,6 +1,6 @@
 ---
 name: workspace-provisioner
-description: Dynamically provisions isolated, gitignored single-paper or multi-collaborator sprint workspaces under workspace/<project_slug>/ using scripts/init_workspace.py without polluting the public principia-rd repository. Do NOT use this skill for running literature analyses, linting manuscripts, or modifying locked data/raw/ files.
+description: Runs scripts/init_workspace.py to scaffold isolated, gitignored workspace/<slug>/ directories for single-paper or multi-collaborator sprints. Do NOT use for 5-question scientific intake, pack budgeting, literature analyses, linting manuscripts, or modifying locked data/raw/ files.
 ---
 
 # `workspace-provisioner` — On-Demand Isolated Workspace Provisioning
