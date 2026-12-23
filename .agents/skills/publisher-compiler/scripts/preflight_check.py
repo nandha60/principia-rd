@@ -206,11 +206,62 @@ def _count_explicit_references(body_no_code: str) -> int:
     return 0
 
 
+def _check_article_type_gates(
+    body_no_code: str,
+    article_type: str,
+    table_count: int,
+    violations: list[str],
+) -> None:
+    lower = body_no_code.lower()
+    if article_type in {"critical-review", "narrative-review"}:
+        has_scope_disclosure = bool(
+            re.search(
+                r"\b(non-exhaustive|search scope|search strategy|narrative scope|purposive search|scoping limit)\b",
+                lower,
+            )
+        )
+        if not has_scope_disclosure:
+            violations.append(
+                f"article_type '{article_type}': missing explicit search-scope / non-exhaustive disclosure."
+            )
+        if table_count < 1:
+            violations.append(
+                f"article_type '{article_type}': requires at least one Markdown synthesis/comparison table."
+            )
+    elif article_type in {"systematic-review", "scoping-review"}:
+        for marker in ("identified", "screened", "included"):
+            if not re.search(rf"\b{marker}\b", lower):
+                violations.append(
+                    f"article_type '{article_type}': missing PRISMA flow count marker '{marker}'."
+                )
+        if not re.search(r"\b(excluded|exclusion)\b", lower):
+            violations.append(
+                f"article_type '{article_type}': missing exclusion reporting marker ('excluded' / 'exclusion')."
+            )
+    elif article_type == "original-research":
+        if re.search(r"\bconsort[\s\-]*2010\b", lower):
+            violations.append(
+                "article_type 'original-research': legacy 'CONSORT 2010' cited; use CONSORT 2025 (30-item checklist)."
+            )
+        checks = (
+            (r"\b(registration|registered|registry|clinicaltrials|osf|nct\d+)\b", "registration/registry"),
+            (r"\b(data sharing|data availability|code availability|available at)\b", "data sharing/availability"),
+            (r"\b(funding|funded by|grant|supported by)\b", "funding"),
+            (r"\b(ai disclosure|ai-use|ai use|ai-assisted|artificial intelligence disclosure)\b", "AI disclosure"),
+        )
+        for pattern, label in checks:
+            if not re.search(pattern, lower):
+                violations.append(
+                    f"article_type 'original-research': missing CONSORT 2025 transparency marker ({label})."
+                )
+
+
 def run_preflight(
     md_text: str,
     profile_name: str,
     limits: dict[str, int],
     ledger_index: dict[str, dict[str, Any]] | None = None,
+    article_type: str | None = None,
 ) -> tuple[dict[str, Any], bool]:
     violations: list[str] = []
     frontmatter, body = _extract_frontmatter_and_body(md_text)
@@ -284,10 +335,15 @@ def run_preflight(
         if not alt_text:
             violations.append(f"Image embed '{target}' is missing alt-text.")
 
+    # 8. Optional article-type reporting gates (backward compatible when omitted)
+    if article_type:
+        _check_article_type_gates(body_no_code, article_type, table_count, violations)
+
     passed = len(violations) == 0
     return {
         "verdict": "PASS" if passed else "FAIL",
         "profile": profile_name,
+        "article_type": article_type,
         "limits": limits,
         "metrics": {
             "total_words": total_words,
@@ -309,11 +365,24 @@ def main(argv: list[str] | None = None) -> int:
         prog="preflight_check.py",
         description=(
             "Validate a .md/.qmd manuscript against publisher profile limits, "
-            "heading hierarchy, image alt-text, and retracted/withdrawn ledger keys."
+            "heading hierarchy, image alt-text, retracted/withdrawn ledger keys, "
+            "and optional article-type reporting gates."
         ),
     )
     parser.add_argument("--input", required=True, type=Path, help="Path to .md/.qmd manuscript.")
     parser.add_argument("--profile", required=True, help="Publisher profile slug (e.g., ieee, elsevier).")
+    parser.add_argument(
+        "--article-type",
+        choices=[
+            "critical-review",
+            "narrative-review",
+            "systematic-review",
+            "scoping-review",
+            "original-research",
+        ],
+        default=None,
+        help="Optional article-type reporting gate (backward compatible when omitted).",
+    )
     parser.add_argument(
         "--profiles-yaml",
         type=Path,
@@ -354,7 +423,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 
-    report, passed = run_preflight(md_text, args.profile, limits, ledger_index)
+    report, passed = run_preflight(
+        md_text,
+        args.profile,
+        limits,
+        ledger_index,
+        article_type=args.article_type,
+    )
     for v in report["violations"]:
         print(f"ERROR: {v}", file=sys.stderr)
 

@@ -1,5 +1,7 @@
 {
   "schema_version": "0.1.0",
+  "selected_idea_id": "idea-01",
+  "author_approved": true,
   "article_type": "systematic-review",
   "reporting_guideline": "PRISMA-2020",
   "access_mode": "hybrid",

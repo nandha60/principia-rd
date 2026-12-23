@@ -1,0 +1,14 @@
+{
+  "records": [
+    {
+      "doi": "10.1016/j.bad.2023.999999",
+      "title": "Retracted record only",
+      "year": 2023,
+      "concepts": ["uv degradation"],
+      "cited_by_count": 10,
+      "references": [],
+      "oa_status": "open",
+      "is_retracted": true
+    }
+  ]
+}

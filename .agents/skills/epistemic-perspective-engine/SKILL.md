@@ -54,3 +54,17 @@ Write and update `synthesis/perspective_matrix.json` with:
   ]
 }
 ```
+
+## 5. Litmaps-Style Gap Analyzer & Idea Simulator (`scripts/litmap_gap_analyzer.py`)
+Bridges Stage 1 scoping (`01_scoping-map_*.md`) and `fetch_open_metadata.py` outputs into Author-Choice Idea Selection before locking `protocol_spec.json` (`selected_idea_id`, `author_approved: true`):
+- Excludes retracted records from active gap scoring and audits OA vs. paywalled shortages.
+- Computes seed/hub papers, concept co-occurrence structural holes, temporal momentum, and 3–5 ranked research ideas with recommended/alternative article types.
+
+```bash
+python3 .agents/skills/epistemic-perspective-engine/scripts/litmap_gap_analyzer.py \
+  --input tests/fixtures/litmap_corpus_valid.json \
+  --seed-idea "botanical nanoemulsion stability" \
+  --out-json synthesis/gap_map.json \
+  --out-md handoffs/02_problem-options_sim.md
+```
+Exits `1` on empty/malformed input or zero non-retracted records.

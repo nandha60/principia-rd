@@ -111,7 +111,8 @@ skills:
     tier: main
     required_inputs:
       - "evidence/ledger.json"
-    produces: "synthesis/perspective_matrix.json"
+      - "handoffs/01_scoping-map_<slug>.md"
+    produces: "synthesis/gap_map.json"
     disjoint_from:
       - contradiction-and-reconciler
       - stats-meta-reconciler

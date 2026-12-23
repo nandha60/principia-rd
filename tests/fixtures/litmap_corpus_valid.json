@@ -1,0 +1,50 @@
+{
+  "records": [
+    {
+      "doi": "10.1016/j.indcrop.2024.118001",
+      "title": "Alginate-coated neem O/W nanoemulsion stability benchmark",
+      "year": 2024,
+      "concepts": ["neem nanoemulsion", "sodium alginate", "droplet stability"],
+      "cited_by_count": 48,
+      "references": [],
+      "oa_status": "open"
+    },
+    {
+      "doi": "10.1021/acs.jafc.5c00214",
+      "title": "Pungam oil emulsion Ostwald ripening under thermal stress",
+      "year": 2025,
+      "concepts": ["pungam oil", "ostwald ripening", "droplet stability"],
+      "cited_by_count": 21,
+      "references": ["10.1016/j.indcrop.2024.118001"],
+      "oa_status": "closed"
+    },
+    {
+      "doi": "10.1007/s11356-026-30112-9",
+      "title": "Field bioefficacy dose-response of botanical emulsions",
+      "year": 2026,
+      "concepts": ["neem nanoemulsion", "bioefficacy lc50"],
+      "cited_by_count": 9,
+      "references": ["10.1016/j.indcrop.2024.118001", "10.1021/acs.jafc.5c00214"],
+      "oa_status": "open"
+    },
+    {
+      "doi": "10.1016/j.agwat.2026.109901",
+      "title": "Biopolymer foliar retention under UV aging",
+      "year": 2026,
+      "concepts": ["sodium alginate", "uv degradation"],
+      "cited_by_count": 6,
+      "references": ["10.1016/j.indcrop.2024.118001"],
+      "oa_status": "closed"
+    },
+    {
+      "doi": "10.1016/j.bad.2023.999999",
+      "title": "Retracted botanical emulsion claim",
+      "year": 2023,
+      "concepts": ["uv degradation", "bioefficacy lc50"],
+      "cited_by_count": 99,
+      "references": [],
+      "oa_status": "open",
+      "is_retracted": true
+    }
+  ]
+}
