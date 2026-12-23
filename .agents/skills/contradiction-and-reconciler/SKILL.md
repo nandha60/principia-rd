@@ -25,3 +25,13 @@ python3 .agents/skills/contradiction-and-reconciler/scripts/audit_ledger_and_tab
    - Flags any `(outcome, moderator)` group containing discordant effect directions (e.g., `positive` vs `negative`, `increase` vs `decrease`, `significant` vs `null`).
 3. **Table-vs-Prose Numeric Parity**:
    - Compares `tables_and_prose.table_values` against `tables_and_prose.prose_values` (and optional `canonical_values`), exiting with code `1` on any mismatch.
+
+## 2. Trust Cards & Claim Radar (`scripts/build_trust_cards.py`)
+Generate deterministic Claim Radar tallies (`supporting` / `contrasting` / `mentioning`) and `consensus_direction` (`supported | contested | mixed | insufficient`) using `T1`–`T3` evidence only:
+
+```bash
+python3 .agents/skills/contradiction-and-reconciler/scripts/build_trust_cards.py \
+  --input tests/fixtures/trust_cards_valid.json \
+  --out-md synthesis/trust_cards.md
+```
+Exits `1` if any `T4`/`T5` record counts toward active consensus, a `supporting`/`contrasting` entry lacks `passage_quote`, or a claim asserts `supported` while `contrasting > 0`.

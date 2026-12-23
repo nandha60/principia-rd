@@ -1,0 +1,49 @@
+{
+  "claims": [
+    {
+      "claim_id": "clm-001",
+      "claim_text": "Alginate-coated neem O/W nanoemulsions preserve droplet stability over 60 days at 25 C.",
+      "consensus_direction": "supported",
+      "linked_evidence": [
+        {
+          "source_id": "src-neem-2024",
+          "provenance_tier": "T2_FULLTEXT_LOCAL",
+          "polarity": "supporting",
+          "passage_quote": "Mean diameter remained 68.4 +/- 3.1 nm with < 8.5% drift over 60 days at 25 C."
+        },
+        {
+          "source_id": "src-review-2025",
+          "provenance_tier": "T3_LICENSED_FULLTEXT_EXTRACT",
+          "polarity": "mentioning",
+          "passage_quote": "Biopolymer shells are frequently reported as stabilizing barriers."
+        },
+        {
+          "source_id": "src-abs-2025",
+          "provenance_tier": "T4_DOI_ABSTRACT_PUBLIC",
+          "polarity": "mentioning",
+          "excluded_from_consensus": true,
+          "passage_quote": ""
+        }
+      ]
+    },
+    {
+      "claim_id": "clm-002",
+      "claim_text": "Uncoated botanical nanoemulsions remain thermally stable at 40 C.",
+      "consensus_direction": "mixed",
+      "linked_evidence": [
+        {
+          "source_id": "src-coat-2024",
+          "provenance_tier": "T2",
+          "polarity": "supporting",
+          "passage_quote": "Short-term storage showed < 5% growth in 7 days."
+        },
+        {
+          "source_id": "src-pungam-2025",
+          "provenance_tier": "T3",
+          "polarity": "contrasting",
+          "passage_quote": "Z-average droplet diameter increased 34.2% over 30 days at 40 C."
+        }
+      ]
+    }
+  ]
+}

@@ -21,3 +21,16 @@ python3 .agents/skills/grounded-humanizer-and-linter/scripts/lint_manuscript.py 
   --targets Fig.1,Table.1
 ```
 Exits with code `1` if any orphan `Fig.`/`Table`/`Section` cross-reference is found.
+
+## 3. Citation-Slot Lock (`scripts/verify_cite_slots.py`)
+Cross-check every Pandoc/Quarto citation slot (`[@citekey]` or `[@key1; @key2]`) in a draft/outline against the local ledger JSON/JSONL:
+
+```bash
+python3 .agents/skills/grounded-humanizer-and-linter/scripts/verify_cite_slots.py \
+  --input tests/fixtures/cite_slots_valid.md \
+  --ledger tests/fixtures/cite_slots_ledger.jsonl
+```
+Exits `1` if any citekey is missing, maps to a `T4`/`T5` abstract-only/unverified record, or maps to a `retracted`/`withdrawn` record.
+
+## 4. Non-Overwriting Writing Coach (`references/coaching-rubric.md`)
+Follow `references/coaching-rubric.md` when reviewing author drafts: propose structured `Before`/`After` diffs, option matrices, and missing-evidence questions without silently rewriting the author's thesis or voice.

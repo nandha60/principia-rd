@@ -1,0 +1,29 @@
+{
+  "claims": [
+    {
+      "claim_id": "clm-bad-001",
+      "claim_text": "Universal stability holds across all temperatures.",
+      "consensus_direction": "supported",
+      "linked_evidence": [
+        {
+          "source_id": "src-neem-2024",
+          "provenance_tier": "T2",
+          "polarity": "supporting",
+          "passage_quote": ""
+        },
+        {
+          "source_id": "src-pungam-2025",
+          "provenance_tier": "T3",
+          "polarity": "contrasting",
+          "passage_quote": "Droplet diameter increased 34.2% over 30 days at 40 C."
+        },
+        {
+          "source_id": "src-abs-2025",
+          "provenance_tier": "T4_DOI_ABSTRACT_PUBLIC",
+          "polarity": "supporting",
+          "passage_quote": "Abstract claims high stability."
+        }
+      ]
+    }
+  ]
+}

@@ -212,6 +212,52 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
             expected_exit=1,
         ),
         CheckSpec(
+            name="build_trust_cards (valid)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/contradiction-and-reconciler/scripts/build_trust_cards.py",
+                "--input",
+                "tests/fixtures/trust_cards_valid.json",
+                "--out-md",
+                str(tmp_dir / "trust_cards.md"),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="build_trust_cards (invalid)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/contradiction-and-reconciler/scripts/build_trust_cards.py",
+                "--input",
+                "tests/fixtures/trust_cards_invalid.json",
+            ),
+            expected_exit=1,
+        ),
+        CheckSpec(
+            name="verify_cite_slots (valid)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/grounded-humanizer-and-linter/scripts/verify_cite_slots.py",
+                "--input",
+                "tests/fixtures/cite_slots_valid.md",
+                "--ledger",
+                "tests/fixtures/cite_slots_ledger.jsonl",
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="verify_cite_slots (invalid)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/grounded-humanizer-and-linter/scripts/verify_cite_slots.py",
+                "--input",
+                "tests/fixtures/cite_slots_invalid.md",
+                "--ledger",
+                "tests/fixtures/cite_slots_ledger.jsonl",
+            ),
+            expected_exit=1,
+        ),
+        CheckSpec(
             name="build_platform_bundles",
             cmd=(sys.executable, "scripts/build_platform_bundles.py"),
             expected_exit=0,
