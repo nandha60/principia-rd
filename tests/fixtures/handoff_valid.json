@@ -7,6 +7,9 @@
     "paths": [
       "tests/fixtures/valid_paper.pdf"
     ],
+    "markdown_handoffs": [
+      "handoffs/evidence-brief-0001.md"
+    ],
     "payloads": [
       {
         "doi": "10.1038/s41586-020-2649-2",

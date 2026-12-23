@@ -1,0 +1,32 @@
+# Markdown Handoff Protocol (`principia-rd`)
+
+## Purpose
+Keep human-facing reasoning legible and author-controlled using stage-named `.md` handoff documents, while converting cleanly into deterministic JSON/CSV envelopes for `Nano` verification gates.
+
+## 1. Stage-Prefixed `.md` Naming & YAML Frontmatter
+Every stage handoff brief MUST use one of the five canonical stage prefixes followed by a run/topic slug:
+- `evidence-brief-<slug>.md`: Synthesized `T1`–`T4` findings, exact quotes, and explicit evidence gaps.
+- `problem-options-<slug>.md`: Candidate research problem combinations (single, paired, or composite bottlenecks) prepared for author selection.
+- `citation-audit-<slug>.md`: Dedicated citation/DOI/quote verification notes produced by a narrow citation sub-agent.
+- `interpretation-memo-<slug>.md`: Bounded analytical interpretation notes produced by a narrow interpretation sub-agent without rewriting author prose.
+- `rebuttal-delta-<slug>.md`: Targeted revision-delta responses tied to Adversarial Review Board blockers.
+
+### Required YAML Frontmatter
+```yaml
+---
+run_id: "run-20261223-0001"
+stage: "evidence-brief | problem-options | citation-audit | interpretation-memo | rebuttal-delta"
+provenance_floor: "T4"
+author_selected_scope: "pending | <locked-scope-id>"
+---
+```
+
+## 2. Author-First Brainstorming Rule
+Before locking any study scope, research question, or manuscript outline:
+1. **Surface evidence gaps & options first**: `Sub` specialists generate `evidence-brief-<slug>.md` and `problem-options-<slug>.md` enumerating candidate problem formulations across **single**, **paired**, and **composite** combinations of observed bottlenecks.
+2. **Author selects scope**: The human author sets `author_selected_scope` before downstream drafting begins; agents never silently choose a framing on the author's behalf.
+3. **Narrow sub-agent separation**: Assign separate, narrow `Sub` agents to **citation verification** (`citation-audit-*.md`) vs. **interpretation** (`interpretation-memo-*.md`) so reference checking and scientific interpretation never bleed together or erase the author's voice.
+
+## 3. Converting To / From JSON & CSV for `Nano` Gates
+- **Markdown -> JSON/CSV (before `Nano` gates)**: Extract structured candidate records (DOIs, quotes, numeric tables, handoff envelopes) into JSON/CSV (`schemas/nano-handoff.schema.json`, `verify_sources.py`, `verify_quotes.py`, `audit_ledger_and_tables.py`). Never ask a `Nano` verifier to parse free-form prose for pass/fail gates.
+- **JSON/CSV -> Markdown (after `Nano` gates)**: Summarize verified `PASS`/`FAIL` verdicts, blocker lists, and grounded quotes back into the next stage-prefixed `.md` memo for human review.
