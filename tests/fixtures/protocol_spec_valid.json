@@ -1,0 +1,9 @@
+{
+  "schema_version": "0.1.0",
+  "article_type": "systematic-review",
+  "reporting_guideline": "PRISMA-2020",
+  "access_mode": "hybrid",
+  "max_candidates": 50,
+  "since_date": "2020-01-01",
+  "require_fulltext_for_synthesis": true
+}

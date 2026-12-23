@@ -40,3 +40,10 @@ citations:
     - "zotero"
     - "mendeley"
   bibliography_file: "references/library.bib"
+
+acquisition_policy:
+  access_mode: "open_access_only"
+  max_candidates: 100
+  allow_pdf_download: false
+  xml_first: true
+  openalex_corpus_all: false

@@ -4,10 +4,12 @@
 Keep human-facing reasoning legible and author-controlled using stage-named `.md` handoff documents, while converting cleanly into deterministic JSON/CSV envelopes for `Nano` verification gates.
 
 ## 1. Stage-Prefixed `.md` Naming & YAML Frontmatter
-Every stage handoff brief MUST use one of the eight canonical stage tokens, optionally preceded by a numeric ordering prefix (`(?:\d+[_-])?`) and followed by a `-` or `_` delimiter and slug (e.g., `evidence-brief-0001.md` or `03_trust-cards_sim.md`):
+Every stage handoff brief MUST use one of the ten canonical stage tokens, optionally preceded by a numeric ordering prefix (`(?:\d+[_-])?`) and followed by a `-` or `_` delimiter and slug (e.g., `evidence-brief-0001.md` or `01_scoping-map_init.md`):
+- `scoping-map[-_]<slug>.md`: High-level concept landscape, gap candidates, and bounded retrieval scope before bulk acquisition.
 - `evidence-brief[-_]<slug>.md`: Synthesized `T1`–`T4` findings, exact quotes, and explicit evidence gaps.
 - `problem-options[-_]<slug>.md`: Candidate research problem combinations (single, paired, or composite bottlenecks) prepared for author selection.
 - `citation-audit[-_]<slug>.md`: Dedicated citation/DOI/quote verification notes produced by a narrow citation sub-agent.
+- `critical-audit[-_]<slug>.md`: Structured critical/narrative appraisal matrix capturing strengths, limitations, and counter-evidence.
 - `interpretation-memo[-_]<slug>.md`: Bounded analytical interpretation notes produced by a narrow interpretation sub-agent without rewriting author prose.
 - `trust-cards[-_]<slug>.md`: Deterministic Trust Cards and Claim Radar tallies generated from `T1`–`T3` evidence (`build_trust_cards.py`).
 - `critique-diff[-_]<slug>.md`: Read-only dual-model (`Model A` vs. `Model B`) adversarial critique diff matrix (`cross-pillar-critique.md`).
@@ -18,7 +20,7 @@ Every stage handoff brief MUST use one of the eight canonical stage tokens, opti
 ```yaml
 ---
 run_id: "run-20261223-0001"
-stage: "evidence-brief | problem-options | citation-audit | interpretation-memo | trust-cards | critique-diff | preflight-report | rebuttal-delta"
+stage: "scoping-map | evidence-brief | problem-options | citation-audit | critical-audit | interpretation-memo | trust-cards | critique-diff | preflight-report | rebuttal-delta"
 provenance_floor: "T4"
 author_selected_scope: "pending | <locked-scope-id>"
 ---

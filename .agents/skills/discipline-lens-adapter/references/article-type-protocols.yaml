@@ -1,0 +1,97 @@
+# Principia R&D Article-Type Protocols & Reporting Checklists
+schema_version: "0.1.0"
+
+rejected_legacy_standards:
+  - "CONSORT-2010"  # Explicitly reject legacy CONSORT 2010 item numbering in favor of CONSORT 2025 (30-item).
+
+protocols:
+  critical-review:
+    reporting_guideline: "NARRATIVE-SANRA"
+    data_schema:
+      required_fields:
+        - "source_id"
+        - "claim_theme"
+        - "provenance_tier"
+        - "strengths"
+        - "limitations"
+        - "counter_evidence"
+    required_visuals:
+      - "concept_taxonomy_or_framework_map"
+      - "evidence_gap_matrix"
+    interpretation_rules:
+      - "Separate established T1-T3 consensus from contested themes and T4 abstract-only pointers."
+      - "Surface explicit methodological contradictions and boundary conditions; avoid vote-counting."
+      - "Preserve author-first framing via scoping-map and critical-audit .md handoffs before synthesis."
+
+  narrative-review:
+    reporting_guideline: "NARRATIVE-SANRA"
+    data_schema:
+      required_fields:
+        - "source_id"
+        - "theme"
+        - "provenance_tier"
+        - "read_depth"
+        - "key_quote"
+    required_visuals:
+      - "historical_or_thematic_synthesis_map"
+      - "summary_evidence_table"
+    interpretation_rules:
+      - "Meet SANRA quality criteria: justify importance, state aims, describe literature search transparently."
+      - "Never populate unstated full-text methodology fields from T4 abstract-only records."
+
+  systematic-review:
+    reporting_guideline: "PRISMA-2020"
+    data_schema:
+      required_fields:
+        - "source_id"
+        - "doi"
+        - "provenance_tier"
+        - "read_depth"
+        - "screening_decision"
+        - "exclusion_reason_code"
+        - "effect_size"
+        - "ci_95"
+        - "sample_n"
+        - "risk_of_bias_tool"
+    required_visuals:
+      - "prisma_2020_flow_diagram"
+      - "forest_plot_or_effect_table"
+      - "risk_of_bias_traffic_light_plot"
+      - "sensitivity_and_heterogeneity_summary"
+    interpretation_rules:
+      - "Enforce T1-T3 only for quantitative pooling; exclude T4/T5 from pooled effect sizes."
+      - "Verify numeric parity across tables, prose, and canonical JSON outputs."
+      - "Document Boolean + semantic queries, snowball delta cutoff, and pilot calibration."
+
+  original-research-rct:
+    article_type: "original-research"
+    reporting_guideline: "CONSORT-2025"
+    consort_version: "2025 (30-item checklist)"
+    reject_legacy_numbering: "CONSORT-2010"
+    data_schema:
+      required_fields:
+        - "trial_registration_id"
+        - "open_science_items_2_to_5b"
+        - "ppi_item_8"
+        - "randomization_and_allocation_concealment"
+        - "blinding_status"
+        - "primary_outcome_definition"
+        - "absolute_effect_binary"
+        - "relative_effect_binary"
+        - "harms_by_group"
+        - "ai_use_disclosure"
+    required_consort_2025_items:
+      open_science_2_to_5b: "Items 2-5b: trial registration, protocol access, statistical analysis plan, data/code sharing, and deviations."
+      ppi_item_8: "Item 8: patient and public involvement (PPI) description or explicit statement of non-involvement."
+      harms_by_group: "Structured harms and adverse events reported separately for each randomized group."
+      binary_effects: "Report both absolute (risk difference / NNT) and relative (RR / OR / HR) effects with 95% CIs for binary outcomes."
+      ai_use_disclosure: "Explicit disclosure of AI-assisted tools used in drafting, analysis, or verification."
+    required_visuals:
+      - "consort_2025_participant_flow_diagram"
+      - "baseline_characteristics_table"
+      - "outcomes_and_binary_effect_table"
+      - "harms_by_group_table"
+    interpretation_rules:
+      - "Reject CONSORT 2010 item numbering during review and preflight checks."
+      - "Ensure every statistical estimate binds to canonical analysis output with 95% CI and exact group n."
+      - "Distinguish pre-specified primary outcomes from post-hoc exploratory analyses."

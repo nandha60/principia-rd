@@ -1,0 +1,36 @@
+{
+  "records": [
+    {
+      "doi": "10.1016/j.indcrop.2024.118001",
+      "title": "Alginate-coated neem O/W nanoemulsion (XML + PDF available)",
+      "source_api": "openalex",
+      "is_oa": true,
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC1234567/fullTextXML",
+      "pdf_url": "https://example.org/neem2024.pdf",
+      "observed_orcids": 1
+    },
+    {
+      "doi": "HTTPS://DOI.ORG/10.1016/J.INDCROP.2024.118001",
+      "title": "Duplicate case-variant DOI (dropped before Unpaywall lookup)",
+      "source_api": "openalex",
+      "is_oa": true
+    },
+    {
+      "doi": "10.1021/acs.jafc.5c00214",
+      "title": "Pungam blend stability with potential author overmerge",
+      "source_api": "openalex",
+      "is_oa": true,
+      "pdf_url": "https://example.org/pungam2025.pdf",
+      "authors": [
+        {"orcid": "https://orcid.org/0000-0001-1111-1111"},
+        {"orcid": "https://orcid.org/0000-0002-2222-2222"}
+      ]
+    },
+    {
+      "doi": "10.1007/s11356-025-30112-9",
+      "title": "Paywalled botanical blend trial (quarantined T4_ABSTRACT_ONLY)",
+      "source_api": "crossref",
+      "is_oa": false
+    }
+  ]
+}

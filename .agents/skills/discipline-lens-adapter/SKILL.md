@@ -27,3 +27,9 @@ When executing `Sub` analyses or `Nano` checks under the selected profile:
 When a project spans two or more domains, activate `interdisciplinary-bridging`:
 - Maintain an explicit **cross-domain translation table** mapping terms, units, and causal assumptions between source and target disciplines.
 - Flag incompatible scale assumptions (e.g., *in vitro* concentration vs. *in vivo* pharmacokinetics, or simulation wall-clock vs. asymptotic complexity) as `Nano` verification checks before synthesis.
+
+## 4. Article-Type Protocols (`references/article-type-protocols.yaml`)
+Match `schemas/protocol-spec.schema.json` (`article_type` and `reporting_guideline`) to `references/article-type-protocols.yaml`:
+- **Critical / Narrative Reviews**: `NARRATIVE-SANRA` checklists, taxonomy/gap visuals, and `scoping-map` / `critical-audit` handoffs.
+- **Systematic Reviews**: `PRISMA-2020` flow, risk-of-bias, and `T1`–`T3` pooling boundaries.
+- **Original Research / RCTs**: 30-item `CONSORT-2025` (Open Science items 2–5b, PPI item 8, harms-by-group, absolute + relative binary effects, and AI-use disclosure); explicitly reject legacy `CONSORT-2010` numbering.

@@ -1,0 +1,9 @@
+{
+  "schema_version": "0.1.0",
+  "article_type": "original-research",
+  "reporting_guideline": "CONSORT-2010",
+  "access_mode": "open_access_only",
+  "max_candidates": 0,
+  "since_date": "01-01-2025",
+  "require_fulltext_for_synthesis": true
+}

@@ -59,3 +59,6 @@ python3 .agents/skills/prisma-s-calibration/scripts/audit_extraction_matrix.py \
   --input tests/fixtures/extraction_matrix_valid.json
 ```
 Exits `1` on any violation.
+
+## 7. Scoping-vs-Retrieval Boundary (`schemas/protocol-spec.schema.json`)
+Lock `article_type`, `reporting_guideline`, `access_mode` (`scopus_export | open_access_only | hybrid`), `max_candidates`, `since_date`, and `require_fulltext_for_synthesis` before bulk retrieval. Emit `scoping-map-<slug>.md` (and `critical-audit-<slug>.md` for critical reviews) before calling `fetch_open_metadata.py`.

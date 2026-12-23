@@ -163,7 +163,7 @@ def validate_handoff(payload: Any) -> tuple[dict[str, Any], bool]:
         md_handoffs = inputs.get("markdown_handoffs")
         if md_handoffs is not None:
             md_stage_re = re.compile(
-                r"^(?:.+/)?(?:\d+[_-])?(?:evidence-brief|problem-options|citation-audit|interpretation-memo|rebuttal-delta|trust-cards|critique-diff|preflight-report)[-_][a-zA-Z0-9._-]+\.md$"
+                r"^(?:.+/)?(?:\d+[_-])?(?:evidence-brief|problem-options|citation-audit|interpretation-memo|rebuttal-delta|trust-cards|critique-diff|preflight-report|scoping-map|critical-audit)[-_][a-zA-Z0-9._-]+\.md$"
             )
             if not isinstance(md_handoffs, list) or not all(
                 isinstance(p, str) and md_stage_re.match(p) for p in md_handoffs

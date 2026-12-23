@@ -298,6 +298,88 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
             expected_exit=1,
         ),
         CheckSpec(
+            name="protocol_spec (valid)",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, re, sys; from pathlib import Path; "
+                    "s=json.loads(Path('schemas/protocol-spec.schema.json').read_text()); "
+                    "d=json.loads(Path('tests/fixtures/protocol_spec_valid.json').read_text()); "
+                    "p=s['properties']; errs=[]; "
+                    "[errs.append(k) for k in s['required'] if k not in d]; "
+                    "errs += ['article_type'] if d.get('article_type') not in p['article_type']['enum'] else []; "
+                    "errs += ['reporting_guideline'] if d.get('reporting_guideline') not in p['reporting_guideline']['enum'] else []; "
+                    "errs += ['access_mode'] if d.get('access_mode') not in p['access_mode']['enum'] else []; "
+                    "errs += ['max_candidates'] if not (isinstance(d.get('max_candidates'), int) and not isinstance(d.get('max_candidates'), bool) and d['max_candidates']>=1) else []; "
+                    "errs += ['since_date'] if not re.match(r'^\\d{4}-\\d{2}-\\d{2}$', str(d.get('since_date',''))) else []; "
+                    "errs += ['require_fulltext_for_synthesis'] if not isinstance(d.get('require_fulltext_for_synthesis'), bool) else []; "
+                    "sys.exit(1 if errs else 0)"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="protocol_spec (invalid)",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, re, sys; from pathlib import Path; "
+                    "s=json.loads(Path('schemas/protocol-spec.schema.json').read_text()); "
+                    "d=json.loads(Path('tests/fixtures/protocol_spec_invalid.json').read_text()); "
+                    "p=s['properties']; errs=[]; "
+                    "[errs.append(k) for k in s['required'] if k not in d]; "
+                    "errs += ['article_type'] if d.get('article_type') not in p['article_type']['enum'] else []; "
+                    "errs += ['reporting_guideline'] if d.get('reporting_guideline') not in p['reporting_guideline']['enum'] else []; "
+                    "errs += ['access_mode'] if d.get('access_mode') not in p['access_mode']['enum'] else []; "
+                    "errs += ['max_candidates'] if not (isinstance(d.get('max_candidates'), int) and not isinstance(d.get('max_candidates'), bool) and d['max_candidates']>=1) else []; "
+                    "errs += ['since_date'] if not re.match(r'^\\d{4}-\\d{2}-\\d{2}$', str(d.get('since_date',''))) else []; "
+                    "errs += ['require_fulltext_for_synthesis'] if not isinstance(d.get('require_fulltext_for_synthesis'), bool) else []; "
+                    "sys.exit(1 if errs else 0)"
+                ),
+            ),
+            expected_exit=1,
+        ),
+        CheckSpec(
+            name="validate_handoff (scoping-map)",
+            cmd=(
+                sys.executable,
+                "scripts/validate_handoff.py",
+                "--input",
+                "tests/fixtures/handoff_scoping_map_valid.json",
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="fetch_open_metadata (offline)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/source-acquisition-and-doi-gate/scripts/fetch_open_metadata.py",
+                "--input-records",
+                "tests/fixtures/open_metadata_records.json",
+                "--max-candidates",
+                "10",
+                "--queue-csv",
+                str(tmp_dir / "open_meta_queue.csv"),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="fetch_open_metadata (block v2/search)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/source-acquisition-and-doi-gate/scripts/fetch_open_metadata.py",
+                "--input-records",
+                "tests/fixtures/open_metadata_records.json",
+                "--unpaywall-url",
+                "https://api.unpaywall.org/v2/search",
+                "--queue-csv",
+                str(tmp_dir / "blocked_queue.csv"),
+            ),
+            expected_exit=1,
+        ),
+        CheckSpec(
             name="build_platform_bundles",
             cmd=(sys.executable, "scripts/build_platform_bundles.py"),
             expected_exit=0,

@@ -1,0 +1,33 @@
+{
+  "contract_version": "1.0.0",
+  "run_id": "run-20261223-scoping",
+  "agent_role": "sub",
+  "skill_id": "prisma-s-calibration",
+  "inputs": {
+    "paths": [
+      "tests/fixtures/protocol_spec_valid.json"
+    ],
+    "markdown_handoffs": [
+      "handoffs/01_scoping-map_init.md",
+      "handoffs/02_critical-audit_init.md"
+    ],
+    "payloads": [
+      {
+        "source_id": "src-neem-2024",
+        "provenance_tier": "T2_FULLTEXT_LOCAL",
+        "read_depth": "FULL_TEXT"
+      }
+    ]
+  },
+  "provenance_floor": "T4",
+  "exit_code": 0,
+  "status": "PASS",
+  "artifacts": [
+    {
+      "path": "handoffs/01_scoping-map_init.md",
+      "provenance_tier": "T2_FULLTEXT_LOCAL",
+      "read_depth": "FULL_TEXT"
+    }
+  ],
+  "errors": []
+}
