@@ -110,6 +110,16 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
             expected_exit=1,
         ),
         CheckSpec(
+            name="validate_handoff (trust-cards)",
+            cmd=(
+                sys.executable,
+                "scripts/validate_handoff.py",
+                "--input",
+                "tests/fixtures/handoff_trust_cards_valid.json",
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
             name="verify_quotes (invalid fixture)",
             cmd=(
                 sys.executable,

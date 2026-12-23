@@ -4,18 +4,21 @@
 Keep human-facing reasoning legible and author-controlled using stage-named `.md` handoff documents, while converting cleanly into deterministic JSON/CSV envelopes for `Nano` verification gates.
 
 ## 1. Stage-Prefixed `.md` Naming & YAML Frontmatter
-Every stage handoff brief MUST use one of the five canonical stage tokens, optionally preceded by a numeric ordering prefix (`(?:\d+[_-])?`) and followed by a `-` or `_` delimiter and slug (e.g., `evidence-brief-0001.md` or `01_evidence-brief_sim.md`):
+Every stage handoff brief MUST use one of the eight canonical stage tokens, optionally preceded by a numeric ordering prefix (`(?:\d+[_-])?`) and followed by a `-` or `_` delimiter and slug (e.g., `evidence-brief-0001.md` or `03_trust-cards_sim.md`):
 - `evidence-brief[-_]<slug>.md`: Synthesized `T1`–`T4` findings, exact quotes, and explicit evidence gaps.
 - `problem-options[-_]<slug>.md`: Candidate research problem combinations (single, paired, or composite bottlenecks) prepared for author selection.
 - `citation-audit[-_]<slug>.md`: Dedicated citation/DOI/quote verification notes produced by a narrow citation sub-agent.
 - `interpretation-memo[-_]<slug>.md`: Bounded analytical interpretation notes produced by a narrow interpretation sub-agent without rewriting author prose.
+- `trust-cards[-_]<slug>.md`: Deterministic Trust Cards and Claim Radar tallies generated from `T1`–`T3` evidence (`build_trust_cards.py`).
+- `critique-diff[-_]<slug>.md`: Read-only dual-model (`Model A` vs. `Model B`) adversarial critique diff matrix (`cross-pillar-critique.md`).
+- `preflight-report[-_]<slug>.md`: Publisher preflight gate summary covering limits, headings, image alt-text, and retracted-key checks (`preflight_check.py`).
 - `rebuttal-delta[-_]<slug>.md`: Targeted revision-delta responses tied to Adversarial Review Board blockers.
 
 ### Required YAML Frontmatter
 ```yaml
 ---
 run_id: "run-20261223-0001"
-stage: "evidence-brief | problem-options | citation-audit | interpretation-memo | rebuttal-delta"
+stage: "evidence-brief | problem-options | citation-audit | interpretation-memo | trust-cards | critique-diff | preflight-report | rebuttal-delta"
 provenance_floor: "T4"
 author_selected_scope: "pending | <locked-scope-id>"
 ---

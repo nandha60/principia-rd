@@ -48,7 +48,7 @@
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "^(?:.+/)?(?:\\d+[_-])?(?:evidence-brief|problem-options|citation-audit|interpretation-memo|rebuttal-delta)[-_][a-zA-Z0-9._-]+\\.md$"
+            "pattern": "^(?:.+/)?(?:\\d+[_-])?(?:evidence-brief|problem-options|citation-audit|interpretation-memo|rebuttal-delta|trust-cards|critique-diff|preflight-report)[-_][a-zA-Z0-9._-]+\\.md$"
           }
         },
         "payloads": {
