@@ -1,0 +1,27 @@
+{
+  "seeds": ["10.1038/s41586-020-2649-2"],
+  "forward": [
+    {
+      "doi": "HTTPS://DOI.ORG/10.1038/S41586-020-2649-2",
+      "publication_date": "2025-02-10",
+      "title": "Already locked seed study"
+    },
+    {
+      "doi": "10.1021/acs.jafc.5c00999",
+      "publication_date": "2025-06-15",
+      "title": "Novel post-cutoff forward citation"
+    }
+  ],
+  "backward": [
+    {
+      "doi": "10.1126/science.old2022",
+      "publication_date": "2022-08-01",
+      "title": "Pre-cutoff backward reference"
+    },
+    {
+      "doi": "doi:10.1016/j.cell.2024.09.001",
+      "publication_date": "2024-09-01",
+      "title": "Already locked via ledger doi field"
+    }
+  ]
+}

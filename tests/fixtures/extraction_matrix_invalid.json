@@ -1,0 +1,38 @@
+{
+  "screening_records": [
+    {
+      "source_id": "src-001",
+      "decision": "excluded"
+    }
+  ],
+  "extracted_rows": [
+    {
+      "source_id": "src-002",
+      "decision": "included",
+      "tier": "T2",
+      "cells": [
+        {
+          "field": "mean_effect",
+          "value": "0.88",
+          "source_id": "src-002",
+          "tier": "T2",
+          "quote_ref": ""
+        }
+      ]
+    },
+    {
+      "source_id": "src-003",
+      "decision": "included",
+      "tier": "T4_DOI_ABSTRACT_PUBLIC",
+      "cells": [
+        {
+          "field": "sample_size",
+          "value": "24",
+          "source_id": "src-003",
+          "tier": "T4",
+          "quote_ref": "Abstract-only mention."
+        }
+      ]
+    }
+  ]
+}

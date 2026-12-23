@@ -1,0 +1,3 @@
+{"doi": "10.1038/s41586-020-2649-2", "title": "Active T2 paper flagged retracted", "access": "open", "local_path": "tests/fixtures/valid_paper.pdf", "retracted": true}
+{"doi": "10.1126/science.withdrawn.2025", "title": "Active T3 record flagged withdrawn", "provenance_tier": "T3_LICENSED_FULLTEXT_EXTRACT", "editorial_status": "withdrawn"}
+{"doi": "10.1016/j.eoc.2025.001", "title": "Paywalled paper with retracted flag", "access": "paywalled", "status": "retracted"}

@@ -28,3 +28,7 @@ python3 .agents/skills/source-acquisition-and-doi-gate/scripts/verify_sources.py
    - Verified local PDF/XML records are stamped `T2_FULLTEXT_LOCAL`.
    - Paywalled or abstract-only records without a verified local file are stamped `T4_DOI_ABSTRACT_PUBLIC` and written to `requests/author_pdf_queue.csv` for author/institutional PDF acquisition.
    - Never promote `T4_DOI_ABSTRACT_PUBLIC` to `T2` until full text is acquired and verified.
+4. **Retraction & Editorial-Notice Gate**:
+   - Checks `retracted`, `withdrawn`, and `expression_of_concern` metadata flags (boolean or `editorial_status` / `retraction_status` / `editorial_notice` / `status`).
+   - Blocks `retracted` / `withdrawn` DOIs from active `T1`–`T3` synthesis (`RETRACTED_BLOCKED` / `WITHDRAWN_BLOCKED`, exit `1`) and excludes them from `requests/author_pdf_queue.csv`.
+   - Emits a stderr warning for `expression_of_concern` notices for human review.

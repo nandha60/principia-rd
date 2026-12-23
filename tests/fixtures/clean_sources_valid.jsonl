@@ -1,0 +1,2 @@
+{"doi": "10.1038/s41586-020-2649-2", "title": "Verified clean local paper", "access": "open", "local_path": "tests/fixtures/valid_paper.pdf"}
+{"doi": "10.1016/j.cell.2025.09.009", "title": "Clean paper with expression of concern", "access": "open", "local_path": "tests/fixtures/valid_paper.pdf", "editorial_status": "expression_of_concern"}

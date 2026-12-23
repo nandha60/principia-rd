@@ -1,0 +1,2 @@
+{"id": "ev-0001", "timestamp": "2025-02-10T00:00:00Z", "operation": "append", "claim": "Baseline benchmark study", "tier": "T2", "status": "active", "source": {"kind": "doi", "ref": "10.1038/s41586-020-2649-2"}, "agentTier": "Sub"}
+{"id": "ev-0002", "timestamp": "2025-03-12T00:00:00Z", "operation": "append", "claim": "Prior synthesis note", "tier": "T3", "status": "active", "doi": "HTTPS://DOI.ORG/10.1016/J.CELL.2024.09.001", "agentTier": "Sub"}

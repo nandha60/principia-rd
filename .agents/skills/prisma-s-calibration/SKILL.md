@@ -36,3 +36,26 @@ python3 .agents/skills/prisma-s-calibration/scripts/verify_quotes.py \
   --claims tests/fixtures/quote_claims_invalid.json
 ```
 Exits `1` if any quote is ungrounded.
+
+## 5. Living-Review Snowball Delta (`scripts/snowball_delta.py`)
+Deduplicate forward/backward citation graph candidates against locked local ledger DOIs/IDs with optional `--since YYYY-MM-DD` cutoff:
+
+```bash
+python3 .agents/skills/prisma-s-calibration/scripts/snowball_delta.py \
+  --graph tests/fixtures/snowball_graph_valid.json \
+  --ledger tests/fixtures/snowball_ledger.jsonl \
+  --since 2025-01-01
+```
+Exits `0` with compact JSON buckets (`novel_candidates`, `already_screened`, `pre_cutoff`), or `1` on malformed input/missing fields.
+
+## 6. Extraction Matrix Gate (`scripts/audit_extraction_matrix.py`)
+Audit screening records and Compare Table / Study Snapshot JSON:
+- Every excluded record carries an explicit `exclusion_reason_code`.
+- Every included extracted cell binds to `source_id`, `tier` in `T1..T3`, and a non-empty verbatim `quote_ref`.
+- Zero `T4`/`T5` records appear as included extracted rows.
+
+```bash
+python3 .agents/skills/prisma-s-calibration/scripts/audit_extraction_matrix.py \
+  --input tests/fixtures/extraction_matrix_valid.json
+```
+Exits `1` on any violation.

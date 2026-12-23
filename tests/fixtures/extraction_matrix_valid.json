@@ -1,0 +1,42 @@
+{
+  "screening_records": [
+    {
+      "source_id": "src-001",
+      "decision": "included",
+      "tier": "T2_FULLTEXT_LOCAL"
+    },
+    {
+      "source_id": "src-002",
+      "decision": "excluded",
+      "exclusion_reason_code": "EX_WRONG_POPULATION"
+    },
+    {
+      "source_id": "src-003",
+      "decision": "excluded",
+      "exclusion_reason_code": "EX_ABSTRACT_ONLY_T4"
+    }
+  ],
+  "extracted_rows": [
+    {
+      "source_id": "src-001",
+      "decision": "included",
+      "tier": "T2_FULLTEXT_LOCAL",
+      "cells": [
+        {
+          "field": "mean_effect",
+          "value": "0.92",
+          "source_id": "src-001",
+          "tier": "T2",
+          "quote_ref": "Mean retention reached 0.92 (95% CI: 0.81-0.98) across 18 runs."
+        },
+        {
+          "field": "sample_size",
+          "value": "18",
+          "source_id": "src-001",
+          "tier": "T2",
+          "quote_ref": "n = 18 independent batches were evaluated."
+        }
+      ]
+    }
+  ]
+}

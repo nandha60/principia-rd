@@ -39,12 +39,52 @@ def check_magic_bytes(file_path: Path) -> tuple[bool, str]:
     return False, f"invalid magic bytes (expected %PDF- or <?xml, got {preview!r})"
 
 
+BLOCKING_EDITORIAL_FLAGS = {"retracted", "withdrawn"}
+WARNING_EDITORIAL_FLAGS = {"expression_of_concern"}
+
+
+def detect_editorial_notice(record: dict[str, Any]) -> str | None:
+    """Return canonical editorial notice flag if present on a source record."""
+    for bool_key in ("retracted", "withdrawn", "expression_of_concern"):
+        if record.get(bool_key) is True:
+            return bool_key
+
+    for str_key in ("editorial_status", "retraction_status", "editorial_notice"):
+        raw = record.get(str_key)
+        if not isinstance(raw, str):
+            continue
+        norm = raw.strip().lower().replace("-", "_").replace(" ", "_")
+        if norm in BLOCKING_EDITORIAL_FLAGS or norm in WARNING_EDITORIAL_FLAGS:
+            return norm
+
+    status_raw = record.get("status")
+    if isinstance(status_raw, str):
+        norm = status_raw.strip().lower().replace("-", "_").replace(" ", "_")
+        if norm in BLOCKING_EDITORIAL_FLAGS or norm in WARNING_EDITORIAL_FLAGS:
+            return norm
+
+    return None
+
+
+def _claims_active_t1_t3(record: dict[str, Any], candidate_stamp: str) -> bool:
+    for stamp in (
+        candidate_stamp,
+        str(record.get("provenance_tier") or ""),
+        str(record.get("tier") or ""),
+    ):
+        upper = stamp.strip().upper()
+        if any(upper == p or upper.startswith(f"{p}_") for p in ("T1", "T2", "T3")):
+            return True
+    return False
+
+
 def verify_sources(
     input_path: Path,
     output_csv: Path,
     base_dir: Path,
 ) -> tuple[list[dict[str, Any]], list[str]]:
     errors: list[str] = []
+    warnings: list[str] = []
     seen_dois: dict[str, int] = {}
     paywall_rows: list[dict[str, str]] = []
     stamped_records: list[dict[str, Any]] = []
@@ -80,6 +120,10 @@ def verify_sources(
         local_path_raw = record.get("local_path")
         access = str(record.get("access", "")).strip().lower()
         title = str(record.get("title", "")).strip()
+        editorial_flag = detect_editorial_notice(record)
+
+        candidate_stamp = "T4_DOI_ABSTRACT_PUBLIC"
+        corrupt_detail: str | None = None
 
         if local_path_raw:
             candidate_path = Path(str(local_path_raw))
@@ -87,18 +131,45 @@ def verify_sources(
                 candidate_path = base_dir / candidate_path
             ok, detail = check_magic_bytes(candidate_path)
             if ok:
-                record["normalized_doi"] = norm_doi
-                record["provenance_candidate"] = "T2_FULLTEXT_LOCAL"
-                stamped_records.append(record)
+                candidate_stamp = "T2_FULLTEXT_LOCAL"
             else:
+                candidate_stamp = "CORRUPT_REJECTED"
+                corrupt_detail = detail
+
+        record["normalized_doi"] = norm_doi
+        if editorial_flag in BLOCKING_EDITORIAL_FLAGS:
+            record["editorial_notice"] = editorial_flag
+            blocked_stamp = f"{editorial_flag.upper()}_BLOCKED"
+            is_active_t1_t3 = _claims_active_t1_t3(record, candidate_stamp)
+            record["provenance_candidate"] = blocked_stamp
+            stamped_records.append(record)
+            if is_active_t1_t3:
                 errors.append(
-                    f"Line {line_no} ({norm_doi}): corrupt/disguised fulltext ({detail})"
+                    f"Line {line_no} ({norm_doi}): active T1-T3 record flagged '{editorial_flag}' "
+                    "— blocked from synthesis."
                 )
-                record["normalized_doi"] = norm_doi
-                record["provenance_candidate"] = "CORRUPT_REJECTED"
-                stamped_records.append(record)
+            else:
+                warnings.append(
+                    f"Line {line_no} ({norm_doi}): '{editorial_flag}' notice detected — excluded from paywall queue."
+                )
+            continue
+
+        if editorial_flag in WARNING_EDITORIAL_FLAGS:
+            record["editorial_notice"] = editorial_flag
+            warnings.append(
+                f"Line {line_no} ({norm_doi}): editorial notice '{editorial_flag}' flagged for human review."
+            )
+
+        if corrupt_detail is not None:
+            errors.append(
+                f"Line {line_no} ({norm_doi}): corrupt/disguised fulltext ({corrupt_detail})"
+            )
+            record["provenance_candidate"] = "CORRUPT_REJECTED"
+            stamped_records.append(record)
+        elif local_path_raw:
+            record["provenance_candidate"] = candidate_stamp
+            stamped_records.append(record)
         else:
-            record["normalized_doi"] = norm_doi
             record["provenance_candidate"] = "T4_DOI_ABSTRACT_PUBLIC"
             stamped_records.append(record)
             if access in ("paywalled", "abstract_only", "closed", ""):
@@ -111,6 +182,9 @@ def verify_sources(
                         "source_line": str(line_no),
                     }
                 )
+
+    for warn in warnings:
+        print(f"WARNING: {warn}", file=sys.stderr)
 
     output_csv.parent.mkdir(parents=True, exist_ok=True)
     with output_csv.open("w", encoding="utf-8", newline="") as fh:
@@ -135,7 +209,8 @@ def main(argv: list[str] | None = None) -> int:
         prog="verify_sources.py",
         description=(
             "Normalize DOIs, detect duplicates, verify %PDF-/<?xml magic bytes, "
-            "queue missing paywalled PDFs, and stamp provenance candidates."
+            "block retracted/withdrawn T1-T3 DOIs, queue missing paywalled PDFs, "
+            "and stamp provenance candidates."
         ),
     )
     parser.add_argument(
