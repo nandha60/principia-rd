@@ -1,0 +1,57 @@
+# Principia R&D Discipline Profiles Reference
+schema_version: "0.1.0"
+
+profiles:
+  life-medical:
+    label: "Life Sciences & Medical"
+    reporting_standards: ["CONSORT", "STROBE", "PRISMA", "ARRIVE"]
+    mandatory_checks:
+      - "Sample size (n), inclusion/exclusion criteria, and blinding/randomization status"
+      - "Effect size with 95% confidence interval alongside p-values"
+      - "PII/PHI exclusion verified via public-research-compliance-guard"
+    primary_units: "SI / molarity / mg·kg^-1"
+
+  physical-engineering:
+    label: "Physical Sciences & Engineering"
+    reporting_standards: ["GUM (ISO/IEC Guide 98-3)", "ASME V&V"]
+    mandatory_checks:
+      - "Explicit SI units and dimensional consistency"
+      - "Propagated measurement/numerical uncertainty and boundary conditions"
+      - "Calibration provenance and conservation-law residuals"
+    primary_units: "SI"
+
+  materials-chemical:
+    label: "Materials Science & Chemistry"
+    reporting_standards: ["IUPAC Nomenclature", "FAIRmat / CIF"]
+    mandatory_checks:
+      - "Stoichiometry, purity/batch provenance, and synthesis conditions (T, P, solvent, time)"
+      - "Multi-modal characterization (e.g., XRD, NMR, SEM, DSC) with instrument metadata"
+      - "Safety & dual-use screen via public-research-compliance-guard"
+    primary_units: "SI / mol / eV / K"
+
+  social-behavioral:
+    label: "Social & Behavioral Sciences"
+    reporting_standards: ["APA JARS", "OSF Pre-registration"]
+    mandatory_checks:
+      - "Pre-registered vs. exploratory hypothesis separation"
+      - "Statistical power, multiple-comparison correction, and construct validity"
+      - "Demographic sampling frame and external validity limits"
+    primary_units: "Standardized effect sizes (d, r, OR) / counts"
+
+  computational-ai:
+    label: "Computational Science & AI"
+    reporting_standards: ["NeurIPS/ICML Reproducibility Checklist", "Model Cards"]
+    mandatory_checks:
+      - "Deterministic seeds, train/val/test leakage checks, and compute budget"
+      - "Baseline parity and ablation controls"
+      - "Exact software/hardware versions and dataset SHA-256 hashes"
+    primary_units: "FLOPs / wall-clock s / bits / metric-specific"
+
+  interdisciplinary-bridging:
+    label: "Interdisciplinary Bridging"
+    reporting_standards: ["Cross-Domain Translation Table"]
+    mandatory_checks:
+      - "Explicit glossary mapping overlapping terms across parent disciplines"
+      - "Scale, boundary-condition, and unit-conversion verification across interfaces"
+      - "Joint provenance audit ensuring T1-T4 alignment across all sub-models"
+    primary_units: "Explicitly bridged SI / domain-native pairs"

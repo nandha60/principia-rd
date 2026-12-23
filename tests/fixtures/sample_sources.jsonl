@@ -1,0 +1,4 @@
+{"doi": "10.1038/s41586-020-2649-2", "title": "Array programming with NumPy", "access": "open", "local_path": "tests/fixtures/valid_paper.pdf"}
+{"doi": "HTTPS://DOI.ORG/10.1038/S41586-020-2649-2 ", "title": "Array programming with NumPy (case-duplicate)", "access": "open", "local_path": "tests/fixtures/valid_paper.pdf"}
+{"doi": "10.1126/science.abc1234", "title": "HTML Trap Disguised as PDF", "access": "open", "local_path": "tests/fixtures/html_trap.pdf"}
+{"doi": "10.1016/j.cell.2025.01.001", "title": "Paywalled Primary Study", "access": "paywalled"}

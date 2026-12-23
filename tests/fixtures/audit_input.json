@@ -1,0 +1,45 @@
+{
+  "records": [
+    {
+      "id": "ev-0001",
+      "doi": "10.1016/j.compchemeng.2025.108901",
+      "provenance_tier": "T2_FULLTEXT_LOCAL",
+      "read_depth": "licensed_fulltext_extract",
+      "outcome": "reactor_yield",
+      "moderator": "temperature_high",
+      "direction": "positive"
+    },
+    {
+      "id": "ev-0002",
+      "doi": "10.1038/s41591-025-03112-4",
+      "provenance_tier": "T3_LICENSED_FULLTEXT_EXTRACT",
+      "read_depth": "targeted_extract",
+      "outcome": "reactor_yield",
+      "moderator": "temperature_high",
+      "direction": "negative"
+    },
+    {
+      "id": "ev-0003",
+      "doi": "10.1001/jama.2025.0042",
+      "provenance_tier": "T4_DOI_ABSTRACT_PUBLIC",
+      "read_depth": "abstract_only",
+      "outcome": "reactor_yield",
+      "moderator": "temperature_high",
+      "direction": "positive"
+    }
+  ],
+  "tables_and_prose": {
+    "canonical_values": {
+      "total_studies": 2,
+      "sample_size": 1240
+    },
+    "table_values": {
+      "total_studies": 2,
+      "sample_size": 1240
+    },
+    "prose_values": {
+      "total_studies": 2,
+      "sample_size": 1204
+    }
+  }
+}

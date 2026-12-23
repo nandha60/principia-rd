@@ -1,0 +1,39 @@
+{
+  "schema_version": "0.1.0",
+  "kernel_name": "principia-rd-kernel",
+  "subagents": [
+    {
+      "name": "literature-ingestor",
+      "tier": "Sub",
+      "role": "Literature & DOI Gate Specialist",
+      "enable_write_tools": true,
+      "skills": [
+        "source-acquisition-and-doi-gate",
+        "external-tool-ingestor",
+        "public-research-compliance-guard"
+      ],
+      "description": "Normalizes Tier A/B exports, runs verify_sources.py and ingest_exports.py, and blocks T4 methodology leakage."
+    },
+    {
+      "name": "epistemic-synthesizer",
+      "tier": "Sub",
+      "role": "Competing Perspectives & VoI Analyst",
+      "enable_write_tools": true,
+      "skills": [
+        "epistemic-perspective-engine",
+        "discipline-lens-adapter"
+      ],
+      "description": "Maintains H0/H1-H4 probability bands and Value-of-Information rankings in synthesis/perspective_matrix.json."
+    },
+    {
+      "name": "review-board-auditor",
+      "tier": "Nano",
+      "role": "Read-Only Provenance & Kernel Verifier",
+      "enable_write_tools": false,
+      "skills": [
+        "public-research-compliance-guard"
+      ],
+      "description": "Audits deliverables for T1-T4 provenance, Pandoc citekeys, and immutability compliance without write access."
+    }
+  ]
+}

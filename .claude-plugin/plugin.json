@@ -1,0 +1,26 @@
+{
+  "name": "principia-rd-kernel",
+  "version": "0.1.0",
+  "description": "Principia R&D kernel: scientific & R&D constitution, provenance schemas, immutable-path guards, and deterministic validator.",
+  "author": {
+    "name": "principia-rd contributors"
+  },
+  "repository": "https://github.com/principia-rd/principia-rd",
+  "license": "Apache-2.0",
+  "hooks": "../hooks.json",
+  "mcpServers": "../mcp_config.json",
+  "skills": [
+    "../.agents/skills/setup-principia",
+    "../.agents/skills/coordinator-state-bus",
+    "../.agents/skills/public-research-compliance-guard",
+    "../.agents/skills/session-checkpoint-handoff",
+    "../.agents/skills/epistemic-perspective-engine",
+    "../.agents/skills/discipline-lens-adapter",
+    "../.agents/skills/source-acquisition-and-doi-gate",
+    "../.agents/skills/external-tool-ingestor",
+    "../.agents/skills/contradiction-and-reconciler",
+    "../.agents/skills/grounded-humanizer-and-linter",
+    "../.agents/skills/publisher-compiler",
+    "../.agents/skills/adversarial-review-board"
+  ]
+}

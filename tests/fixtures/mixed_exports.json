@@ -1,0 +1,28 @@
+{
+  "records": [
+    {
+      "doi": "10.1016/j.compchemeng.2025.108901",
+      "title": "Continuous Flow Reactor Optimization via Bayesian Surrogates",
+      "extraction_tool": "leapspace",
+      "read_depth": "licensed_fulltext_extract",
+      "methodology": "Multi-objective Bayesian optimization over 48 continuous-flow reactor runs with inline FTIR.",
+      "sample_size": 48
+    },
+    {
+      "doi": "10.1038/s41591-025-03112-4",
+      "title": "Targeted Clinical Biomarker Meta-Synthesis",
+      "extraction_tool": "consensus",
+      "read_depth": "targeted_extract",
+      "methodology": "Random-effects meta-analysis across 12 prospective cohorts.",
+      "sample_size": 1240
+    },
+    {
+      "doi": "10.1001/jama.2025.0042",
+      "title": "Abstract-Only Cohort Summary with Attempted Full-Text Claim",
+      "extraction_tool": "openalex",
+      "read_depth": "abstract_only",
+      "abstract": "Retrospective observational summary from public metadata.",
+      "methodology": "UNVERIFIED: Claimed double-blind randomization protocol not present in abstract."
+    }
+  ]
+}

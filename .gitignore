@@ -1,0 +1,16 @@
+# Home VM environment dotfiles & runtime directories
+.android/
+.bash_logout
+.bashrc
+.gemini/
+.gradle/
+.profile
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*.sqlite
+
+# Release-only Gemini upload bundles & runtime queues
+dist/gemini-app-bundles/*.zip
+requests/*.csv

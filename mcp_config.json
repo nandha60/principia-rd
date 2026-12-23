@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "consensus": {
+      "disabled": true,
+      "url": "https://mcp.consensus.app/mcp",
+      "description": "Opt-in Consensus academic literature search MCP server (disabled by default)."
+    },
+    "google-drive": {
+      "disabled": true,
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-gdrive"],
+      "env": {},
+      "description": "Opt-in Google Drive MCP server for manuscript/data sync (disabled by default)."
+    }
+  }
+}

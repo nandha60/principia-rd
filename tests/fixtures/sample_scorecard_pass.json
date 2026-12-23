@@ -1,0 +1,14 @@
+{
+  "axis_scores": {
+    "Novelty": 8.5,
+    "Problem/Bottleneck Urgency": 8.7,
+    "Methodological Rigor": 8.8,
+    "Evidence-Tier Integrity": 9.0,
+    "Quantitative/Statistical Parity": 8.9,
+    "Visual/Schematic Compliance": 8.4,
+    "Grounded Prose/Voice": 8.3,
+    "Reporting & AI-Disclosure Readiness": 8.6
+  },
+  "human_signoff_complete": true,
+  "open_blockers": 0
+}

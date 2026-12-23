@@ -1,0 +1,31 @@
+{
+  "name": "principia-rd-marketplace",
+  "version": "0.1.0",
+  "description": "Principia R&D kernel plugin marketplace for Codex and ChatGPT Business.",
+  "plugins": [
+    {
+      "name": "principia-rd-kernel",
+      "version": "0.1.0",
+      "description": "Universal scientific & R&D constitution, provenance schemas, immutable-path guards, and deterministic validator.",
+      "source": {
+        "type": "local",
+        "path": "../.."
+      },
+      "category": "science-and-research",
+      "skills": [
+        "setup-principia",
+        "coordinator-state-bus",
+        "public-research-compliance-guard",
+        "session-checkpoint-handoff",
+        "epistemic-perspective-engine",
+        "discipline-lens-adapter",
+        "source-acquisition-and-doi-gate",
+        "external-tool-ingestor",
+        "contradiction-and-reconciler",
+        "grounded-humanizer-and-linter",
+        "publisher-compiler",
+        "adversarial-review-board"
+      ]
+    }
+  ]
+}

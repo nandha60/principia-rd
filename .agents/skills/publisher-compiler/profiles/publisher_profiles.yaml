@@ -1,0 +1,65 @@
+# Principia R&D Publisher & Thesis Formatting Profiles
+schema_version: "0.1.0"
+
+late_binding_policy:
+  draft_citation_format: "pandoc-citekey"
+  clean_docx_export: true
+  bind_field_codes_at: "final-human-assembly"
+  supported_managers: ["zotero", "mendeley"]
+
+profiles:
+  elsevier:
+    label: "Elsevier"
+    csl_style: "elsevier-with-titles"
+    citation_style: "numbered-or-harvard"
+    outputs: ["docx", "latex"]
+    required_sections: ["Abstract", "Highlights", "Introduction", "Methods", "Results", "Discussion", "CRediT", "Declaration of Competing Interest"]
+
+  springer-nature:
+    label: "Springer Nature"
+    csl_style: "springer-basic-author-date"
+    citation_style: "numbered-or-author-date"
+    outputs: ["docx", "latex"]
+    required_sections: ["Abstract", "Introduction", "Results", "Discussion", "Methods", "Data Availability", "Acknowledgements"]
+
+  wiley:
+    label: "Wiley"
+    csl_style: "wiley-vch"
+    citation_style: "numbered-or-apa"
+    outputs: ["docx", "latex"]
+    required_sections: ["Abstract", "Introduction", "Experimental Section", "Results and Discussion", "Conclusion", "Conflict of Interest"]
+
+  ieee:
+    label: "IEEE"
+    csl_style: "ieee"
+    citation_style: "numeric-brackets"
+    outputs: ["latex", "docx"]
+    required_sections: ["Abstract", "Index Terms", "Introduction", "Methodology", "Results", "Conclusion", "References"]
+
+  acs:
+    label: "American Chemical Society (ACS)"
+    csl_style: "american-chemical-society"
+    citation_style: "superscript-numeric"
+    outputs: ["docx", "latex"]
+    required_sections: ["Abstract", "Introduction", "Results and Discussion", "Conclusion", "Experimental Section", "Supporting Information"]
+
+  plos:
+    label: "PLOS"
+    csl_style: "plos"
+    citation_style: "numeric-brackets"
+    outputs: ["docx", "latex"]
+    required_sections: ["Abstract", "Author Summary", "Introduction", "Materials and Methods", "Results", "Discussion", "Data Availability"]
+
+  mdpi:
+    label: "MDPI"
+    csl_style: "mdpi"
+    citation_style: "numeric-brackets"
+    outputs: ["docx", "latex"]
+    required_sections: ["Abstract", "Keywords", "Introduction", "Materials and Methods", "Results", "Discussion", "Conclusions", "Author Contributions"]
+
+  phd-thesis:
+    label: "PhD Thesis / Dissertation"
+    csl_style: "chicago-author-date"
+    citation_style: "author-date-or-numbered"
+    outputs: ["latex", "docx", "pdf"]
+    required_sections: ["Abstract", "Chapter 1: Introduction", "Literature Review", "Methodology", "Empirical Chapters", "Synthesis and Conclusions", "Bibliography"]

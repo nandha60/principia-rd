@@ -1,0 +1,40 @@
+# Principia R&D Project Manifest Template
+schema_version: "0.1.0"
+kernel_name: "principia-rd-kernel"
+
+project:
+  id: "replace-with-project-slug"
+  title: "Replace with Project Title"
+  principal_investigator: "Replace with PI / Lead Name"
+  domain: "general-rd"
+  created_at: "2026-01-01T00:00:00Z"
+
+architecture:
+  tiers:
+    - "Main"
+    - "Sub"
+    - "Nano"
+  memory_mode: "ace-delta-only"
+  evidence_ledger_path: "evidence/ledger.json"
+
+provenance:
+  allowed_deliverable_tiers:
+    - "T1"
+    - "T2"
+    - "T3"
+    - "T4"
+  prohibited_deliverable_tiers:
+    - "T5"
+
+immutability:
+  locked_paths:
+    - "data/raw/"
+    - "metadata-lock.yaml"
+  enforce_guard: true
+
+citations:
+  draft_format: "pandoc-citekey"
+  late_binding_targets:
+    - "zotero"
+    - "mendeley"
+  bibliography_file: "references/library.bib"

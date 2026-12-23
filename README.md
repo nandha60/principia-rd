@@ -1,0 +1,42 @@
+# `principia-rd` (`principia-rd-kernel`)
+
+An open-source, cross-platform scientific and R&D agent kernel enforcing epistemic rigor, immutable raw data guards, provenance-tracked evidence ledgers, and deterministic verification across **Antigravity / Gemini**, **OpenAI Codex / ChatGPT Business**, and **Claude Code / Cowork**.
+
+---
+
+## Core Architecture (`Main -> Sub -> Nano`)
+Defined in [AGENTS.md](AGENTS.md):
+- **Main (Orchestrator)**: Owns problem framing, hypothesis tree (`H0` + `H1`–`H4`), `state/handoff_queue.jsonl` transitions, cross-check synthesis, and final sign-off.
+- **Sub (Domain Specialist)**: Executes bounded analytical, experimental, modeling, or literature synthesis tasks against explicit input/output contracts.
+- **Nano (Atomic Worker / Verifier)**: Executes single-purpose deterministic stdlib checks (schema validation, DOI/magic-byte gating, numeric parity, prose linting, and `PreToolUse` immutable-path guards).
+
+## Five-Tier Provenance (`T1`–`T5`)
+Every claim in `evidence/ledger.json` (`schemas/evidence-ledger.schema.json`) carries an explicit provenance tier:
+- **`T1` (Primary Empirical / Reproduced In-Repo)**: Raw instrument logs or deterministically reproduced code verified in-repo.
+- **`T2` (Peer-Reviewed / Authoritative Standard)**: Peer-reviewed primary literature, ISO/IEC/NIST standards, or verified local full-text sources (`T2_FULLTEXT_LOCAL`).
+- **`T3` (Preprint / Curated Secondary / Licensed Extract)**: Preprints, vetted internal notes, or institutional targeted extracts (`T3_LICENSED_FULLTEXT_EXTRACT`).
+- **`T4` (Provisional / Abstract-Only External)**: Public DOI/abstract records (`T4_DOI_ABSTRACT_PUBLIC`) or unreviewed external sources; blocked from populating unstated full-text methodology fields and excluded from `T1`–`T3` pooling.
+- **`T5` (Speculation)**: Prohibited in deliverables and evidence ledgers.
+
+## Free Open-Access vs. Institutional Tiers
+- **Tier A (Free / Open-Access)**: Local Python 3.10+ stdlib toolchain, SQLite FTS5/BM25 (`scripts/corpus_search.py`), Pandoc citekeys (`[@authorYYYYkeyword]`), OpenAlex, Unpaywall, PubMed, and Europe PMC.
+- **Tier B (Opt-In Institutional / Licensed)**: `mcp_config.json` and `schemas/connectors.template.yaml` ship with `consensus`, `google-drive`, `zotero`, and `mendeley` disabled by default (`disabled: true` / `enabled: false`). Scopus/WoS, Elsevier LeapSpace, Consensus, and Elicit exports merge cleanly via `external-tool-ingestor` with strict `T3`/`T4` separation.
+
+## Cross-Platform Install Paths
+- **Google Antigravity / Gemini**: Load root `plugin.json` (`principia-rd-kernel`) and `adapters/google/orchestration-guide.md`, or upload the `<40`-file ZIP bundle built in `dist/gemini-app-bundles/` via `scripts/build_platform_bundles.py`.
+- **OpenAI Codex / ChatGPT Business**: Register via `.agents/plugins/marketplace.json` and follow `adapters/openai/codex-cloud-and-projects.md` (with `scripts/corpus_search.py` for local PDF/text passage retrieval).
+- **Claude Code / Cowork**: Install via `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`; configure hooks in `hooks.json` and read-only Review Board profiles via `adapters/claude/cowork-and-hooks-guide.md`.
+
+## Quickstart
+```bash
+# 1. Validate the kernel and all skill registrations
+python3 scripts/validate_kernel.py
+
+# 2. Run the full deterministic check suite
+python3 scripts/run_all_checks.py
+
+# 3. Build <40-file Gemini upload bundles
+python3 scripts/build_platform_bundles.py
+```
+
+See [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) before opening pull requests.

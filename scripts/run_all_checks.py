@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Unified deterministic test runner for the principia-rd-kernel repository."""
+
+from __future__ import annotations
+
+import argparse
+import subprocess
+import sys
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class CheckSpec:
+    name: str
+    cmd: tuple[str, ...]
+    expected_exit: int
+
+
+def build_checks(tmp_dir: Path) -> list[CheckSpec]:
+    return [
+        CheckSpec(
+            name="validate_kernel",
+            cmd=(sys.executable, "scripts/validate_kernel.py"),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="verify_sources (fixture)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/source-acquisition-and-doi-gate/scripts/verify_sources.py",
+                "--input",
+                "tests/fixtures/sample_sources.jsonl",
+                "--output-csv",
+                str(tmp_dir / "author_pdf_queue.csv"),
+            ),
+            expected_exit=1,
+        ),
+        CheckSpec(
+            name="ingest_exports (fixture)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/external-tool-ingestor/scripts/ingest_exports.py",
+                "--input",
+                "tests/fixtures/mixed_exports.json",
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="audit_ledger_and_tables (fixture)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/contradiction-and-reconciler/scripts/audit_ledger_and_tables.py",
+                "--input",
+                "tests/fixtures/audit_input.json",
+            ),
+            expected_exit=1,
+        ),
+        CheckSpec(
+            name="lint_manuscript (fixture)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/grounded-humanizer-and-linter/scripts/lint_manuscript.py",
+                "--input",
+                "tests/fixtures/sample_manuscript.md",
+                "--targets",
+                "Fig.1,Table.1",
+            ),
+            expected_exit=1,
+        ),
+        CheckSpec(
+            name="score_review_gate (fail fixture)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/adversarial-review-board/scripts/score_review_gate.py",
+                "--input",
+                "tests/fixtures/sample_scorecard_fail.json",
+            ),
+            expected_exit=1,
+        ),
+        CheckSpec(
+            name="score_review_gate (pass fixture)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/adversarial-review-board/scripts/score_review_gate.py",
+                "--input",
+                "tests/fixtures/sample_scorecard_pass.json",
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="build_platform_bundles",
+            cmd=(sys.executable, "scripts/build_platform_bundles.py"),
+            expected_exit=0,
+        ),
+    ]
+
+
+def run_checks(root: Path) -> int:
+    with tempfile.TemporaryDirectory() as tmp:
+        checks = build_checks(Path(tmp))
+        results: list[tuple[str, int, int, bool]] = []
+
+        for spec in checks:
+            proc = subprocess.run(
+                spec.cmd,
+                cwd=root,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=False,
+            )
+            ok = proc.returncode == spec.expected_exit
+            results.append((spec.name, spec.expected_exit, proc.returncode, ok))
+            if not ok:
+                print(f"--- FAILED STEP: {spec.name} ---", file=sys.stderr)
+                if proc.stdout:
+                    print(proc.stdout.rstrip(), file=sys.stderr)
+                if proc.stderr:
+                    print(proc.stderr.rstrip(), file=sys.stderr)
+
+    print(f"{'Check':<36} {'Expected':>8} {'Actual':>8} {'Status':>8}")
+    print("-" * 64)
+    all_ok = True
+    for name, exp, act, ok in results:
+        status = "PASS" if ok else "FAIL"
+        if not ok:
+            all_ok = False
+        print(f"{name:<36} {exp:>8} {act:>8} {status:>8}")
+
+    return 0 if all_ok else 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="run_all_checks.py",
+        description="Run all kernel validators, fixture contract tests, and bundle checks sequentially.",
+    )
+    parser.parse_args(argv)
+    root = Path(__file__).resolve().parent.parent
+    return run_checks(root)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

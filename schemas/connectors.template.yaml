@@ -1,0 +1,31 @@
+# Principia R&D Connectors Configuration Template (Opt-In Only)
+schema_version: "0.1.0"
+
+connectors:
+  consensus:
+    enabled: false
+    transport: "streamable-http"
+    endpoint: "https://mcp.consensus.app/mcp"
+    auth_env_var: "CONSENSUS_API_KEY"
+    provenance_default_tier: "T2"
+
+  google-drive:
+    enabled: false
+    transport: "stdio"
+    command: "npx"
+    args: ["-y", "@modelcontextprotocol/server-gdrive"]
+    readonly: true
+    notes: "Enable only when syncing approved manuscripts or non-raw working documents."
+
+  zotero:
+    enabled: false
+    mode: "late-binding"
+    library_type: "user"
+    export_format: "bibtex"
+    notes: "Used only during final manuscript assembly from Pandoc citekeys."
+
+  mendeley:
+    enabled: false
+    mode: "late-binding"
+    export_format: "bibtex"
+    notes: "Used only during final manuscript assembly from Pandoc citekeys."

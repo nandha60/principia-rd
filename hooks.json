@@ -1,0 +1,25 @@
+{
+  "principia-session-validate": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python3 ./scripts/validate_kernel.py --quiet-check",
+        "timeout": 15
+      }
+    ]
+  },
+  "principia-immutable-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|write_to_file|replace_file_content|Write|Edit|MultiEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./scripts/validate_kernel.py --guard-immutable",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

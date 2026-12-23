@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://principia-rd.org/schemas/evidence-ledger.schema.json",
+  "title": "Principia R&D ACE Delta-Only Evidence Ledger",
+  "description": "Append-only / delta-only evidence ledger schema enforcing 5-tier provenance (T1-T4 allowed; T5 prohibited) and Main->Sub->Nano attribution.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ledgerVersion", "projectId", "entries"],
+  "properties": {
+    "ledgerVersion": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "projectId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/deltaEntry"
+      }
+    }
+  },
+  "$defs": {
+    "deltaEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "timestamp",
+        "operation",
+        "claim",
+        "tier",
+        "status",
+        "source",
+        "agentTier"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^ev-[a-zA-Z0-9._-]+$"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "operation": {
+          "type": "string",
+          "enum": ["append", "supersede", "falsify", "retract"]
+        },
+        "supersedes": {
+          "type": ["string", "null"],
+          "pattern": "^ev-[a-zA-Z0-9._-]+$"
+        },
+        "claim": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["T1", "T2", "T3", "T4"],
+          "description": "Provenance tier T1-T4. T5 (speculation) is prohibited in the evidence ledger."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "superseded", "falsified", "retracted"]
+        },
+        "agentTier": {
+          "type": "string",
+          "enum": ["Main", "Sub", "Nano"]
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "ref"],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": ["raw-artifact", "computation", "citekey", "doi", "url", "internal-note"]
+            },
+            "ref": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$"
+            }
+          }
+        },
+        "uncertainty": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
