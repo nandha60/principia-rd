@@ -21,13 +21,12 @@ Ask the user these five questions in plain English (batch them into a single tur
 Once intake answers are confirmed:
 1. Copy `schemas/manifest.template.yaml` to `manifest.yaml` and populate project metadata (`id`, `title`, `principal_investigator`, `domain`, `created_at`).
 2. Copy `schemas/connectors.template.yaml` to `connectors.yaml`. Keep all opt-in connectors (`consensus`, `google-drive`, `zotero`, `mendeley`) disabled (`enabled: false`) unless explicitly requested.
-3. Create the standard directory layout if missing:
-   - `data/raw/` (strictly immutable once raw inputs are placed)
-   - `data/processed/`
-   - `evidence/` with an initial `evidence/ledger.json` conforming to `schemas/evidence-ledger.schema.json`
-   - `memory/semantic/` (housing `metadata-lock.yaml` once locked — never modify after locking)
+3. Create the canonical directory layout via `scripts/init_workspace.py` (see `docs/ARCHITECTURE.md`):
+   - `data/raw/` (strictly immutable once raw inputs are placed), `data/cache/`, `data/fulltext/`
+   - `discovery/` and `synthesis/evidence_ledger.jsonl` conforming to `schemas/evidence-ledger.schema.json`
    - `state/` (housing append-only `state/handoff_queue.jsonl`)
-   - `references/` (housing Pandoc `.bib` exports for late binding)
+   - `references/library.bib` (housing Pandoc `.bib` exports for late binding)
+   - `manuscript/manuscript.qmd` and `memory/working/ACTIVE_RESUME.md`
 4. **Immutability rule**: Never modify, overwrite, or delete files under `data/raw/` or `memory/semantic/metadata-lock.yaml` (or `metadata-lock.yaml`).
 
 ## 3. Active Pack & Skill Budget Cap

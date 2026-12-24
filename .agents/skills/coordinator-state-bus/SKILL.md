@@ -31,7 +31,7 @@ Required ticket fields:
   "to_tier": "Sub",
   "task": "Bounded task description",
   "inputs": ["data/raw/sample.csv"],
-  "expected_outputs": ["evidence/ledger.json"],
+  "expected_outputs": ["synthesis/evidence_ledger.jsonl"],
   "status": "queued",
   "provenance_tier": "T1",
   "supersedes": null
@@ -53,4 +53,4 @@ A downstream `Sub` or `Nano` worker MUST trigger upstream re-entry to `Main` (ap
 - **Provenance or schema drift**: Required `T1`–`T4` provenance is missing, `T5` speculation appears in a deliverable, or `python3 scripts/validate_kernel.py` fails.
 - **Immutability breach attempt**: Any step attempts to mutate `data/raw/` or `memory/semantic/metadata-lock.yaml`.
 
-On re-entry, `Main` must record the falsified/superseded claim in `evidence/ledger.json` via an ACE delta entry before re-planning.
+On re-entry, `Main` must record the falsified/superseded claim in `synthesis/evidence_ledger.jsonl` via an ACE delta entry before re-planning.

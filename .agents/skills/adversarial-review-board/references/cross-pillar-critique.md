@@ -5,7 +5,7 @@ Run two independent, strictly read-only model reviews (`Model A` vs. `Model B`) 
 
 ## 1. Strictly Read-Only Constraint
 - Both `Model A` and `Model B` operate with **zero write, edit, or mutating shell tools**.
-- Reviewers inspect identical snapshots of `manuscript/sections/*.md`, `evidence/ledger.json`, `synthesis/perspective_matrix.json`, and `reviews/`.
+- Reviewers inspect identical snapshots of `manuscript/manuscript.qmd`, `synthesis/evidence_ledger.jsonl`, `synthesis/claims_trust_cards.json`, and `reviews/`.
 - Neither model edits the manuscript; all fixes flow through `Main`/`Sub` after triage.
 
 ## 2. Dual-Model Diff Protocol (8 Axes)

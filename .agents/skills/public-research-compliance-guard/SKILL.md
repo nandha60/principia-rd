@@ -29,10 +29,10 @@ corpus_provenance:
 ## 2. AI Visual Policy Gate
 Before including any figure, chart, or diagram in a deliverable:
 1. **No fabricated empirical visuals**: Never generate synthetic microscopy, gel blots, chromatograms, or simulated experimental plots presented as `T1` empirical data.
-2. **Data-backed plots only**: Quantitative plots must be generated deterministically from reproducible in-repo code (`T1`) linked to `evidence/ledger.json`.
+2. **Data-backed plots only**: Quantitative plots must be generated deterministically from reproducible in-repo code (`T1`) linked to `synthesis/evidence_ledger.jsonl`.
 3. **Conceptual diagrams**: AI-generated or schematic illustrations are permitted only as clearly labeled conceptual schematics (`[Conceptual Schematic — AI-assisted]`) and never as empirical evidence.
 
 ## 3. Dual AI Disclosure Logging
 Record AI tool usage in **two** synchronized places before manuscript or deliverable sign-off:
-1. **Kernel Ledger (`evidence/ledger.json` or `state/ai_disclosure.jsonl`)**: Append an entry recording model/tool role (`Main`/`Sub`/`Nano`), scope (e.g., literature screening, code verification, drafting), and human verification sign-off.
+1. **Kernel Ledger (`synthesis/evidence_ledger.jsonl` or `state/ai_disclosure.jsonl`)**: Append an entry recording model/tool role (`Main`/`Sub`/`Nano`), scope (e.g., literature screening, code verification, drafting), and human verification sign-off.
 2. **Deliverable Disclosure Block**: Insert a plain-language *AI Assistance & Verification Statement* in the manuscript/report methods or acknowledgments matching target journal policy.

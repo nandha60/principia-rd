@@ -29,15 +29,14 @@ Optional flags:
 - `--force`: Allow overwriting an existing workspace directory (default behavior exits `1` on collision).
 
 ## 3. Provisioned Layout
-`scripts/init_workspace.py` clones `schemas/manifest.template.yaml` and `schemas/connectors.template.yaml` with `project_id`, `article_type`, and `discipline` populated, and scaffolds:
-- `data/raw/.gitkeep` (immutable once raw data is placed)
-- `data/extracted/`
-- `data/analyzed/`
-- `memory/semantic/evidence-ledger.jsonl`
-- `memory/working/ACTIVE_RESUME.md`
-- `state/handoff_queue.jsonl`
+`scripts/init_workspace.py` clones `schemas/manifest.template.yaml` and `schemas/connectors.template.yaml` with `project_id`, `repo_commit_sha`, `article_type`, and `discipline_profile` populated, and scaffolds:
+- `data/raw/.gitkeep` (immutable once raw data is placed), `data/cache/`, `data/fulltext/`
+- `discovery/` (with `05_adjudication_queue.csv`)
+- `synthesis/` (with `evidence_ledger.jsonl`, `extraction_matrix.json`, `claims_trust_cards.json`)
 - `requests/author_pdf_queue.csv`
-- `manuscript/sections/`
-- `figures/`
-- `reviews/`
-- `dist/`
+- `handoffs/`
+- `references/library.bib`
+- `manuscript/manuscript.qmd`, `manuscript/figures/`, `manuscript/tables/`
+- `state/handoff_queue.jsonl`
+- `memory/working/ACTIVE_RESUME.md`
+- `reviews/` and `dist/`

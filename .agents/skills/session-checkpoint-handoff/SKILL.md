@@ -13,10 +13,10 @@ Before generating a handoff checkpoint, run these deterministic checks:
 1. **Kernel integrity**: Run `python3 scripts/validate_kernel.py` and confirm exit code `0`.
 2. **Immutability verification**: Confirm `data/raw/` and `metadata-lock.yaml` (or `memory/semantic/metadata-lock.yaml`) are untouched (`git status`).
 3. **Zero secret residence**: Scan working files to ensure no API keys, OAuth tokens, `.env` secrets, or personal account identifiers are written into tracked files or `ACTIVE_RESUME.md`.
-4. **Ledger & queue flush**: Confirm all completed `Sub`/`Nano` results are appended to `evidence/ledger.json` and `state/handoff_queue.jsonl`.
+4. **Ledger & queue flush**: Confirm all completed `Sub`/`Nano` results are appended to `synthesis/evidence_ledger.jsonl` and `state/handoff_queue.jsonl`.
 
 ## 2. `ACTIVE_RESUME.md` Generator (<1,500 Tokens)
-Write `ACTIVE_RESUME.md` at the repository root (strictly **under 1,500 tokens** / ~1,000 words) with exactly these sections:
+Write `memory/working/ACTIVE_RESUME.md` (or repo root `ACTIVE_RESUME.md` for cross-runtime handoffs; strictly **under 1,500 tokens** / ~1,000 words) with exactly these sections:
 
 ```markdown
 # ACTIVE_RESUME

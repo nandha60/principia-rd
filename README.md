@@ -4,14 +4,16 @@ An open-source, cross-platform scientific and R&D agent kernel enforcing epistem
 
 ---
 
-## Core Architecture (`Main -> Sub -> Nano`)
+## Core Architecture (`Main -> Sub -> Nano` · 4 Layers · 5 Adaptive Tracks)
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the complete 4-layer file tree, 15-skill ownership map, canonical `workspace/<slug>/` path contract, and 5 context-adaptive article-type tracks (`systematic-review`, `scoping-review`, `critical-review` / `narrative-review`, `original-research-empirical`, `original-research-computational`).
+
 Defined in [AGENTS.md](AGENTS.md):
 - **Main (Orchestrator)**: Owns problem framing, hypothesis tree (`H0` + `H1`–`H4`), `state/handoff_queue.jsonl` transitions, cross-check synthesis, and final sign-off.
 - **Sub (Domain Specialist)**: Executes bounded analytical, experimental, modeling, or literature synthesis tasks against explicit input/output contracts.
-- **Nano (Atomic Worker / Verifier)**: Executes single-purpose deterministic stdlib checks (schema validation, DOI/magic-byte gating, numeric parity, prose linting, and `PreToolUse` immutable-path guards).
+- **Nano (Atomic Worker / Verifier)**: Executes single-purpose deterministic stdlib checks (schema validation, DOI/JATS-XML/corrigendum gating, PRISMA conservation, numeric parity, prose linting, and `PreToolUse` immutable-path guards).
 
 ## Five-Tier Provenance (`T1`–`T5`)
-Every claim in `evidence/ledger.json` (`schemas/evidence-ledger.schema.json`) carries an explicit provenance tier:
+Every claim in `synthesis/evidence_ledger.jsonl` (`schemas/evidence-ledger.schema.json`) carries an explicit provenance tier:
 - **`T1` (Primary Empirical / Reproduced In-Repo)**: Raw instrument logs or deterministically reproduced code verified in-repo.
 - **`T2` (Peer-Reviewed / Authoritative Standard)**: Peer-reviewed primary literature, ISO/IEC/NIST standards, or verified local full-text sources (`T2_FULLTEXT_LOCAL`).
 - **`T3` (Preprint / Curated Secondary / Licensed Extract)**: Preprints, vetted internal notes, or institutional targeted extracts (`T3_LICENSED_FULLTEXT_EXTRACT`).

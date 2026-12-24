@@ -34,5 +34,5 @@ Records stamped `T4_DOI_ABSTRACT_PUBLIC` are **strictly prohibited** from popula
 ```bash
 python3 .agents/skills/external-tool-ingestor/scripts/ingest_exports.py \
   --input tests/fixtures/mixed_exports.json \
-  --output evidence/normalized_exports.json
+  --output discovery/02_corpus_unified.jsonl
 ```

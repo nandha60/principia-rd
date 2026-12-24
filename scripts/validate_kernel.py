@@ -427,6 +427,32 @@ def _validate_skill_routing(root: Path, errors: list[str]) -> None:
                         f"schemas/skill-routing.yaml '{skill_id}' disjoint_from unknown target '{target}'"
                     )
 
+        declared_scripts = spec.get("scripts")
+        if declared_scripts is not None:
+            if not isinstance(declared_scripts, list):
+                errors.append(
+                    f"schemas/skill-routing.yaml '{skill_id}' scripts field must be a list"
+                )
+            else:
+                for script_rel in declared_scripts:
+                    script_path = root / str(script_rel)
+                    if not script_path.is_file():
+                        errors.append(
+                            f"schemas/skill-routing.yaml '{skill_id}' references missing script '{script_rel}'"
+                        )
+
+    arch_path = root / "docs" / "ARCHITECTURE.md"
+    if arch_path.is_file():
+        arch_text = arch_path.read_text(encoding="utf-8")
+        referenced = sorted(
+            set(re.findall(r"`((?:\.agents/skills|scripts)/[A-Za-z0-9._/-]+\.py)`", arch_text))
+        )
+        for script_rel in referenced:
+            if not (root / script_rel).is_file():
+                errors.append(
+                    f"docs/ARCHITECTURE.md references missing script '{script_rel}'"
+                )
+
 
 def _references_immutable_path(text: str) -> bool:
     normalized = text.replace("\\", "/")

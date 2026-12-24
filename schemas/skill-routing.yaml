@@ -1,5 +1,5 @@
-# Principia R&D Stage-Aware Trigger Router & Overlap Lock (4-Layer / Canonical Workspace DAG)
-schema_version: "0.2.0"
+# Principia R&D Stage-Aware Trigger Router & Overlap Lock (4-Layer / 5-Stage Canonical DAG)
+schema_version: "0.3.0"
 
 stages:
   - global
@@ -19,6 +19,7 @@ skills:
     layer: layer_0_kernel
     stage: global
     tier: main
+    scripts: []
     required_inputs: []
     produces: "state/handoff_queue.jsonl"
     disjoint_from:
@@ -29,6 +30,7 @@ skills:
     layer: layer_0_kernel
     stage: global
     tier: guard
+    scripts: []
     required_inputs:
       - "synthesis/evidence_ledger.jsonl"
       - "state/handoff_queue.jsonl"
@@ -41,6 +43,7 @@ skills:
     layer: layer_0_kernel
     stage: global
     tier: guard
+    scripts: []
     required_inputs: []
     produces: "state/ai_disclosure.jsonl"
     disjoint_from:
@@ -51,6 +54,7 @@ skills:
     layer: layer_0_kernel
     stage: framing_discovery
     tier: main
+    scripts: []
     required_inputs: []
     produces: "manifest.yaml"
     disjoint_from:
@@ -61,6 +65,8 @@ skills:
     layer: layer_0_kernel
     stage: framing_discovery
     tier: sub
+    scripts:
+      - "scripts/init_workspace.py"
     required_inputs:
       - "schemas/manifest.template.yaml"
       - "schemas/connectors.template.yaml"
@@ -73,6 +79,7 @@ skills:
     layer: layer_1_discovery
     stage: framing_discovery
     tier: sub
+    scripts: []
     required_inputs:
       - "manifest.yaml"
       - ".agents/skills/discipline-lens-adapter/references/discipline-profiles.yaml"
@@ -82,45 +89,12 @@ skills:
       - publisher-compiler
       - public-research-compliance-guard
 
-  source-acquisition-and-doi-gate:
-    layer: layer_1_discovery
-    stage: acquisition_screening
-    tier: guard
-    required_inputs:
-      - "discovery/01_query_matrix.json"
-      - "discovery/02_corpus_unified.jsonl"
-    produces: "requests/author_pdf_queue.csv"
-    disjoint_from:
-      - external-tool-ingestor
-      - contradiction-and-reconciler
-
-  external-tool-ingestor:
-    layer: layer_1_discovery
-    stage: acquisition_screening
-    tier: sub
-    required_inputs:
-      - "data/raw/"
-    produces: "discovery/02_corpus_unified.jsonl"
-    disjoint_from:
-      - source-acquisition-and-doi-gate
-      - contradiction-and-reconciler
-
-  prisma-s-calibration:
-    layer: layer_1_discovery
-    stage: acquisition_screening
-    tier: sub
-    required_inputs:
-      - "discovery/02_corpus_unified.jsonl"
-      - "protocol_spec.json"
-    produces: "discovery/04_screening_triage.json"
-    disjoint_from:
-      - stats-meta-reconciler
-      - source-acquisition-and-doi-gate
-
   epistemic-perspective-engine:
     layer: layer_1_discovery
-    stage: synthesis_verification
+    stage: framing_discovery
     tier: main
+    scripts:
+      - ".agents/skills/epistemic-perspective-engine/scripts/litmap_gap_analyzer.py"
     required_inputs:
       - "discovery/02_corpus_unified.jsonl"
       - "handoffs/01_scoping-map_<slug>.md"
@@ -129,10 +103,58 @@ skills:
       - contradiction-and-reconciler
       - stats-meta-reconciler
 
+  external-tool-ingestor:
+    layer: layer_1_discovery
+    stage: acquisition_screening
+    tier: sub
+    scripts:
+      - ".agents/skills/external-tool-ingestor/scripts/ingest_exports.py"
+    required_inputs:
+      - "data/raw/"
+    produces: "discovery/02_corpus_unified.jsonl"
+    disjoint_from:
+      - source-acquisition-and-doi-gate
+      - contradiction-and-reconciler
+
+  source-acquisition-and-doi-gate:
+    layer: layer_1_discovery
+    stage: acquisition_screening
+    tier: guard
+    scripts:
+      - ".agents/skills/source-acquisition-and-doi-gate/scripts/fetch_open_metadata.py"
+      - ".agents/skills/source-acquisition-and-doi-gate/scripts/verify_sources.py"
+    required_inputs:
+      - "discovery/01_query_matrix.json"
+      - "discovery/02_corpus_unified.jsonl"
+    produces: "requests/author_pdf_queue.csv"
+    disjoint_from:
+      - external-tool-ingestor
+      - contradiction-and-reconciler
+
+  prisma-s-calibration:
+    layer: layer_1_discovery
+    stage: acquisition_screening
+    tier: sub
+    scripts:
+      - ".agents/skills/prisma-s-calibration/scripts/screen_corpus_funnel.py"
+      - ".agents/skills/prisma-s-calibration/scripts/snowball_delta.py"
+      - ".agents/skills/prisma-s-calibration/scripts/audit_extraction_matrix.py"
+      - ".agents/skills/prisma-s-calibration/scripts/verify_quotes.py"
+    required_inputs:
+      - "discovery/02_corpus_unified.jsonl"
+      - "protocol_spec.json"
+    produces: "discovery/04_screening_triage.json"
+    disjoint_from:
+      - stats-meta-reconciler
+      - source-acquisition-and-doi-gate
+
   contradiction-and-reconciler:
     layer: layer_2_appraisal
     stage: synthesis_verification
     tier: guard
+    scripts:
+      - ".agents/skills/contradiction-and-reconciler/scripts/audit_ledger_and_tables.py"
+      - ".agents/skills/contradiction-and-reconciler/scripts/build_trust_cards.py"
     required_inputs:
       - "synthesis/evidence_ledger.jsonl"
       - "synthesis/extraction_matrix.json"
@@ -146,6 +168,8 @@ skills:
     layer: layer_2_appraisal
     stage: synthesis_verification
     tier: guard
+    scripts:
+      - ".agents/skills/stats-meta-reconciler/scripts/check_effect_parity.py"
     required_inputs:
       - "synthesis/extraction_matrix.json"
       - "handoffs/04_interpretation-memo_<slug>.md"
@@ -158,6 +182,9 @@ skills:
     layer: layer_3_publishing
     stage: authoring_review
     tier: guard
+    scripts:
+      - ".agents/skills/grounded-humanizer-and-linter/scripts/lint_manuscript.py"
+      - ".agents/skills/grounded-humanizer-and-linter/scripts/verify_cite_slots.py"
     required_inputs:
       - "manuscript/manuscript.qmd"
       - "synthesis/evidence_ledger.jsonl"
@@ -170,6 +197,8 @@ skills:
     layer: layer_3_publishing
     stage: authoring_review
     tier: guard
+    scripts:
+      - ".agents/skills/adversarial-review-board/scripts/score_review_gate.py"
     required_inputs:
       - "manuscript/manuscript.qmd"
       - "synthesis/evidence_ledger.jsonl"
@@ -183,6 +212,8 @@ skills:
     layer: layer_3_publishing
     stage: preflight_publishing
     tier: sub
+    scripts:
+      - ".agents/skills/publisher-compiler/scripts/preflight_check.py"
     required_inputs:
       - "manuscript/manuscript.qmd"
       - "references/library.bib"

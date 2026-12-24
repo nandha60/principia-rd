@@ -17,7 +17,7 @@ Provide an independent, strictly read-only adversarial audit before any manuscri
 2. **Problem/Bottleneck Urgency**: Clear practical or scientific need with explicit scope boundaries.
 3. **Methodological Rigor**: Reproducibility, controls, ablations, uncertainty quantification, and immutability compliance.
 4. **Evidence-Tier Integrity**: Strict `T1`–`T4` provenance tagging (`T5` absent), no `T4` methodology smuggling.
-5. **Quantitative/Statistical Parity**: Exact numeric agreement across `evidence/ledger.json`, tables, and prose.
+5. **Quantitative/Statistical Parity**: Exact numeric agreement across `synthesis/evidence_ledger.jsonl`, tables, and prose.
 6. **Visual/Schematic Compliance**: Deterministic data-backed plots only; AI schematics explicitly labeled.
 7. **Grounded Prose/Voice**: Plain, evidence-grounded English free of AI-slop filler and undefined acronyms.
 8. **Reporting & AI-Disclosure Readiness**: Complete discipline checklist (`discipline-lens-adapter`), Pandoc citekeys, and dual AI disclosure.

@@ -28,7 +28,7 @@ Before full screening:
 3. Refine boundary rules with the author until agreement is established, then unlock full screening.
 
 ## 4. Quote Grounding Gate (`scripts/verify_quotes.py`)
-Verify every candidate quote against local corpus passages before inclusion in `evidence-brief-*.md` or `evidence/ledger.json`:
+Verify every candidate quote against local corpus passages before inclusion in `evidence-brief-*.md` or `synthesis/evidence_ledger.jsonl`:
 
 ```bash
 python3 .agents/skills/prisma-s-calibration/scripts/verify_quotes.py \
@@ -48,17 +48,21 @@ python3 .agents/skills/prisma-s-calibration/scripts/snowball_delta.py \
 ```
 Exits `0` with compact JSON buckets (`novel_candidates`, `already_screened`, `pre_cutoff`), or `1` on malformed input/missing fields.
 
-## 6. Extraction Matrix Gate (`scripts/audit_extraction_matrix.py`)
-Audit screening records and Compare Table / Study Snapshot JSON:
-- Every excluded record carries an explicit `exclusion_reason_code`.
-- Every included extracted cell binds to `source_id`, `tier` in `T1..T3`, and a non-empty verbatim `quote_ref`.
-- Zero `T4`/`T5` records appear as included extracted rows.
+## 6. Screening Funnel (`scripts/screen_corpus_funnel.py`) & Extraction Matrix Gate (`scripts/audit_extraction_matrix.py`)
+Run context-adaptive TF-IDF+BM25 triage (`exhaustive_prisma` / `broad_mapping_prisma` / `purposive_snowball` / `targeted_comparator` / `targeted_benchmark`) emitting `discovery/04_screening_triage.json` and exact PRISMA conservation counts:
+
+```bash
+python3 .agents/skills/prisma-s-calibration/scripts/screen_corpus_funnel.py \
+  --input discovery/02_corpus_unified.jsonl --article-type systematic-review \
+  --out-funnel discovery/04_screening_triage.json --out-prisma discovery/prisma_counts.json
+```
+
+Audit screening records and Compare Table / Study Snapshot JSON (`synthesis/extraction_matrix.json`), enforcing coded exclusions, `T1`–`T3` quote-bound cells, zero `T4`/`T5` rows, and optional `--identified-count` / `--duplicates-removed` PRISMA conservation (`exit 1` on any violation):
 
 ```bash
 python3 .agents/skills/prisma-s-calibration/scripts/audit_extraction_matrix.py \
   --input tests/fixtures/extraction_matrix_valid.json
 ```
-Exits `1` on any violation.
 
 ## 7. Scoping-vs-Retrieval Boundary (`schemas/protocol-spec.schema.json`)
-Lock `article_type`, `reporting_guideline`, `access_mode` (`scopus_export | open_access_only | hybrid`), `max_candidates`, `since_date`, and `require_fulltext_for_synthesis` before bulk retrieval. Emit `scoping-map-<slug>.md` (and `critical-audit-<slug>.md` for critical reviews) before calling `fetch_open_metadata.py`.
+Lock `article_type`, `reporting_guideline`, `access_mode`, `max_candidates`, `since_date`, and `require_fulltext_for_synthesis` before bulk retrieval. Emit `scoping-map-<slug>.md` (and `critical-audit-<slug>.md` for critical reviews) before calling `fetch_open_metadata.py`.

@@ -16,12 +16,13 @@ Read `references/discipline-profiles.yaml` and select the primary profile matchi
 - `social-behavioral`
 - `computational-ai`
 - `interdisciplinary-bridging`
+- `agricultural-nanobiotechnology`
 
 ## 2. Applying the Discipline Lens
 When executing `Sub` analyses or `Nano` checks under the selected profile:
 1. **Reporting checklist**: Enforce the profile's standard reporting framework (e.g., CONSORT/STROBE/ARRIVE for `life-medical`, SI/uncertainty budgets for `physical-engineering`, IUPAC/characterization completeness for `materials-chemical`, pre-registration/power/effect sizes for `social-behavioral`, seed/hardware/ablation/leakage checks for `computational-ai`).
 2. **Evidence weighting**: Map study designs to `epistemic-perspective-engine` weights without relaxing `T1`–`T4` provenance rules.
-3. **Unit & terminology normalization**: Enforce explicit units and standard nomenclature in `evidence/ledger.json` claims.
+3. **Unit & terminology normalization**: Enforce explicit units and standard nomenclature in `synthesis/evidence_ledger.jsonl` claims.
 
 ## 3. Interdisciplinary Bridging
 When a project spans two or more domains, activate `interdisciplinary-bridging`:
@@ -29,7 +30,8 @@ When a project spans two or more domains, activate `interdisciplinary-bridging`:
 - Flag incompatible scale assumptions (e.g., *in vitro* concentration vs. *in vivo* pharmacokinetics, or simulation wall-clock vs. asymptotic complexity) as `Nano` verification checks before synthesis.
 
 ## 4. Article-Type Protocols (`references/article-type-protocols.yaml`)
-Match `schemas/protocol-spec.schema.json` (`article_type` and `reporting_guideline`) to `references/article-type-protocols.yaml`:
-- **Critical / Narrative Reviews**: `NARRATIVE-SANRA` checklists, taxonomy/gap visuals, and `scoping-map` / `critical-audit` handoffs.
+Match `schemas/protocol-spec.schema.json` (`article_type`, `research_subtype`, and `reporting_guideline`) to `references/article-type-protocols.yaml` (`adaptive_profiles`):
+- **Critical / Narrative Reviews**: `NARRATIVE-SANRA` checklists, `purposive_snowball` retrieval, taxonomy/gap visuals, and `scoping-map` / `critical-audit` handoffs.
+- **Scoping Reviews**: `PRISMA-ScR` flow counts, evidence-map table, PCC framing (`risk_of_bias` optional).
 - **Systematic Reviews**: `PRISMA-2020` flow, risk-of-bias, and `T1`–`T3` pooling boundaries.
-- **Original Research / RCTs**: 30-item `CONSORT-2025` (Open Science items 2–5b, PPI item 8, harms-by-group, absolute + relative binary effects, and AI-use disclosure); explicitly reject legacy `CONSORT-2010` numbering.
+- **Original Research (Empirical / RCT / Computational)**: 30-item `CONSORT-2025` for RCTs (rejecting legacy `CONSORT-2010`), controls/replicates for empirical studies, and software/version/seed/baseline/*in silico* boundaries for computational studies.

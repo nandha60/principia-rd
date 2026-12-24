@@ -2,7 +2,7 @@
 
 ## 1. Local-First Default
 `principia-rd` operates **local-first** by default:
-- All raw datasets (`data/raw/`), extracted/analyzed artifacts, evidence ledgers (`memory/semantic/evidence-ledger.jsonl`), working checkpoints (`ACTIVE_RESUME.md`), and manuscript drafts live inside isolated, gitignored project workspaces under `workspace/<project_slug>/` (provisioned via `scripts/init_workspace.py`).
+- All raw datasets (`data/raw/`), discovery/synthesis artifacts, canonical evidence ledgers (`synthesis/evidence_ledger.jsonl`), working checkpoints (`memory/working/ACTIVE_RESUME.md`), and manuscript drafts (`manuscript/manuscript.qmd`) live inside isolated, gitignored project workspaces under `workspace/<project_slug>/` (provisioned via `scripts/init_workspace.py`).
 - All kernel verification scripts (`validate_kernel.py`, `verify_sources.py`, `ingest_exports.py`, `corpus_search.py`, `audit_ledger_and_tables.py`, `lint_manuscript.py`, `score_review_gate.py`, `build_platform_bundles.py`, `run_all_checks.py`) run offline using Python 3.10+ stdlib with zero telemetry or external network calls.
 - Immutable raw paths (`data/raw/` and `metadata-lock.yaml`) are guarded locally via `PreToolUse` (`scripts/validate_kernel.py --guard-immutable`).
 
@@ -18,7 +18,7 @@ Cloud storage and hosted workspaces are **strictly opt-in** and must remain unde
 - **Minimal Payload Disclosure**: When invoking external synthesis or search APIs, transmit only public metadata (DOIs, queries, or abstract-level identifiers) rather than unpublished `data/raw/` datasets unless the endpoint operates under an approved zero-retention / non-training policy.
 
 ## 4. Open-Access & Licensing Boundaries
-- **Tier A (Open-Access / Public)**: OpenAlex, Unpaywall, PubMed, Europe PMC, and verified local full-text PDFs/XMLs (`T2_FULLTEXT_LOCAL` via `%PDF-`/`<?xml` magic-byte verification).
+- **Tier A (Open-Access / Public)**: OpenAlex, Unpaywall, PubMed, Europe PMC, and verified local full-text PDFs/JATS-XMLs (`T2_FULLTEXT_LOCAL` via `%PDF-` / ElementTree XML verification).
 - **Tier B (Licensed / Institutional)**: Scopus/WoS, Elsevier LeapSpace, Consensus, and Elicit extracts (`T3_LICENSED_FULLTEXT_EXTRACT`). Respect publisher and institutional license terms:
   - Do not redistribute copyrighted full-text PDFs into public repositories.
   - Queue inaccessible paywalled papers in `requests/author_pdf_queue.csv` rather than scraping behind login walls.

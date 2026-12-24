@@ -1,5 +1,5 @@
 # Principia R&D Project Manifest Template
-schema_version: "0.1.0"
+schema_version: "0.2.0"
 kernel_name: "principia-rd-kernel"
 
 project:
@@ -15,8 +15,8 @@ architecture:
     - "Sub"
     - "Nano"
   memory_mode: "ace-delta-only"
-  evidence_ledger_path: "evidence/ledger.json"
-  delta_ledger_path: "memory/semantic/evidence-ledger.jsonl"
+  evidence_ledger_path: "synthesis/evidence_ledger.jsonl"
+  manuscript_path: "manuscript/manuscript.qmd"
 
 provenance:
   allowed_deliverable_tiers:

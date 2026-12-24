@@ -19,7 +19,7 @@ When a claim lacks single-best phrasing (e.g., hedging strength, framing a contr
 
 ## 3. Missing-Evidence Questions
 Before polishing a weak sentence, emit concrete questions pointing to what evidence is absent:
-- *"Which `T1`–`T3` source in `evidence/ledger.json` supports this quantitative comparison?"*
+- *"Which `T1`–`T3` source in `synthesis/evidence_ledger.jsonl` supports this quantitative comparison?"*
 - *"What sample size (`n`), unit, and `95%` CI belong on this effect claim?"*
 - *"Does any contrasting record in `build_trust_cards.py` require a moderator caveat before stating this conclusion?"*
 
