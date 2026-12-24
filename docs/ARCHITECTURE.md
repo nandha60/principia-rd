@@ -2,7 +2,7 @@
 
 Single source of truth for the **4-Layer Pipeline**, **5-Stage Routing DAG**, **15 Canonical Skills**, **5 Context-Adaptive Article-Type Tracks**, and canonical **`workspace/<slug>/`** path contract.
 
-> Related docs: [WORKFLOW_V2_LEAN.md](WORKFLOW_V2_LEAN.md) (6-stage linear workflow & 6 Human Approval Checkpoints) · [DATA_SOVEREIGNTY.md](DATA_SOVEREIGNTY.md) (local-first storage, OA/licensing boundaries, secret hygiene) · [MD_HANDOFF_PROTOCOL.md](MD_HANDOFF_PROTOCOL.md) (human-facing briefs vs. direct JSON piping) · [AGENTS.md](../AGENTS.md) (`T1`–`T5` provenance, ACE delta-only memory, fail-closed & Repo-SHA sync rules).
+> Related docs: [WORKFLOW_V2_LEAN.md](WORKFLOW_V2_LEAN.md) (6-stage linear workflow & 6 Human Approval Checkpoints) · [UNIVERSAL_LLM_GUIDE.md](UNIVERSAL_LLM_GUIDE.md) (cross-LLM & Mendeley/Zotero/Word/LaTeX portability) · [DATA_SOVEREIGNTY.md](DATA_SOVEREIGNTY.md) (local-first storage, OA/licensing boundaries, secret hygiene) · [MD_HANDOFF_PROTOCOL.md](MD_HANDOFF_PROTOCOL.md) (human-facing briefs vs. direct JSON piping) · [AGENTS.md](../AGENTS.md) (`T1`–`T5` provenance, ACE delta-only memory, fail-closed & Repo-SHA sync rules).
 
 ## 1. Repository Layout (`principia-rd/`)
 
@@ -12,18 +12,21 @@ principia-rd/
 ├── docs/
 │   ├── ARCHITECTURE.md                 # This document (4-layer pipeline & 5 adaptive tracks)
 │   ├── WORKFLOW_V2_LEAN.md             # 6-stage linear workflow & 6 Human Approval Checkpoints
+│   ├── UNIVERSAL_LLM_GUIDE.md          # Cross-LLM & Mendeley/Zotero/Word/LaTeX portability
 │   ├── DATA_SOVEREIGNTY.md             # Local-first storage & API hygiene policy
 │   └── MD_HANDOFF_PROTOCOL.md          # Human-facing briefs only (direct JSON piping for scripts)
 ├── schemas/
 │   ├── skill-routing.yaml              # 4-layer / 5-stage DAG mapping all 15 canonical skills + scripts
+│   ├── workflow-strategies.yaml        # 4 author strategies converging into the Scientific Truth Core
 │   ├── manifest.template.yaml          # Workspace metadata + acquisition_policy
 │   ├── protocol-spec.schema.json       # Author-approved idea, article_type, subtype, scale bounds
 │   ├── evidence-boundary.schema.json   # 3-way epistemic boundary, writability verdict & control checks
 │   ├── evidence-ledger.schema.json     # Canonical record schema
 │   └── nano-handoff.schema.json        # Optional cross-agent / CI handoff envelope
 ├── scripts/
-│   ├── init_workspace.py               # Provisions canonical workspace/<slug>/ tree + repo_commit_sha
-│   ├── validate_kernel.py              # Immutability + schema + script-existence + disjoint-trigger guard
+│   ├── principia.py                    # Unified single-entrypoint CLI facade (16 subcommands)
+│   ├── init_workspace.py               # Provisions canonical workspace/<slug>/ tree + strategy + SHA
+│   ├── validate_kernel.py              # Immutability + schema + script-existence + portability guard
 │   ├── corpus_search.py                # Local SQLite FTS5/BM25 passage search
 │   ├── validate_handoff.py             # Nano-handoff envelope verifier
 │   ├── build_platform_bundles.py       # Gemini (<40/shard), Codex, Claude packager
@@ -39,17 +42,17 @@ All script paths below are verified to exist on disk by `scripts/validate_kernel
 | --- | --- | --- | --- | --- | --- |
 | **Layer 0: Kernel & Governance** | `global` | `coordinator-state-bus` | `main` | — | `state/handoff_queue.jsonl` |
 | **Layer 0: Kernel & Governance** | `global` | `session-checkpoint-handoff` | `guard` | — | `memory/working/ACTIVE_RESUME.md` |
-| **Layer 0: Kernel & Governance** | `global` | `public-research-compliance-guard` | `guard` | — | `state/ai_disclosure.jsonl` |
+| **Layer 0: Kernel & Governance** | `global` | `public-research-compliance-guard` | `guard` | `.agents/skills/public-research-compliance-guard/scripts/optional_disclosure_note.py` | `state/ai_disclosure.jsonl` |
 | **Layer 0: Kernel & Governance** | `framing_discovery` | `setup-principia` | `main` | — | `manifest.yaml` |
 | **Layer 0: Kernel & Governance** | `framing_discovery` | `workspace-provisioner` | `sub` | `scripts/init_workspace.py` | `workspace/<project_slug>/` |
 | **Layer 1: Front-End Discovery** | `framing_discovery` | `discipline-lens-adapter` | `sub` | — | `protocol_spec.json` |
 | **Layer 1: Front-End Discovery** | `framing_discovery` | `epistemic-perspective-engine` | `main` | `.agents/skills/epistemic-perspective-engine/scripts/litmap_gap_analyzer.py`, `.agents/skills/epistemic-perspective-engine/scripts/question_matrix_builder.py` | `discovery/03_landscape_ideation.json` |
-| **Layer 1: Front-End Discovery** | `acquisition_screening` | `external-tool-ingestor` | `sub` | `.agents/skills/external-tool-ingestor/scripts/ingest_exports.py` | `discovery/02_corpus_unified.jsonl` |
+| **Layer 1: Front-End Discovery** | `acquisition_screening` | `external-tool-ingestor` | `sub` | `.agents/skills/external-tool-ingestor/scripts/ingest_exports.py`, `.agents/skills/external-tool-ingestor/scripts/ingest_strategy_inputs.py` | `discovery/02_corpus_unified.jsonl` |
 | **Layer 1: Front-End Discovery** | `acquisition_screening` | `source-acquisition-and-doi-gate` | `guard` | `.agents/skills/source-acquisition-and-doi-gate/scripts/fetch_open_metadata.py`, `.agents/skills/source-acquisition-and-doi-gate/scripts/verify_sources.py` | `requests/author_pdf_queue.csv` |
 | **Layer 1: Front-End Discovery** | `acquisition_screening` | `prisma-s-calibration` | `sub` | `.agents/skills/prisma-s-calibration/scripts/screen_corpus_funnel.py`, `.agents/skills/prisma-s-calibration/scripts/snowball_delta.py`, `.agents/skills/prisma-s-calibration/scripts/audit_extraction_matrix.py`, `.agents/skills/prisma-s-calibration/scripts/verify_quotes.py`, `.agents/skills/prisma-s-calibration/scripts/chunked_curator.py` | `discovery/04_screening_triage.json` |
 | **Layer 2: Appraisal & Parity** | `synthesis_verification` | `contradiction-and-reconciler` | `guard` | `.agents/skills/contradiction-and-reconciler/scripts/audit_ledger_and_tables.py`, `.agents/skills/contradiction-and-reconciler/scripts/build_trust_cards.py` | `synthesis/claims_trust_cards.json` |
 | **Layer 2: Appraisal & Parity** | `synthesis_verification` | `stats-meta-reconciler` | `guard` | `.agents/skills/stats-meta-reconciler/scripts/check_effect_parity.py`, `.agents/skills/stats-meta-reconciler/scripts/verify_compute_outputs.py` | `synthesis/effect_parity_report.json` |
-| **Layer 3: Authoring & Release** | `authoring_review` | `grounded-humanizer-and-linter` | `guard` | `.agents/skills/grounded-humanizer-and-linter/scripts/lint_manuscript.py`, `.agents/skills/grounded-humanizer-and-linter/scripts/verify_cite_slots.py`, `.agents/skills/grounded-humanizer-and-linter/scripts/verify_author_year_refs.py` | `manuscript/lint_report.json` |
+| **Layer 3: Authoring & Release** | `authoring_review` | `grounded-humanizer-and-linter` | `guard` | `.agents/skills/grounded-humanizer-and-linter/scripts/lint_manuscript.py`, `.agents/skills/grounded-humanizer-and-linter/scripts/verify_cite_slots.py`, `.agents/skills/grounded-humanizer-and-linter/scripts/verify_author_year_refs.py`, `.agents/skills/grounded-humanizer-and-linter/scripts/reverse_outline_audit.py` | `manuscript/lint_report.json` |
 | **Layer 3: Authoring & Release** | `authoring_review` | `adversarial-review-board` | `guard` | `.agents/skills/adversarial-review-board/scripts/score_review_gate.py` | `reviews/scorecard.json` |
 | **Layer 3: Authoring & Release** | `preflight_publishing` | `publisher-compiler` | `sub` | `.agents/skills/publisher-compiler/scripts/preflight_check.py` | `dist/manuscript.docx` |
 

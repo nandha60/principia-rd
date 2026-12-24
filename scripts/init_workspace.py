@@ -87,6 +87,25 @@ def load_known_discipline_profiles(root: Path) -> set[str]:
     return known
 
 
+def load_known_strategies(root: Path) -> set[str]:
+    strat_path = root / "schemas/workflow-strategies.yaml"
+    if not strat_path.is_file():
+        return {"question-matrix-curated"}
+    known: set[str] = set()
+    in_strategies = False
+    for line in strat_path.read_text(encoding="utf-8").splitlines():
+        if line.strip() == "strategies:":
+            in_strategies = True
+            continue
+        if in_strategies:
+            if line and not line.startswith(" "):
+                break
+            m = re.match(r"^  ([a-z0-9-]+):\s*$", line)
+            if m:
+                known.add(m.group(1))
+    return known or {"question-matrix-curated"}
+
+
 def resolve_discipline_profile(root: Path, raw_discipline: str) -> tuple[str, bool]:
     slug = raw_discipline.strip().lower()
     known = load_known_discipline_profiles(root)
@@ -106,6 +125,7 @@ def render_manifest(
     discipline_profile: str,
     created_at: str,
     kernel_sha: str,
+    workflow_strategy: str = "question-matrix-curated",
 ) -> str:
     text = template_text
     text = re.sub(
@@ -140,6 +160,7 @@ def render_manifest(
     extra_fields = (
         f'  project_id: "{slug}"\n'
         f'  repo_commit_sha: "{kernel_sha}"\n'
+        f'  workflow_strategy: "{workflow_strategy}"\n'
         f'  article_type: "{article_type}"\n'
         f'  discipline: "{discipline}"\n'
         f'  discipline_profile: "{discipline_profile}"\n'
@@ -162,10 +183,18 @@ def provision_workspace(
     discipline: str,
     git_branch: str | None,
     force: bool,
+    workflow_strategy: str = "question-matrix-curated",
 ) -> Path:
     if not SLUG_RE.match(slug):
         raise ValueError(
             f"Invalid project slug {slug!r}; use lowercase alphanumeric, '.', '_', or '-'."
+        )
+
+    known_strategies = load_known_strategies(root)
+    norm_strategy = workflow_strategy.strip().lower()
+    if norm_strategy not in known_strategies:
+        raise ValueError(
+            f"Unknown workflow strategy {workflow_strategy!r}. Valid options: {sorted(known_strategies)}."
         )
 
     manifest_tpl = root / "schemas/manifest.template.yaml"
@@ -201,6 +230,7 @@ def provision_workspace(
         discipline_profile=discipline_profile,
         created_at=now_iso,
         kernel_sha=repo_commit_sha,
+        workflow_strategy=norm_strategy,
     )
     (target_dir / "manifest.yaml").write_text(manifest_content, encoding="utf-8")
     (target_dir / "connectors.yaml").write_text(
@@ -244,6 +274,7 @@ def provision_workspace(
         f"# ACTIVE_RESUME — {slug}\n\n"
         f"- **Project ID**: `{slug}`\n"
         f"- **Repo Commit SHA**: `{repo_commit_sha}`\n"
+        f"- **Workflow Strategy**: `{norm_strategy}`\n"
         f"- **Article Type**: `{article_type}`\n"
         f"- **Discipline**: `{discipline}` (profile: `{discipline_profile}`)\n"
         f"- **Initialized (UTC)**: `{now_iso}`\n",
@@ -291,6 +322,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Discipline profile (default: general-rd).",
     )
     parser.add_argument(
+        "--strategy",
+        default="question-matrix-curated",
+        help="Author workflow strategy from schemas/workflow-strategies.yaml (default: question-matrix-curated).",
+    )
+    parser.add_argument(
         "--git-branch",
         nargs="?",
         const="",
@@ -313,6 +349,7 @@ def main(argv: list[str] | None = None) -> int:
             discipline=args.discipline,
             git_branch=args.git_branch,
             force=args.force,
+            workflow_strategy=args.strategy,
         )
     except FileExistsError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)

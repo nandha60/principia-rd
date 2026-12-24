@@ -4,10 +4,16 @@ An open-source, cross-platform scientific and R&D agent kernel enforcing epistem
 
 ---
 
-## Core Architecture (`Main -> Sub -> Nano` · 4 Layers · 5 Adaptive Tracks · Lean v2.0.0)
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the complete 4-layer file tree, 15-skill ownership map, canonical `workspace/<slug>/` path contract, and 5 context-adaptive article-type tracks (`systematic-review`, `scoping-review`, `critical-review` / `narrative-review`, `original-research-empirical`, `original-research-computational`).
+## Core Architecture (`Main -> Sub -> Nano` · 4 Layers · 4 Strategies · `v2.1.0`)
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the complete 4-layer file tree, 15-skill ownership map, canonical `workspace/<slug>/` path contract, and 5 context-adaptive article-type tracks, and [docs/UNIVERSAL_LLM_GUIDE.md](docs/UNIVERSAL_LLM_GUIDE.md) for drop-in usage across Claude Code, Codex/ChatGPT, Gemini, DeepSeek, Ollama, Cursor, Aider, and OpenClaw.
 
-For day-to-day execution with **6 mandatory Human Approval Checkpoints**, see [docs/WORKFLOW_V2_LEAN.md](docs/WORKFLOW_V2_LEAN.md): Theme & 70–100 Landscape → Writability Gate & 3-Way Evidence Boundary (`schemas/evidence-boundary.schema.json`) → `<=500`-char Unique Question Matrix (`question_matrix_builder.py` + `fetch_open_metadata.py --from-question-matrix`) / 100–200 Row Scopus Chunking → Isolated Section Curation & Stateless Drafting Packets (`chunked_curator.py`) → Author-Year & Live Compute-Output Verification (`verify_author_year_refs.py`, `verify_compute_outputs.py`) → Two-Tier Audit & Manual Mendeley Handoff.
+**Unified CLI Facade**: Every workflow command runs through `python3 scripts/principia.py <subcommand>` (`init`, `probe`, `harvest`, `ideate`, `questions`, `screen`, `curate`, `packet`, `ingest-strategy`, `verify-refs`, `verify-compute`, `reverse-outline`, `preflight`, `disclosure`, `validate`, `check`).
+
+**Four Author Workflow Strategies** (`schemas/workflow-strategies.yaml`, all converging on the same Scientific Truth Core):
+- `question-matrix-curated` — default review/SR lane ([docs/WORKFLOW_V2_LEAN.md](docs/WORKFLOW_V2_LEAN.md)): 70–100 landscape → 3-way boundary → `<=500`-char question matrix / Scopus chunks → isolated section packets → manual Mendeley binding.
+- `figures-first-empirical` — Whitesides / Results-first lane for empirical & computational papers: locked figures/tables + raw stats → skeletal outline → Methods/Results/Discussion → Intro/Abstract last.
+- `atomic-notes-zettelkasten` — Obsidian/Zotero vault lane: page-pinned atomic `.md` notes → bottom-up clustering → master pool → isolated drafting packets.
+- `manuscript-rescue-revision` — existing/co-authored draft rescue: non-destructive reverse-outline audit → redundancy, uncited-number, and unit harmonization → targeted revision.
 
 Defined in [AGENTS.md](AGENTS.md):
 - **Main (Orchestrator)**: Owns problem framing, hypothesis tree (`H0` + `H1`–`H4`), `state/handoff_queue.jsonl` transitions, cross-check synthesis, and final sign-off.

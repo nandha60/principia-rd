@@ -453,6 +453,18 @@ def _validate_skill_routing(root: Path, errors: list[str]) -> None:
                     f"docs/ARCHITECTURE.md references missing script '{script_rel}'"
                 )
 
+    facade_path = root / "scripts" / "principia.py"
+    if facade_path.is_file():
+        facade_text = facade_path.read_text(encoding="utf-8")
+        facade_scripts = sorted(
+            set(re.findall(r'"((?:\.agents/skills|scripts)/[A-Za-z0-9._/-]+\.py)"', facade_text))
+        )
+        for script_rel in facade_scripts:
+            if not (root / script_rel).is_file():
+                errors.append(
+                    f"scripts/principia.py references missing script '{script_rel}'"
+                )
+
 
 def _references_immutable_path(text: str) -> bool:
     normalized = text.replace("\\", "/")

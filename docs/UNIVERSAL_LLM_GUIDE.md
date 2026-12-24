@@ -1,0 +1,54 @@
+# Universal Cross-LLM & Reference-Manager Portability Guide (`docs/UNIVERSAL_LLM_GUIDE.md`)
+
+`principia-rd` requires **zero vendor SDKs** and **zero pip dependencies** (Python 3.10+ stdlib only). Every LLM runtime, coding agent, and local model operates over the exact same three portable primitives:
+
+1. **`AGENTS.md`** — Constitutional rules (`T1`–`T5` provenance, immutable `data/raw/` & `metadata-lock.yaml`, fail-closed verification, anti-ghostwriting).
+2. **`.agents/skills/*/SKILL.md`** — 15 compact skills (`<=100` lines each, YAML frontmatter `description <= 1024` chars, explicit `Do NOT use` clauses).
+3. **`python3 scripts/principia.py <subcommand>`** — One stable CLI surface routing to every deterministic gate.
+
+---
+
+## 1. Runtime & Model Matrix
+
+| Runtime / LLM | How to Load `principia-rd` | Execution Surface |
+| --- | --- | --- |
+| **Claude Code / Claude** | Install via `.claude-plugin/plugin.json` & `.claude-plugin/marketplace.json`; hooks auto-wire via `hooks.json` | Run `python3 scripts/principia.py ...` directly; read-only Review Board profile in [adapters/claude/cowork-and-hooks-guide.md](../adapters/claude/cowork-and-hooks-guide.md) |
+| **OpenAI Codex / ChatGPT** | Register via `.agents/plugins/marketplace.json`; upload `AGENTS.md` + active `SKILL.md` for ChatGPT Projects | Run `python3 scripts/principia.py ...` in Codex CLI/Cloud; see [adapters/openai/codex-cloud-and-projects.md](../adapters/openai/codex-cloud-and-projects.md) |
+| **Gemini CLI / Gemini Web** | Load `plugin.json` (`principia-rd-kernel`) in Antigravity/Gemini CLI, or upload `<40`-file shards from `dist/gemini-app-bundles/` | Run `python3 scripts/principia.py ...` locally; see [adapters/google/orchestration-guide.md](../adapters/google/orchestration-guide.md) |
+| **DeepSeek** | Pass `AGENTS.md` + target `SKILL.md` as system instructions in DeepSeek Harness/API or OpenCode | Invoke `python3 scripts/principia.py ...` via shell tool; zero proprietary hooks required |
+| **Local Ollama** | Bind `AGENTS.md` + task-specific `SKILL.md` in a Modelfile (`SYSTEM`) or local OpenWebUI / Continue / OpenClaw wrapper | Run `python3 scripts/principia.py ...` locally for 100% air-gapped sovereignty |
+| **Cursor** | Keep `AGENTS.md` at repo root (or mirror into `.cursor/rules/`) and invoke `SKILL.md` files on demand via `@` | Terminal executes `python3 scripts/principia.py <subcommand>` identically |
+| **Aider** | Start with `aider --read AGENTS.md` and pass the relevant `SKILL.md` + section packet (`discovery/packets/packet_<id>.md`) | `/run python3 scripts/principia.py <subcommand>` |
+| **OpenClaw** | Point the skill loader at `.agents/skills/` (all descriptions strictly `<=1024` chars) and `AGENTS.md` | Execute `python3 scripts/principia.py <subcommand>` as a standard shell tool |
+
+---
+
+## 2. Four Author Workflow Strategies (`schemas/workflow-strategies.yaml`)
+
+Pick the lane that matches your project — all four converge on the same **Scientific Truth Core**:
+
+| Strategy (`--strategy`) | Best For | First Command |
+| --- | --- | --- |
+| `question-matrix-curated` | Systematic, scoping, critical & narrative reviews | `python3 scripts/principia.py init --slug <id> --strategy question-matrix-curated` |
+| `figures-first-empirical` | Wet-lab, field, clinical & computational empirical papers (Whitesides Results-first) | `python3 scripts/principia.py ingest-strategy --mode figures-first --figures-dir ...` |
+| `atomic-notes-zettelkasten` | Obsidian / Zotero page-pinned atomic `.md` vaults | `python3 scripts/principia.py ingest-strategy --mode atomic-notes --input-dir ...` |
+| `manuscript-rescue-revision` | Existing or co-authored drafts needing structural/unit/citation rescue | `python3 scripts/principia.py reverse-outline --input draft.md` |
+
+---
+
+## 3. Reference Managers & Authoring Formats
+
+| Tool / Format | Supported Handoff |
+| --- | --- |
+| **Mendeley** | Run `python3 scripts/principia.py verify-refs --input section.md --master-pool master_reference_pool.json --out-mendeley-csv mendeley_binding_checklist.csv`; insert verified DOIs in appearance order manually inside Word. |
+| **Zotero** | Export Zotero collections as BibTeX/RIS/CSV into `data/raw/` (read-only) or atomic Markdown notes into `ingest-strategy --mode atomic-notes`; bind final `.docx` citations via Zotero plugin from verified `references/library.bib`. |
+| **Microsoft Word (`.docx`)** | Keep drafts citation-clean with inline `(Author et al., Year)` tags until Stage 6 verification passes, then compile to clean `.docx` and insert Mendeley/Zotero field codes manually. |
+| **LaTeX / Quarto (`.qmd` / `.tex`)** | Use Pandoc citekeys (`[@citekey]`) synced 1:1 with auto-generated `references/library.bib`; validate with `python3 scripts/principia.py preflight` and profile specs under `.agents/skills/publisher-compiler/profiles/`. |
+
+---
+
+## 4. Optional, Non-Blocking Assistance Disclosure
+Need a concise 2-sentence publisher disclosure? Run (always exits `0`, never blocks preflight):
+```bash
+python3 scripts/principia.py disclosure --publisher elsevier --tools "principia-rd verification scripts and an LLM assistant"
+```

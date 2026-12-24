@@ -2,7 +2,9 @@
 
 A low-ceremony, high-rigor 6-stage linear workflow that preserves **15 canonical skills**, enforces a **3-way evidence boundary**, keeps **question batches <=500 characters** for LeapSpace, eliminates ghostwriting, and defers **Mendeley Word late binding** until verified prose is locked.
 
-> Related docs: [ARCHITECTURE.md](ARCHITECTURE.md) · [DATA_SOVEREIGNTY.md](DATA_SOVEREIGNTY.md) · [MD_HANDOFF_PROTOCOL.md](MD_HANDOFF_PROTOCOL.md) · [AGENTS.md](../AGENTS.md)
+> Related docs: [ARCHITECTURE.md](ARCHITECTURE.md) · [UNIVERSAL_LLM_GUIDE.md](UNIVERSAL_LLM_GUIDE.md) · [DATA_SOVEREIGNTY.md](DATA_SOVEREIGNTY.md) · [MD_HANDOFF_PROTOCOL.md](MD_HANDOFF_PROTOCOL.md) · [AGENTS.md](../AGENTS.md)
+
+> **Entrypoint & Alternative Strategies (`v2.1.0`)**: Invoke any step via `python3 scripts/principia.py <subcommand>`. This 6-stage document covers the default `question-matrix-curated` lane; researchers may also select `figures-first-empirical`, `atomic-notes-zettelkasten`, or `manuscript-rescue-revision` (`schemas/workflow-strategies.yaml`) using `ingest_strategy_inputs.py`, `reverse_outline_audit.py`, and the optional non-blocking `optional_disclosure_note.py`.
 
 ## Stage Flow Overview
 

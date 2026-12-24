@@ -1175,6 +1175,132 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
             expected_exit=1,
         ),
         CheckSpec(
+            name="atomic_notes->packet->verify_refs",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys; from pathlib import Path; "
+                    f"mp=Path({str(tmp_dir / 'an_master')!r}); "
+                    f"sd=Path({str(tmp_dir / 'an_secs')!r}); "
+                    f"pkt=Path({str(tmp_dir / 'an_pkt_3.1.md')!r}); "
+                    f"dr=Path({str(tmp_dir / 'an_draft.md')!r}); "
+                    f"mc=Path({str(tmp_dir / 'an_mendeley.csv')!r}); "
+                    "r1=subprocess.run([sys.executable,'.agents/skills/external-tool-ingestor/scripts/ingest_strategy_inputs.py',"
+                    "'--mode','atomic-notes','--input-dir','tests/fixtures/atomic_notes_sample',"
+                    "'--out-master',str(mp),'--out-sections-dir',str(sd)],capture_output=True,text=True); "
+                    "assert r1.returncode==0, r1.stderr; "
+                    "assert json.loads(r1.stdout)['unique_records']==2; "
+                    "r2=subprocess.run([sys.executable,'.agents/skills/prisma-s-calibration/scripts/chunked_curator.py',"
+                    "'--mode','section-packet','--section-id','3.1',"
+                    "'--master-pool',str(mp/'master_reference_pool.json'),'--out-packet',str(pkt)],capture_output=True,text=True); "
+                    "assert r2.returncode==0, r2.stderr; "
+                    "assert json.loads(r2.stdout)['active_records']==2; "
+                    "dr.write_text('Crosslinked shells stabilized droplets (Smith et al., 2016) vs bulk emulsions (Yoon et al., 2020).\\n'); "
+                    "r3=subprocess.run([sys.executable,'.agents/skills/grounded-humanizer-and-linter/scripts/verify_author_year_refs.py',"
+                    "'--input',str(dr),'--master-pool',str(mp/'master_reference_pool.json'),"
+                    "'--out-mendeley-csv',str(mc)],capture_output=True,text=True); "
+                    "assert r3.returncode==0, r3.stderr; "
+                    "assert json.loads(r3.stdout)['unique_matched_records']==2; "
+                    "sys.exit(0)"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="ingest_strategy (figures-first)",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys; from pathlib import Path; "
+                    f"oj=Path({str(tmp_dir / 'ff_out.json')!r}); "
+                    f"om=Path({str(tmp_dir / 'ff_out.md')!r}); "
+                    "r=subprocess.run([sys.executable,'.agents/skills/external-tool-ingestor/scripts/ingest_strategy_inputs.py',"
+                    "'--mode','figures-first','--figures-dir','tests/fixtures/figures_first_sample',"
+                    "'--out-outline',str(oj),'--out-md',str(om)],capture_output=True,text=True); "
+                    "assert r.returncode==0, r.stderr; "
+                    "d=json.loads(oj.read_text()); "
+                    "assert d['display_assets_count']==2 and d['requires_70_question_matrix'] is False; "
+                    "assert d['drafting_order']==['2','3','4','1','0']; "
+                    "assert 'Whitesides Figures-First' in om.read_text(); "
+                    "sys.exit(0)"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="reverse_outline (clean PASS)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/grounded-humanizer-and-linter/scripts/reverse_outline_audit.py",
+                "--input",
+                "tests/fixtures/reverse_outline_clean.md",
+                "--strict",
+                "--out-json",
+                str(tmp_dir / "ro_clean.json"),
+                "--out-md",
+                str(tmp_dir / "ro_clean.md"),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="reverse_outline (--strict FAIL)",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys; "
+                    "r=subprocess.run([sys.executable,'.agents/skills/grounded-humanizer-and-linter/scripts/reverse_outline_audit.py',"
+                    "'--input','tests/fixtures/reverse_outline_issues.md','--strict'],capture_output=True,text=True); "
+                    "assert r.returncode==1; "
+                    "d=json.loads(r.stdout); c=d['counts']; "
+                    "assert c['redundant_pairs']>=1, c; "
+                    "assert c['uncited_quantitative_paragraphs']>=1, c; "
+                    "assert c['unit_convention_conflicts']>=2, c; "
+                    "sys.exit(1)"
+                ),
+            ),
+            expected_exit=1,
+        ),
+        CheckSpec(
+            name="optional_disclosure (5 publishers)",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import subprocess, sys\n"
+                    "for p in ['generic','elsevier','springer-nature','wiley','frontiers']:\n"
+                    "    r=subprocess.run([sys.executable,'.agents/skills/public-research-compliance-guard/scripts/optional_disclosure_note.py',"
+                    "'--publisher',p,'--tools','principia-rd, local scripts'],capture_output=True,text=True)\n"
+                    "    assert r.returncode==0, (p, r.stderr)\n"
+                    "    assert 'verified' in r.stdout.lower() and 'principia-rd' in r.stdout, (p, r.stdout)\n"
+                    "sys.exit(0)"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="principia facade (help+parity)",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import subprocess, sys; "
+                    "rh=subprocess.run([sys.executable,'scripts/principia.py','--help'],capture_output=True,text=True); "
+                    "assert rh.returncode==0 and 'reverse-outline' in rh.stdout and 'ingest-strategy' in rh.stdout; "
+                    "rv=subprocess.run([sys.executable,'scripts/principia.py','validate'],capture_output=True,text=True); "
+                    "assert rv.returncode==0, rv.stderr; "
+                    "rf=subprocess.run([sys.executable,'scripts/principia.py','verify-compute',"
+                    "'--raw-outputs','tests/fixtures/raw_compute_outputs.json',"
+                    "'--input','tests/fixtures/compute_draft_invalid.md'],capture_output=True,text=True); "
+                    "assert rf.returncode==1, rf.returncode; "
+                    "sys.exit(0)"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
             name="build_platform_bundles",
             cmd=(sys.executable, "scripts/build_platform_bundles.py"),
             expected_exit=0,

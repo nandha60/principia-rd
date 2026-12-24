@@ -43,7 +43,8 @@ skills:
     layer: layer_0_kernel
     stage: global
     tier: guard
-    scripts: []
+    scripts:
+      - ".agents/skills/public-research-compliance-guard/scripts/optional_disclosure_note.py"
     required_inputs: []
     produces: "state/ai_disclosure.jsonl"
     disjoint_from:
@@ -110,6 +111,7 @@ skills:
     tier: sub
     scripts:
       - ".agents/skills/external-tool-ingestor/scripts/ingest_exports.py"
+      - ".agents/skills/external-tool-ingestor/scripts/ingest_strategy_inputs.py"
     required_inputs:
       - "data/raw/"
     produces: "discovery/02_corpus_unified.jsonl"
@@ -189,6 +191,7 @@ skills:
       - ".agents/skills/grounded-humanizer-and-linter/scripts/lint_manuscript.py"
       - ".agents/skills/grounded-humanizer-and-linter/scripts/verify_cite_slots.py"
       - ".agents/skills/grounded-humanizer-and-linter/scripts/verify_author_year_refs.py"
+      - ".agents/skills/grounded-humanizer-and-linter/scripts/reverse_outline_audit.py"
     required_inputs:
       - "manuscript/manuscript.qmd"
       - "synthesis/evidence_ledger.jsonl"
