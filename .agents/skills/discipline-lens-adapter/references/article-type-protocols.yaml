@@ -95,3 +95,68 @@ protocols:
       - "Reject CONSORT 2010 item numbering during review and preflight checks."
       - "Ensure every statistical estimate binds to canonical analysis output with 95% CI and exact group n."
       - "Distinguish pre-specified primary outcomes from post-hoc exploratory analyses."
+
+adaptive_profiles:
+  systematic-review:
+    primary_evidence_anchor: "external_primary_corpus"
+    retrieval_mode: "exhaustive_multi_db"
+    requires_prisma_funnel: true
+    recommended_seed_floor: 30
+    target_fit_guidance: "field_dependent_exhaustive"
+    mandatory_gates:
+      - "prisma_conservation"
+      - "risk_of_bias"
+      - "flow_figure"
+      - "bib_parity"
+      - "title_corpus_fidelity"
+
+  scoping-review:
+    primary_evidence_anchor: "external_landscape_corpus"
+    retrieval_mode: "broad_mapping"
+    requires_prisma_funnel: true
+    recommended_seed_floor: 25
+    target_fit_guidance: "field_dependent_broad_map"
+    optional_gates:
+      - "risk_of_bias"
+    mandatory_gates:
+      - "prisma_scr_counts"
+      - "evidence_map_table"
+      - "pcc_framing"
+
+  critical-review:
+    aliases:
+      - "narrative-review"
+    primary_evidence_anchor: "conceptual_and_mechanistic_synthesis"
+    retrieval_mode: "purposive_snowball"
+    requires_prisma_funnel: false
+    recommended_seed_floor: 15
+    target_fit_guidance: "purposive_anchor_set"
+    mandatory_gates:
+      - "non_exhaustive_scope_disclosure"
+      - "synthesis_or_debate_table"
+      - "contrasting_evidence_balance"
+
+  original-research-empirical:
+    primary_evidence_anchor: "internal_T1_raw_experimental_data"
+    retrieval_mode: "targeted_comparator"
+    requires_prisma_funnel: false
+    recommended_seed_floor: 10
+    target_fit_guidance: "compact_comparator_set"
+    mandatory_gates:
+      - "raw_data_provenance"
+      - "controls_and_replicates"
+      - "reporting_guideline_lock"
+      - "data_availability_and_ai_disclosure"
+
+  original-research-computational:
+    primary_evidence_anchor: "internal_T1_code_simulation_benchmarks"
+    retrieval_mode: "targeted_benchmark"
+    requires_prisma_funnel: false
+    recommended_seed_floor: 10
+    target_fit_guidance: "compact_benchmark_set"
+    mandatory_gates:
+      - "software_and_parameter_lock"
+      - "reproducibility_seeds_or_convergence"
+      - "baseline_or_ablation_comparison"
+      - "in_silico_validation_boundary"
+

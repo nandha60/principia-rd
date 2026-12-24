@@ -69,6 +69,24 @@
     "require_fulltext_for_synthesis": {
       "type": "boolean",
       "default": true
+    },
+    "research_subtype": {
+      "type": "string",
+      "enum": [
+        "none",
+        "wet_lab_field",
+        "clinical_rct",
+        "computational_in_silico",
+        "methods_benchmark"
+      ]
+    },
+    "corpus_scale_mode": {
+      "type": "string",
+      "enum": [
+        "adaptive_by_article_type",
+        "user_override"
+      ]
     }
   }
 }
+

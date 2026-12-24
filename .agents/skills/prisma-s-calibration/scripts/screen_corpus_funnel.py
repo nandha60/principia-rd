@@ -243,15 +243,55 @@ def _score_documents(
     return scores
 
 
+CONTRAST_MARKERS_RE = re.compile(
+    r"\b(however|contradict\w*|conflict\w*|mixed|no significant|limitation\w*|debate\w*|versus|vs\.?|contrary|challenge\w*|inconsistent)\b",
+    re.IGNORECASE,
+)
+
+
+def _resolve_funnel_mode(
+    article_type: str | None,
+    target_fit_min: int | None,
+    target_fit_max: int | None,
+    candidate_count: int,
+) -> tuple[str, int, int]:
+    if article_type in {"critical-review", "narrative-review"}:
+        f_min = target_fit_min if target_fit_min is not None else min(15, candidate_count)
+        f_max = target_fit_max if target_fit_max is not None else min(40, max(15, candidate_count))
+        return "purposive_snowball", f_min, f_max
+    if article_type == "original-research-computational":
+        f_min = target_fit_min if target_fit_min is not None else min(10, candidate_count)
+        f_max = target_fit_max if target_fit_max is not None else min(25, max(10, candidate_count))
+        return "targeted_benchmark", f_min, f_max
+    if article_type == "original-research-empirical":
+        f_min = target_fit_min if target_fit_min is not None else min(10, candidate_count)
+        f_max = target_fit_max if target_fit_max is not None else min(25, max(10, candidate_count))
+        return "targeted_comparator", f_min, f_max
+    if article_type == "scoping-review":
+        f_min = target_fit_min if target_fit_min is not None else min(150, max(10, round(candidate_count * 0.05)))
+        f_max = target_fit_max if target_fit_max is not None else min(400, max(25, round(candidate_count * 0.25)))
+        return "broad_mapping_prisma", f_min, f_max
+    if article_type == "systematic-review":
+        f_min = target_fit_min if target_fit_min is not None else min(150, max(10, round(candidate_count * 0.05)))
+        f_max = target_fit_max if target_fit_max is not None else min(400, max(25, round(candidate_count * 0.20)))
+        return "exhaustive_prisma", f_min, f_max
+    return (
+        "exhaustive_prisma",
+        target_fit_min if target_fit_min is not None else 150,
+        target_fit_max if target_fit_max is not None else 400,
+    )
+
+
 def run_funnel(
     raw_records: list[dict[str, Any]],
     seed_dois: set[str],
     seed_terms: list[str],
     negative_terms: list[str],
-    target_fit_min: int = 150,
-    target_fit_max: int = 400,
+    target_fit_min: int | None = None,
+    target_fit_max: int | None = None,
     min_score: float = 0.0,
     safe_patience: int = 25,
+    article_type: str | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any], bool]:
     identified = len(raw_records)
     duplicates_removed = 0
@@ -306,6 +346,10 @@ def run_funnel(
             }
         )
 
+    funnel_mode, eff_min, eff_max = _resolve_funnel_mode(
+        article_type, target_fit_min, target_fit_max, len(candidates)
+    )
+
     # Build query tokens from seed concepts + seed records
     query_tokens: list[str] = []
     for term in seed_terms:
@@ -317,90 +361,176 @@ def run_funnel(
     scores = _score_documents(candidates, query_tokens, seed_dois)
     for rec, sc in zip(candidates, scores):
         rec["_score"] = sc
+        rec["_has_contrast"] = bool(CONTRAST_MARKERS_RE.search(rec["_text"]))
 
-    # Deterministic rank by relevance score descending, then citations, then DOI
-    ranked = sorted(
-        candidates,
-        key=lambda r: (
-            -r["_score"],
-            -int(r.get("cited_by_count") or 0),
-            r["_doi"],
-        ),
-    )
-
-    # SAFE stopping heuristic telemetry + included cap
+    # Track-specific ranking & selection
+    present_seeds = {r["_doi"] for r in candidates if r["_doi"] in seed_dois}
+    seeds_recalled = 0
+    included_stratum_a: list[dict[str, Any]] = []
+    included_stratum_b: list[dict[str, Any]] = []
     consecutive_irrelevant = 0
     max_consecutive_irrelevant = 0
     safe_stop_index: int | None = None
-    included_stratum_a: list[dict[str, Any]] = []
-    included_stratum_b: list[dict[str, Any]] = []
 
-    present_seeds = {r["_doi"] for r in ranked if r["_doi"] in seed_dois}
-    seeds_recalled = 0
+    if funnel_mode == "purposive_snowball":
+        # Select top hub anchors + highest-novelty recent studies + contrasting/counter-evidence
+        by_hub = sorted(
+            candidates,
+            key=lambda r: (
+                0 if r["_doi"] in seed_dois else 1,
+                -(int(r.get("cited_by_count") or 0) + r["_score"] * 50.0),
+                r["_doi"],
+            ),
+        )
+        by_novelty = sorted(
+            candidates,
+            key=lambda r: (-int(r.get("year") or 0), -r["_score"], r["_doi"]),
+        )
+        by_contrast = [
+            r for r in sorted(candidates, key=lambda r: (-r["_score"], -int(r.get("cited_by_count") or 0), r["_doi"]))
+            if r["_has_contrast"]
+        ]
+        selected_order: list[tuple[dict[str, Any], str]] = []
+        picked: set[str] = set()
+        hub_quota = max(1, round(eff_max * 0.45))
+        nov_quota = max(1, round(eff_max * 0.30))
+        con_quota = max(1, eff_max - hub_quota - nov_quota)
 
-    for rank_idx, rec in enumerate(ranked, start=1):
-        is_seed = rec["_doi"] in seed_dois
-        relevant = is_seed or rec["_score"] > min_score
-        if relevant:
-            consecutive_irrelevant = 0
-        else:
-            consecutive_irrelevant += 1
-            if consecutive_irrelevant > max_consecutive_irrelevant:
-                max_consecutive_irrelevant = consecutive_irrelevant
+        for r in by_hub:
+            if len([x for x in selected_order if x[1] == "hub_anchor"]) >= hub_quota:
+                break
+            if r["_doi"] not in picked:
+                picked.add(r["_doi"])
+                selected_order.append((r, "hub_anchor"))
+        for r in by_contrast:
+            if len([x for x in selected_order if x[1] == "contrasting_evidence"]) >= con_quota:
+                break
+            if r["_doi"] not in picked:
+                picked.add(r["_doi"])
+                selected_order.append((r, "contrasting_evidence"))
+        for r in by_novelty:
+            if len(selected_order) >= eff_max:
+                break
+            if r["_doi"] not in picked:
+                picked.add(r["_doi"])
+                selected_order.append((r, "recent_novelty"))
+        for r in by_hub:
+            if len(selected_order) >= eff_max:
+                break
+            if r["_doi"] not in picked:
+                picked.add(r["_doi"])
+                selected_order.append((r, "hub_anchor"))
 
-        total_included = len(included_stratum_a) + len(included_stratum_b)
-        if not is_seed and total_included >= target_fit_max:
-            reason = "EX_BELOW_TARGET_CUTOFF"
-            exclusion_breakdown[reason] += 1
-            excluded.append(
-                {
-                    "doi": rec["_doi"],
-                    "title": str(rec.get("title") or "").strip(),
-                    "relevance_score": rec["_score"],
-                    "exclusion_reason_code": reason,
-                }
-            )
-            continue
+        for rank_idx, (rec, role) in enumerate(selected_order, start=1):
+            is_seed = rec["_doi"] in seed_dois
+            if is_seed:
+                seeds_recalled += 1
+            clean_rec = {k: v for k, v in rec.items() if not k.startswith("_")}
+            clean_rec["doi"] = rec["_doi"]
+            clean_rec["relevance_score"] = rec["_score"]
+            clean_rec["rank"] = rank_idx
+            clean_rec["is_seed"] = is_seed
+            clean_rec["selection_role"] = role
+            if _is_stratum_a(rec):
+                clean_rec["stratum"] = "stratum_a_fulltext"
+                included_stratum_a.append(clean_rec)
+            else:
+                clean_rec["stratum"] = "stratum_b_mapping_only"
+                included_stratum_b.append(clean_rec)
 
-        if not relevant and total_included >= target_fit_min:
-            reason = "EX_LOW_RELEVANCE_SCORE"
-            exclusion_breakdown[reason] += 1
-            excluded.append(
-                {
-                    "doi": rec["_doi"],
-                    "title": str(rec.get("title") or "").strip(),
-                    "relevance_score": rec["_score"],
-                    "exclusion_reason_code": reason,
-                }
-            )
-            if safe_stop_index is None and consecutive_irrelevant >= safe_patience:
-                safe_stop_index = rank_idx
-            continue
+        for rec in candidates:
+            if rec["_doi"] not in picked:
+                reason = "EX_PURPOSIVE_NON_SELECTED"
+                exclusion_breakdown[reason] += 1
+                excluded.append(
+                    {
+                        "doi": rec["_doi"],
+                        "title": str(rec.get("title") or "").strip(),
+                        "relevance_score": rec["_score"],
+                        "exclusion_reason_code": reason,
+                    }
+                )
+    else:
+        # Exhaustive PRISMA, broad mapping PRISMA, or targeted comparator/benchmark
+        ranked = sorted(
+            candidates,
+            key=lambda r: (
+                -r["_score"],
+                -int(r.get("cited_by_count") or 0),
+                r["_doi"],
+            ),
+        )
+        for rank_idx, rec in enumerate(ranked, start=1):
+            is_seed = rec["_doi"] in seed_dois
+            relevant = is_seed or rec["_score"] > min_score
+            if relevant:
+                consecutive_irrelevant = 0
+            else:
+                consecutive_irrelevant += 1
+                if consecutive_irrelevant > max_consecutive_irrelevant:
+                    max_consecutive_irrelevant = consecutive_irrelevant
 
-        if is_seed:
-            seeds_recalled += 1
+            total_included = len(included_stratum_a) + len(included_stratum_b)
+            if not is_seed and total_included >= eff_max:
+                reason = (
+                    "EX_OUTSIDE_COMPARATOR_CAP"
+                    if funnel_mode in {"targeted_comparator", "targeted_benchmark"}
+                    else "EX_BELOW_TARGET_CUTOFF"
+                )
+                exclusion_breakdown[reason] += 1
+                excluded.append(
+                    {
+                        "doi": rec["_doi"],
+                        "title": str(rec.get("title") or "").strip(),
+                        "relevance_score": rec["_score"],
+                        "exclusion_reason_code": reason,
+                    }
+                )
+                continue
 
-        clean_rec = {k: v for k, v in rec.items() if not k.startswith("_")}
-        clean_rec["doi"] = rec["_doi"]
-        clean_rec["relevance_score"] = rec["_score"]
-        clean_rec["rank"] = rank_idx
-        clean_rec["is_seed"] = is_seed
-        if _is_stratum_a(rec):
-            clean_rec["stratum"] = "stratum_a_fulltext"
-            included_stratum_a.append(clean_rec)
-        else:
-            clean_rec["stratum"] = "stratum_b_mapping_only"
-            included_stratum_b.append(clean_rec)
+            if not relevant and total_included >= eff_min:
+                reason = "EX_LOW_RELEVANCE_SCORE"
+                exclusion_breakdown[reason] += 1
+                excluded.append(
+                    {
+                        "doi": rec["_doi"],
+                        "title": str(rec.get("title") or "").strip(),
+                        "relevance_score": rec["_score"],
+                        "exclusion_reason_code": reason,
+                    }
+                )
+                if safe_stop_index is None and consecutive_irrelevant >= safe_patience:
+                    safe_stop_index = rank_idx
+                continue
+
+            if is_seed:
+                seeds_recalled += 1
+
+            clean_rec = {k: v for k, v in rec.items() if not k.startswith("_")}
+            clean_rec["doi"] = rec["_doi"]
+            clean_rec["relevance_score"] = rec["_score"]
+            clean_rec["rank"] = rank_idx
+            clean_rec["is_seed"] = is_seed
+            if funnel_mode in {"targeted_comparator", "targeted_benchmark"}:
+                clean_rec["selection_role"] = "benchmark_comparator" if funnel_mode == "targeted_benchmark" else "baseline_comparator"
+            if _is_stratum_a(rec):
+                clean_rec["stratum"] = "stratum_a_fulltext"
+                included_stratum_a.append(clean_rec)
+            else:
+                clean_rec["stratum"] = "stratum_b_mapping_only"
+                included_stratum_b.append(clean_rec)
 
     seed_recall = round(seeds_recalled / len(present_seeds), 3) if present_seeds else 1.0
     safe_stop_reached = (
         safe_stop_index is not None
-        or (len(included_stratum_a) + len(included_stratum_b)) >= target_fit_min
+        or (len(included_stratum_a) + len(included_stratum_b)) >= eff_min
         and max_consecutive_irrelevant >= safe_patience
     )
 
     prisma_counts = {
-        "schema_version": "0.1.0",
+        "schema_version": "0.2.0",
+        "article_type": article_type,
+        "retrieval_mode": funnel_mode,
         "identified": identified,
         "duplicates_removed": duplicates_removed,
         "records_screened": identified - duplicates_removed,
@@ -421,11 +551,13 @@ def run_funnel(
     prisma_counts["errors"] = prisma_errors
 
     funnel = {
-        "schema_version": "0.1.0",
+        "schema_version": "0.2.0",
+        "article_type": article_type,
+        "retrieval_mode": funnel_mode,
         "verdict": "PASS" if ok else "FAIL",
         "safe_telemetry": {
-            "target_fit_min": target_fit_min,
-            "target_fit_max": target_fit_max,
+            "target_fit_min": eff_min,
+            "target_fit_max": eff_max,
             "safe_patience": safe_patience,
             "consecutive_irrelevant_end": consecutive_irrelevant,
             "max_consecutive_irrelevant": max_consecutive_irrelevant,
@@ -446,18 +578,32 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="screen_corpus_funnel.py",
         description=(
-            "Scalable TF-IDF+BM25 seed-anchored screening funnel with SAFE stopping telemetry, "
-            "Stratum A/B split, and exact PRISMA conservation enforcement."
+            "Context-adaptive TF-IDF+BM25 screening funnel supporting exhaustive/broad PRISMA "
+            "conservation, purposive_snowball (critical/narrative reviews), and targeted_comparator "
+            "/ targeted_benchmark modes (original research)."
         ),
     )
     parser.add_argument("--input", type=Path, default=None, help="Input corpus JSON/JSONL (e.g., fetch_open_metadata.py output).")
     parser.add_argument("--verify-prisma", type=Path, default=None, help="Verify an existing prisma_counts.json for exact conservation.")
+    parser.add_argument(
+        "--article-type",
+        choices=[
+            "systematic-review",
+            "scoping-review",
+            "critical-review",
+            "narrative-review",
+            "original-research-empirical",
+            "original-research-computational",
+        ],
+        default=None,
+        help="Optional article-type selector switching between PRISMA, purposive_snowball, and targeted_comparator modes.",
+    )
     parser.add_argument("--seeds", type=Path, default=None, help="Optional JSON file with seed_dois / seed_concepts.")
     parser.add_argument("--seed-dois", default="", help="Comma-separated positive seed DOIs.")
     parser.add_argument("--seed-concepts", default="", help="Comma-separated positive seed concepts.")
     parser.add_argument("--negative-terms", default="", help="Comma-separated negative exclusion terms.")
-    parser.add_argument("--target-fit-min", type=int, default=150, help="SAFE minimum target included pool (default: 150).")
-    parser.add_argument("--target-fit-max", type=int, default=400, help="SAFE maximum target included pool (default: 400).")
+    parser.add_argument("--target-fit-min", type=int, default=None, help="Optional SAFE minimum target included pool (adaptive by --article-type when omitted).")
+    parser.add_argument("--target-fit-max", type=int, default=None, help="Optional SAFE maximum target included pool (adaptive by --article-type when omitted).")
     parser.add_argument("--min-score", type=float, default=0.0, help="Minimum TF-IDF+BM25 relevance score threshold (default: 0.0).")
     parser.add_argument("--safe-patience", type=int, default=25, help="Consecutive irrelevant threshold for SAFE stop flag (default: 25).")
     parser.add_argument("--out-funnel", type=Path, default=Path("screening_funnel.json"), help="Output path for screening_funnel.json.")
@@ -496,6 +642,7 @@ def main(argv: list[str] | None = None) -> int:
             target_fit_max=args.target_fit_max,
             min_score=args.min_score,
             safe_patience=args.safe_patience,
+            article_type=args.article_type,
         )
     except Exception as exc:  # noqa: BLE001
         print(f"ERROR: {exc}", file=sys.stderr)
@@ -509,7 +656,18 @@ def main(argv: list[str] | None = None) -> int:
     for e in prisma_counts.get("errors", []):
         print(f"ERROR: {e}", file=sys.stderr)
 
-    print(json.dumps({"verdict": funnel["verdict"], "prisma_counts": prisma_counts, "safe_telemetry": funnel["safe_telemetry"]}, indent=2))
+    print(
+        json.dumps(
+            {
+                "verdict": funnel["verdict"],
+                "article_type": funnel["article_type"],
+                "retrieval_mode": funnel["retrieval_mode"],
+                "prisma_counts": prisma_counts,
+                "safe_telemetry": funnel["safe_telemetry"],
+            },
+            indent=2,
+        )
+    )
     return 0 if ok else 1
 
 

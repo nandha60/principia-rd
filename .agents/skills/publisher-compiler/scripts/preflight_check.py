@@ -369,6 +369,7 @@ def _check_article_type_gates(
     figure_count: int,
     allow_draft: bool,
     violations: list[str],
+    research_subtype: str | None = None,
 ) -> None:
     lower = body_no_code.lower()
     if article_type in {"critical-review", "narrative-review"}:
@@ -384,19 +385,44 @@ def _check_article_type_gates(
             )
         if table_count < 1:
             violations.append(
-                f"article_type '{article_type}': requires at least one Markdown synthesis/comparison table."
+                f"article_type '{article_type}': requires at least one Markdown synthesis/debate table."
             )
-    elif article_type in {"systematic-review", "scoping-review"}:
+        has_contrast = bool(
+            re.search(
+                r"\b(contrasting|contradict\w*|conflicting|counter[\s\-]evidence|debate\w*|limitation\w*|however|whereas|in contrast|mixed evidence)\b",
+                lower,
+            )
+        )
+        if not has_contrast:
+            violations.append(
+                f"article_type '{article_type}': missing explicit discussion of contrasting/conflicting evidence or limitations."
+            )
+    elif article_type == "scoping-review":
         for marker in ("identified", "screened", "included"):
             if not re.search(rf"\b{marker}\b", lower):
                 violations.append(
-                    f"article_type '{article_type}': missing PRISMA flow count marker '{marker}'."
+                    f"article_type 'scoping-review': missing PRISMA-ScR flow count marker '{marker}'."
                 )
         if not re.search(r"\b(excluded|exclusion)\b", lower):
             violations.append(
-                f"article_type '{article_type}': missing exclusion reporting marker ('excluded' / 'exclusion')."
+                "article_type 'scoping-review': missing exclusion reporting marker ('excluded' / 'exclusion')."
             )
-        if article_type == "systematic-review" and not allow_draft:
+        if table_count < 1:
+            violations.append(
+                "article_type 'scoping-review': requires at least one Markdown evidence-map/synthesis table."
+            )
+        # Risk-of-Bias is explicitly optional for scoping reviews.
+    elif article_type == "systematic-review":
+        for marker in ("identified", "screened", "included"):
+            if not re.search(rf"\b{marker}\b", lower):
+                violations.append(
+                    f"article_type 'systematic-review': missing PRISMA flow count marker '{marker}'."
+                )
+        if not re.search(r"\b(excluded|exclusion)\b", lower):
+            violations.append(
+                "article_type 'systematic-review': missing exclusion reporting marker ('excluded' / 'exclusion')."
+            )
+        if not allow_draft:
             has_rob = bool(
                 re.search(
                     r"\b(risk[\s\-]+of[\s\-]+bias|quality appraisal|methodological quality|"
@@ -412,21 +438,76 @@ def _check_article_type_gates(
                 violations.append(
                     "article_type 'systematic-review': requires >=1 figure/diagram (e.g., PRISMA flow diagram; pass --allow-draft for drafts)."
                 )
-    elif article_type == "original-research":
-        if re.search(r"\bconsort[\s\-]*2010\b", lower):
-            violations.append(
-                "article_type 'original-research': legacy 'CONSORT 2010' cited; use CONSORT 2025 (30-item checklist)."
+    elif (
+        article_type == "original-research-computational"
+        or (
+            article_type == "original-research"
+            and research_subtype in {"computational_in_silico", "methods_benchmark"}
+        )
+    ):
+        has_software_ver = bool(
+            re.search(
+                r"\b(software|version|python|pytorch|tensorflow|scikit[\s\-]learn|lammps|gromacs|matlab|r\s+\d+\.\d+|package|parameter\w*|hyperparameter\w*)\b",
+                lower,
             )
-        checks = (
-            (r"\b(registration|registered|registry|clinicaltrials|osf|nct\d+)\b", "registration/registry"),
+            and re.search(r"(v?\d+\.\d+(?:\.\d+)?|\bversion\b|\bparameters?\b|\bhyperparameters?\b)", lower)
+        )
+        if not has_software_ver:
+            violations.append(
+                f"article_type '{article_type}': missing software/version/parameter reproducibility lock."
+            )
+        has_seed_conv = bool(
+            re.search(r"\b(seed\w*|random state|convergence|tolerance|stopping criterion|deterministic)\b", lower)
+        )
+        if not has_seed_conv:
+            violations.append(
+                f"article_type '{article_type}': missing reproducibility seed or convergence-criterion statement."
+            )
+        has_baseline = bool(
+            re.search(r"\b(baseline\w*|ablation\w*|benchmark\w*|comparator\w*|compared against|state[\s\-]of[\s\-]the[\s\-]art)\b", lower)
+        )
+        if not has_baseline:
+            violations.append(
+                f"article_type '{article_type}': missing baseline/ablation/benchmark comparison marker."
+            )
+        has_boundary = bool(
+            re.search(
+                r"\b(in[\s\-]silico|computational limitation\w*|simulation boundar\w*|experimental validation|not experimentally validated|requires wet[\s\-]lab|model limitation\w*|external validation)\b",
+                lower,
+            )
+        )
+        if not has_boundary:
+            violations.append(
+                f"article_type '{article_type}': missing explicit in silico / computational validation boundary statement."
+            )
+    elif article_type in {"original-research-empirical", "original-research"}:
+        is_rct_context = (
+            research_subtype == "clinical_rct"
+            or bool(re.search(r"\b(consort|randomized|randomised|rct)\b", lower))
+        )
+        if is_rct_context and re.search(r"\bconsort[\s\-]*2010\b", lower):
+            violations.append(
+                f"article_type '{article_type}': legacy 'CONSORT 2010' cited; use CONSORT 2025 (30-item checklist)."
+            )
+        if not re.search(r"\b(control\w*|blank[\s\-]vehicle|naked[\s\-]cargo|negative control|positive control)\b", lower):
+            violations.append(
+                f"article_type '{article_type}': missing explicit experimental control marker."
+            )
+        if not re.search(r"\b(replicate\w*|triplicate|sample size|independent batches|independent runs|arms|n\s*=\s*\d+)\b", lower):
+            violations.append(
+                f"article_type '{article_type}': missing explicit replicates / sample-size marker."
+            )
+        checks: list[tuple[str, str]] = [
             (r"\b(data sharing|data availability|code availability|available at)\b", "data sharing/availability"),
             (r"\b(funding|funded by|grant|supported by)\b", "funding"),
             (r"\b(ai disclosure|ai-use|ai use|ai-assisted|artificial intelligence disclosure)\b", "AI disclosure"),
-        )
+        ]
+        if is_rct_context:
+            checks.insert(0, (r"\b(registration|registered|registry|clinicaltrials|osf|nct\d+)\b", "registration/registry"))
         for pattern, label in checks:
             if not re.search(pattern, lower):
                 violations.append(
-                    f"article_type 'original-research': missing CONSORT 2025 transparency marker ({label})."
+                    f"article_type '{article_type}': missing transparency/reporting marker ({label})."
                 )
 
 
@@ -439,6 +520,7 @@ def run_preflight(
     bib_keys: set[str] | None = None,
     corpus_rows: list[dict[str, Any]] | None = None,
     allow_draft: bool = False,
+    research_subtype: str | None = None,
 ) -> tuple[dict[str, Any], bool]:
     violations: list[str] = []
     frontmatter, body = _extract_frontmatter_and_body(md_text)
@@ -531,6 +613,7 @@ def run_preflight(
             figure_count,
             allow_draft,
             violations,
+            research_subtype=research_subtype,
         )
 
     # 9. Optional Title-to-Corpus Entity Fidelity Check (--corpus)
@@ -545,6 +628,7 @@ def run_preflight(
         "verdict": "PASS" if passed else "FAIL",
         "profile": profile_name,
         "article_type": article_type,
+        "research_subtype": research_subtype,
         "allow_draft": allow_draft,
         "limits": limits,
         "metrics": {
@@ -574,7 +658,7 @@ def main(argv: list[str] | None = None) -> int:
             "Validate a .md/.qmd manuscript against publisher profile limits, "
             "heading hierarchy, image alt-text, retracted/withdrawn ledger keys, "
             "BibTeX keys (--bib), Title-to-Corpus entity fidelity (--corpus), "
-            "and article-type reporting gates."
+            "and context-adaptive article-type reporting gates."
         ),
     )
     parser.add_argument("--input", required=True, type=Path, help="Path to .md/.qmd manuscript.")
@@ -587,9 +671,23 @@ def main(argv: list[str] | None = None) -> int:
             "systematic-review",
             "scoping-review",
             "original-research",
+            "original-research-empirical",
+            "original-research-computational",
         ],
         default=None,
         help="Optional article-type reporting gate (backward compatible when omitted).",
+    )
+    parser.add_argument(
+        "--research-subtype",
+        choices=[
+            "none",
+            "wet_lab_field",
+            "clinical_rct",
+            "computational_in_silico",
+            "methods_benchmark",
+        ],
+        default=None,
+        help="Optional research subtype refining empirical vs. computational/RCT reporting gates.",
     )
     parser.add_argument(
         "--profiles-yaml",
@@ -659,6 +757,7 @@ def main(argv: list[str] | None = None) -> int:
         bib_keys=bib_keys,
         corpus_rows=corpus_rows,
         allow_draft=args.allow_draft,
+        research_subtype=args.research_subtype,
     )
     for v in report["violations"]:
         print(f"ERROR: {v}", file=sys.stderr)

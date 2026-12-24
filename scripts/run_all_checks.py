@@ -638,6 +638,150 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
             expected_exit=1,
         ),
         CheckSpec(
+            name="preflight_scoping (no RoB ok)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/publisher-compiler/scripts/preflight_check.py",
+                "--input",
+                "tests/fixtures/preflight_scoping_valid.md",
+                "--profile",
+                "elsevier",
+                "--article-type",
+                "scoping-review",
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="preflight_critical (valid)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/publisher-compiler/scripts/preflight_check.py",
+                "--input",
+                "tests/fixtures/preflight_critical_valid.md",
+                "--profile",
+                "elsevier",
+                "--article-type",
+                "critical-review",
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="preflight_critical (invalid)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/publisher-compiler/scripts/preflight_check.py",
+                "--input",
+                "tests/fixtures/preflight_critical_invalid.md",
+                "--profile",
+                "elsevier",
+                "--article-type",
+                "critical-review",
+            ),
+            expected_exit=1,
+        ),
+        CheckSpec(
+            name="preflight_empirical (non-RCT ok)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/publisher-compiler/scripts/preflight_check.py",
+                "--input",
+                "tests/fixtures/preflight_empirical_valid.md",
+                "--profile",
+                "elsevier",
+                "--article-type",
+                "original-research-empirical",
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="preflight_comp (valid)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/publisher-compiler/scripts/preflight_check.py",
+                "--input",
+                "tests/fixtures/preflight_computational_valid.md",
+                "--profile",
+                "elsevier",
+                "--article-type",
+                "original-research-computational",
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="preflight_comp (invalid)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/publisher-compiler/scripts/preflight_check.py",
+                "--input",
+                "tests/fixtures/preflight_computational_invalid.md",
+                "--profile",
+                "elsevier",
+                "--article-type",
+                "original-research-computational",
+            ),
+            expected_exit=1,
+        ),
+        CheckSpec(
+            name="funnel (critical purposive mode)",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys; from pathlib import Path; "
+                    f"f=Path({str(tmp_dir / 'crit_fn.json')!r}); p=Path({str(tmp_dir / 'crit_pr.json')!r}); "
+                    "r=subprocess.run([sys.executable,'.agents/skills/prisma-s-calibration/scripts/screen_corpus_funnel.py',"
+                    "'--input','tests/fixtures/funnel_corpus.json','--article-type','critical-review',"
+                    "'--out-funnel',str(f),'--out-prisma',str(p)],capture_output=True,text=True); "
+                    "assert r.returncode==0, r.stderr; "
+                    "d=json.loads(f.read_text()); "
+                    "assert d['retrieval_mode']=='purposive_snowball'; "
+                    "sys.exit(0)"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="funnel (SR exhaustive PRISMA mode)",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys; from pathlib import Path; "
+                    f"f=Path({str(tmp_dir / 'sr_fn.json')!r}); p=Path({str(tmp_dir / 'sr_pr.json')!r}); "
+                    "r=subprocess.run([sys.executable,'.agents/skills/prisma-s-calibration/scripts/screen_corpus_funnel.py',"
+                    "'--input','tests/fixtures/funnel_corpus.json','--article-type','systematic-review',"
+                    "'--out-funnel',str(f),'--out-prisma',str(p)],capture_output=True,text=True); "
+                    "assert r.returncode==0, r.stderr; "
+                    "d=json.loads(f.read_text()); "
+                    "assert d['retrieval_mode']=='exhaustive_prisma'; "
+                    "sys.exit(0)"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="litmap (adaptive floors 15 vs 30)",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys; from pathlib import Path; "
+                    f"s20=Path({str(tmp_dir / 's20.json')!r}); "
+                    "raw=json.loads(Path('tests/fixtures/open_metadata_50plus_review_heavy.json').read_text())['records'][:20]; "
+                    "s20.write_text(json.dumps({'records':raw})); "
+                    "r_ok=subprocess.run([sys.executable,'.agents/skills/epistemic-perspective-engine/scripts/litmap_gap_analyzer.py',"
+                    "'--input',str(s20),'--article-type','critical-review'],capture_output=True,text=True); "
+                    "assert r_ok.returncode==0, r_ok.stderr; "
+                    "assert json.loads(r_ok.stdout)['min_seeds']==15; "
+                    "r_fail=subprocess.run([sys.executable,'.agents/skills/epistemic-perspective-engine/scripts/litmap_gap_analyzer.py',"
+                    "'--input',str(s20),'--article-type','systematic-review'],capture_output=True,text=True); "
+                    "assert r_fail.returncode==1; "
+                    "sys.exit(0)"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
             name="build_platform_bundles",
             cmd=(sys.executable, "scripts/build_platform_bundles.py"),
             expected_exit=0,

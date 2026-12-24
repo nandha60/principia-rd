@@ -175,22 +175,117 @@ def _recommend_article_type(
     return "narrative-review", ["critical-review", "scoping-review"], sr_blocked_reason
 
 
-def _projected_targets(density: int, anchor_oa_ratio: float) -> dict[str, int]:
-    # Project sensible Stratum A (OA full-text) and Stratum B (mapping-only) corpus targets.
+def _projected_targets(density: int, anchor_oa_ratio: float, track: str = "systematic-review") -> dict[str, int]:
+    if track in {"original-research-empirical", "original-research-computational", "original-research"}:
+        base_total = max(10, min(35, density * 3))
+        stratum_a = max(5, round(base_total * max(0.4, min(0.85, anchor_oa_ratio))))
+        return {"stratum_a_target": stratum_a, "stratum_b_target": max(2, base_total - stratum_a)}
+    if track in {"critical-review", "narrative-review"}:
+        base_total = max(15, min(60, density * 4))
+        stratum_a = max(8, round(base_total * max(0.4, min(0.85, anchor_oa_ratio))))
+        return {"stratum_a_target": stratum_a, "stratum_b_target": max(3, base_total - stratum_a)}
     base_total = max(20, min(400, density * 10))
     stratum_a = max(10, round(base_total * max(0.35, min(0.85, anchor_oa_ratio))))
     stratum_b = max(5, base_total - stratum_a)
     return {"stratum_a_target": stratum_a, "stratum_b_target": stratum_b}
 
 
+DEFAULT_PROTOCOLS_YAML = (
+    Path(__file__).resolve().parent.parent.parent
+    / "discipline-lens-adapter"
+    / "references"
+    / "article-type-protocols.yaml"
+)
+
+
+def load_adaptive_profiles(protocols_yaml: Path = DEFAULT_PROTOCOLS_YAML) -> dict[str, dict[str, Any]]:
+    """Parse adaptive_profiles block from article-type-protocols.yaml using stdlib only."""
+    fallback: dict[str, dict[str, Any]] = {
+        "systematic-review": {"recommended_seed_floor": 30, "retrieval_mode": "exhaustive_multi_db"},
+        "scoping-review": {"recommended_seed_floor": 25, "retrieval_mode": "broad_mapping"},
+        "critical-review": {"recommended_seed_floor": 15, "retrieval_mode": "purposive_snowball", "aliases": ["narrative-review"]},
+        "original-research-empirical": {"recommended_seed_floor": 10, "retrieval_mode": "targeted_comparator"},
+        "original-research-computational": {"recommended_seed_floor": 10, "retrieval_mode": "targeted_benchmark"},
+    }
+    if not protocols_yaml.is_file():
+        return fallback
+
+    profiles: dict[str, dict[str, Any]] = {}
+    in_block = False
+    cur: str | None = None
+    in_aliases = False
+    for raw in protocols_yaml.read_text(encoding="utf-8").splitlines():
+        stripped = raw.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if raw.startswith("adaptive_profiles:"):
+            in_block = True
+            continue
+        if not in_block:
+            continue
+        if not raw.startswith(" "):
+            break
+        m_name = re.match(r"^  ([a-z0-9-]+):\s*$", raw)
+        if m_name:
+            cur = m_name.group(1)
+            profiles[cur] = {"aliases": []}
+            in_aliases = False
+            continue
+        if cur is None:
+            continue
+        if re.match(r"^    aliases:\s*$", raw):
+            in_aliases = True
+            continue
+        if in_aliases:
+            m_alias = re.match(r'^      -\s*"?([a-z0-9-]+)"?\s*$', raw)
+            if m_alias:
+                profiles[cur]["aliases"].append(m_alias.group(1))
+                continue
+            in_aliases = False
+        m_int = re.match(r"^    recommended_seed_floor:\s*(\d+)\s*$", raw)
+        if m_int:
+            profiles[cur]["recommended_seed_floor"] = int(m_int.group(1))
+            continue
+        m_str = re.match(r'^    retrieval_mode:\s*"?([^"]+)"?\s*$', raw)
+        if m_str:
+            profiles[cur]["retrieval_mode"] = m_str.group(1).strip()
+
+    # Expand aliases (e.g., narrative-review -> critical-review)
+    for key, meta in list(profiles.items()):
+        for alias in meta.get("aliases", []):
+            profiles[alias] = dict(meta, canonical_track=key)
+    if "original-research-empirical" in profiles and "original-research" not in profiles:
+        profiles["original-research"] = dict(profiles["original-research-empirical"], canonical_track="original-research-empirical")
+    return profiles or fallback
+
+
+def _resolve_track_and_floor(
+    article_type: str | None,
+    min_seeds_override: int | None,
+) -> tuple[str | None, int, str]:
+    profiles = load_adaptive_profiles()
+    if article_type:
+        meta = profiles.get(article_type, {})
+        floor = min_seeds_override if min_seeds_override is not None else int(meta.get("recommended_seed_floor", 30))
+        mode = str(meta.get("retrieval_mode", "exhaustive_multi_db"))
+        return article_type, floor, mode
+    floor = min_seeds_override if min_seeds_override is not None else 50
+    return None, floor, "exhaustive_multi_db"
+
+
 def analyze_gaps(
     raw_records: list[dict[str, Any]],
     seed_idea: str = "",
-    min_seeds: int = 50,
+    min_seeds: int | None = None,
     allow_small_seed: bool = False,
+    article_type: str | None = None,
 ) -> dict[str, Any]:
     if not raw_records:
         raise ValueError("Corpus contains zero records.")
+
+    resolved_type, effective_min_seeds, retrieval_mode = _resolve_track_and_floor(
+        article_type, min_seeds
+    )
 
     retracted_dois: list[str] = []
     active: list[dict[str, Any]] = []
@@ -221,10 +316,11 @@ def analyze_gaps(
         raise ValueError("Zero non-retracted records available for active gap scoring.")
 
     small_seed_warning: str | None = None
-    if len(active) < min_seeds:
+    if len(active) < effective_min_seeds:
+        track_label = f" for article_type='{resolved_type}'" if resolved_type else ""
         msg = (
-            f"Seed pool too thin for reliable macro-landscape framing "
-            f"(active={len(active)} < min_seeds={min_seeds})."
+            f"Seed pool too thin{track_label} "
+            f"(active={len(active)} < min_seeds={effective_min_seeds})."
         )
         if not allow_small_seed:
             raise ValueError(msg + " Pass --allow-small-seed only for unit tests.")
@@ -411,10 +507,37 @@ def analyze_gaps(
             "paywall_penalty_applied": paywall_penalty > 0,
             "rank_score": rank_score,
             "sr_blocked_reason": sr_blocked_reason,
-            "projected_corpus_targets": _projected_targets(density, anchor_oa_ratio),
+            "projected_corpus_targets": _projected_targets(density, anchor_oa_ratio, track=resolved_type or "systematic-review"),
+            "blueprint_track_mode": retrieval_mode,
             "critical_shortages": shortages or ["No critical shortage detected."],
             "anchor_dois": unique_anchors[:6],
         }
+
+    def _frame_title(base_hole: str, ca: str, cb: str) -> tuple[str, str]:
+        if resolved_type in {"critical-review", "narrative-review"}:
+            return (
+                f"Debate & mechanistic tension: {ca} vs. {cb}{seed_prefix}",
+                f"Competing claims and boundary conditions between '{ca}' (n={hole['freq_a']}) and '{cb}' (n={hole['freq_b']}); co-occurrence={hole['cooccurrence_count']}.",
+            )
+        if resolved_type == "original-research-computational":
+            return (
+                f"Benchmark & validation gap: {ca} and {cb}{seed_prefix}",
+                f"Computational benchmark/ablation gap linking '{ca}' (n={hole['freq_a']}) with '{cb}' (n={hole['freq_b']}); co-occurrence={hole['cooccurrence_count']}.",
+            )
+        if resolved_type in {"original-research-empirical", "original-research"}:
+            return (
+                f"Empirical comparator & control gap: {ca} with {cb}{seed_prefix}",
+                f"Experimental comparator gap testing '{ca}' (n={hole['freq_a']}) alongside '{cb}' (n={hole['freq_b']}); co-occurrence={hole['cooccurrence_count']}.",
+            )
+        if resolved_type == "scoping-review":
+            return (
+                f"Evidence-map scope: {ca} and {cb}{seed_prefix}",
+                f"Broad mapping gap across '{ca}' (n={hole['freq_a']}) and '{cb}' (n={hole['freq_b']}); co-occurrence={hole['cooccurrence_count']}.",
+            )
+        return (
+            base_hole,
+            f"Structural hole between '{ca}' (n={hole['freq_a']}) and '{cb}' (n={hole['freq_b']}); co-occurrence={hole['cooccurrence_count']}.",
+        )
 
     for hole in structural_holes[:4]:
         ca, cb = hole["concept_a"], hole["concept_b"]
@@ -422,15 +545,13 @@ def analyze_gaps(
             (temporal_momentum[ca]["momentum_share"] + temporal_momentum[cb]["momentum_share"]) / 2.0,
             3,
         )
+        t_angle, m_gap = _frame_title(f"Bridging {ca} and {cb}{seed_prefix}", ca, cb)
         extra = ["Zero direct co-occurrence studies — cross-bridge assumptions must be labeled."] if hole["cooccurrence_count"] == 0 else []
         simulated_ideas.append(
             _build_idea(
                 idx=len(simulated_ideas) + 1,
-                title_angle=f"Bridging {ca} and {cb}{seed_prefix}",
-                missing_gap=(
-                    f"Structural hole between '{ca}' (n={hole['freq_a']}) and '{cb}' "
-                    f"(n={hole['freq_b']}); co-occurrence={hole['cooccurrence_count']}."
-                ),
+                title_angle=t_angle,
+                missing_gap=m_gap,
                 anchor_dois=hole["anchor_dois"],
                 density=hole["freq_a"] + hole["freq_b"],
                 mom=mom,
@@ -501,9 +622,11 @@ def analyze_gaps(
     ]
 
     return {
-        "schema_version": "0.2.0",
+        "schema_version": "0.3.0",
+        "article_type": resolved_type,
+        "retrieval_mode": retrieval_mode,
         "seed_idea": seed_idea.strip() or None,
-        "min_seeds": min_seeds,
+        "min_seeds": effective_min_seeds,
         "small_seed_warning": small_seed_warning,
         "counts": {
             "total_input_records": len(raw_records),
@@ -550,6 +673,11 @@ def render_author_brief_md(gap_map: dict[str, Any]) -> str:
         "# Simulated Ideas & Author Selection Lock",
         "",
     ]
+    if gap_map.get("article_type"):
+        lines.append(
+            f"- **Article-Type Track**: `{gap_map['article_type']}` "
+            f"(mode=`{gap_map['retrieval_mode']}`, seed_floor=`{gap_map['min_seeds']}`)"
+        )
     if gap_map.get("seed_idea"):
         lines.append(f"- **Seed Idea**: {gap_map['seed_idea']}")
     lines.append(
@@ -603,13 +731,32 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="litmap_gap_analyzer.py",
         description=(
-            "Macro-landscape concept gap, review-saturation, OA shortage, and "
+            "Context-adaptive concept gap, review-saturation, OA shortage, and "
             "5-blueprint author-choice idea simulator."
         ),
     )
     parser.add_argument("--input", required=True, type=Path, help="Path to corpus JSON/JSONL (direct fetch_open_metadata.py output supported).")
+    parser.add_argument(
+        "--article-type",
+        choices=[
+            "systematic-review",
+            "scoping-review",
+            "critical-review",
+            "narrative-review",
+            "original-research-empirical",
+            "original-research-computational",
+            "original-research",
+        ],
+        default=None,
+        help="Optional article-type track resolving dynamic seed floor from article-type-protocols.yaml.",
+    )
     parser.add_argument("--seed-idea", default="", help="Optional initial user seed idea.")
-    parser.add_argument("--min-seeds", type=int, default=50, help="Minimum active seed pool floor (default: 50).")
+    parser.add_argument(
+        "--min-seeds",
+        type=int,
+        default=None,
+        help="Optional explicit override for active seed pool floor (defaults to article-type profile floor, or 50 if neither flag is set).",
+    )
     parser.add_argument(
         "--allow-small-seed",
         action="store_true",
@@ -631,6 +778,7 @@ def main(argv: list[str] | None = None) -> int:
             seed_idea=args.seed_idea,
             min_seeds=args.min_seeds,
             allow_small_seed=args.allow_small_seed,
+            article_type=args.article_type,
         )
     except Exception as exc:  # noqa: BLE001
         print(f"ERROR: {exc}", file=sys.stderr)
