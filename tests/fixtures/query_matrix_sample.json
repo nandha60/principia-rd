@@ -1,0 +1,10 @@
+{
+  "schema_version": "0.1.0",
+  "project_id": "fixture-v170b",
+  "facets": {
+    "population_target": ["neem oil", "pungam oil", "botanical pesticide"],
+    "intervention_platform": ["nanoemulsion", "biopolymer encapsulation"],
+    "outcome_context": ["droplet stability", "field bioefficacy", "DT50 dissipation"],
+    "exclusion_terms": ["perovskite", "solar cell"]
+  }
+}

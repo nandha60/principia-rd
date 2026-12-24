@@ -782,6 +782,165 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
             expected_exit=0,
         ),
         CheckSpec(
+            name="fetch (query-matrix + probe)",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys; "
+                    "r=subprocess.run([sys.executable,'.agents/skills/source-acquisition-and-doi-gate/scripts/fetch_open_metadata.py',"
+                    "'--input-records','tests/fixtures/collection_dedupe_3tier.json',"
+                    "'--query-matrix','tests/fixtures/query_matrix_sample.json','--probe'],capture_output=True,text=True); "
+                    "assert r.returncode==0, r.stderr; "
+                    "d=json.loads(r.stdout); "
+                    "assert d['probe_mode'] is True; "
+                    "assert 'NOT (perovskite OR \"solar cell\")' in d['query_matrix']['compiled_boolean']; "
+                    "assert d['probe_diagnostics']['missing_abstract_count']==2; "
+                    "assert d['probe_diagnostics']['review_count']==1; "
+                    "sys.exit(0)"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="fetch (3-tier dedupe+jsonl+bib)",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, re, subprocess, sys; from pathlib import Path; "
+                    f"cp=Path({str(tmp_dir / 'harvest_cp.json')!r}); "
+                    f"jl=Path({str(tmp_dir / '02_corpus_unified.jsonl')!r}); "
+                    f"bib=Path({str(tmp_dir / 'library.bib')!r}); "
+                    f"q=Path({str(tmp_dir / 'v170_q.csv')!r}); "
+                    "r=subprocess.run([sys.executable,'.agents/skills/source-acquisition-and-doi-gate/scripts/fetch_open_metadata.py',"
+                    "'--input-records','tests/fixtures/collection_dedupe_3tier.json',"
+                    "'--query-matrix','tests/fixtures/query_matrix_sample.json',"
+                    "'--checkpoint',str(cp),'--out-jsonl',str(jl),'--out-bib',str(bib),'--queue-csv',str(q)],capture_output=True,text=True); "
+                    "assert r.returncode==0, r.stderr; "
+                    "d=json.loads(r.stdout); "
+                    "db=d['counts']['dedupe_breakdown']; "
+                    "assert db=={'by_doi':1,'by_pmid_pmcid':1,'by_title_year_author':1}, db; "
+                    "assert cp.is_file() and json.loads(cp.read_text())['records_fetched']==3; "
+                    "rows=[json.loads(l) for l in jl.read_text().splitlines() if l.strip()]; "
+                    "assert len(rows)==3; "
+                    "assert {x['source_provenance'] for x in rows}=={'db_search','author_seed'}; "
+                    "bib_keys=re.findall(r'@\\s*[A-Za-z]+\\s*\\{\\s*([^,\\s]+)\\s*,',bib.read_text()); "
+                    "active_keys=[x['citekey'] for x in rows if not x['is_retracted']]; "
+                    "assert bib_keys==active_keys, (bib_keys, active_keys); "
+                    "sys.exit(0)"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="litmap (5-signal + kill-switch)",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys; from pathlib import Path; "
+                    f"oj=Path({str(tmp_dir / '03_landscape.json')!r}); "
+                    f"om=Path({str(tmp_dir / '02_problem.md')!r}); "
+                    "r=subprocess.run([sys.executable,'.agents/skills/epistemic-perspective-engine/scripts/litmap_gap_analyzer.py',"
+                    "'--input','tests/fixtures/litmap_5signal_corpus.jsonl',"
+                    "'--discipline','agricultural-nanobiotechnology','--allow-small-seed',"
+                    "'--out-json',str(oj),'--out-md',str(om)],capture_output=True,text=True); "
+                    "assert r.returncode==0, r.stderr; "
+                    "d=json.loads(oj.read_text()); fg=d['five_signal_gaps']; "
+                    "assert fg['scale_translation_cliff']['cliff_detected'] is True; "
+                    "assert fg['contradiction_null_density']['signal_count']>=1; "
+                    "assert fg['review_staleness_velocity']['is_stale'] is True; "
+                    "assert fg['control_characterization_deficit']['evaluated'] is True; "
+                    "assert 'dls_hydrodynamic_size' in fg['control_characterization_deficit']['missing_checks']; "
+                    "assert len(fg['blocked_non_sequitur_pairs'])>=1; "
+                    "assert all('kill_switch_risk' in i for i in d['simulated_ideas']); "
+                    "assert 'Kill-Switch Risk' in om.read_text(); "
+                    "sys.exit(0)"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="funnel (gold-seed pass)",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys; from pathlib import Path; "
+                    f"f=Path({str(tmp_dir / 'gs_ok.json')!r}); p=Path({str(tmp_dir / 'gs_ok_p.json')!r}); "
+                    "r=subprocess.run([sys.executable,'.agents/skills/prisma-s-calibration/scripts/screen_corpus_funnel.py',"
+                    "'--input','tests/fixtures/funnel_gold_gray.json','--seed-dois','10.1016/j.gold.2025.001',"
+                    "'--gold-seeds','10.1016/j.gold.2025.001','--negative-terms','perovskite',"
+                    "'--target-fit-min','1','--target-fit-max','10','--out-funnel',str(f),'--out-prisma',str(p)],capture_output=True,text=True); "
+                    "assert r.returncode==0, r.stderr; "
+                    "d=json.loads(f.read_text()); "
+                    "assert d['gold_seed_calibration']['recall']==1.0; "
+                    "sys.exit(0)"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="funnel (gold-seed killed fail)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/prisma-s-calibration/scripts/screen_corpus_funnel.py",
+                "--input",
+                "tests/fixtures/funnel_gold_gray.json",
+                "--seed-dois",
+                "10.1016/j.gold.2025.001",
+                "--gold-seeds",
+                "10.1016/j.retracted.2024.004",
+                "--negative-terms",
+                "perovskite",
+                "--target-fit-min",
+                "1",
+                "--target-fit-max",
+                "10",
+                "--out-funnel",
+                str(tmp_dir / "gs_fail.json"),
+                "--out-prisma",
+                str(tmp_dir / "gs_fail_p.json"),
+            ),
+            expected_exit=1,
+        ),
+        CheckSpec(
+            name="funnel (3-bucket + kappa reconcile)",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import csv, json, subprocess, sys; from pathlib import Path; "
+                    f"f1=Path({str(tmp_dir / 'tb1.json')!r}); p1=Path({str(tmp_dir / 'tp1.json')!r}); "
+                    f"qc=Path({str(tmp_dir / '05_adj.csv')!r}); "
+                    f"f2=Path({str(tmp_dir / 'tb2.json')!r}); p2=Path({str(tmp_dir / 'tp2.json')!r}); "
+                    "r1=subprocess.run([sys.executable,'.agents/skills/prisma-s-calibration/scripts/screen_corpus_funnel.py',"
+                    "'--input','tests/fixtures/funnel_gold_gray.json','--seed-dois','10.1016/j.gold.2025.001',"
+                    "'--gold-seeds','10.1016/j.gold.2025.001','--negative-terms','perovskite',"
+                    "'--gray-low','0.15','--gray-high','0.75','--out-adjudication-csv',str(qc),"
+                    "'--target-fit-min','1','--target-fit-max','10','--out-funnel',str(f1),'--out-prisma',str(p1)],capture_output=True,text=True); "
+                    "assert r1.returncode==0, r1.stderr; "
+                    "hdr=list(csv.DictReader(qc.open()).fieldnames or []); "
+                    "expected=['record_id','doi','title','year','score','triage_reason','reviewer_a_decision','reviewer_b_decision','author_final_decision','reason_code']; "
+                    "assert hdr==expected, hdr; "
+                    "d1=json.loads(f1.read_text()); "
+                    "assert d1['prisma_counts']['gray_zone_pending']>=1; "
+                    "r2=subprocess.run([sys.executable,'.agents/skills/prisma-s-calibration/scripts/screen_corpus_funnel.py',"
+                    "'--reconcile-adjudication','tests/fixtures/adjudicated_sample.csv','--funnel-in',str(f1),"
+                    "'--out-funnel',str(f2),'--out-prisma',str(p2)],capture_output=True,text=True); "
+                    "assert r2.returncode==0, r2.stderr; "
+                    "d2=json.loads(f2.read_text()); "
+                    "kappa=d2['adjudication_reconciliation']['inter_rater']['kappa']; "
+                    "assert isinstance(kappa,(int,float)), kappa; "
+                    "pc=d2['prisma_counts']; "
+                    "assert (pc['identified']-pc['duplicates_removed'])==(pc['included_stratum_a']+pc['included_stratum_b']+pc['gray_zone_pending']+pc['excluded_coded']), pc; "
+                    "sys.exit(0)"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
             name="build_platform_bundles",
             cmd=(sys.executable, "scripts/build_platform_bundles.py"),
             expected_exit=0,

@@ -196,6 +196,120 @@ DEFAULT_PROTOCOLS_YAML = (
     / "references"
     / "article-type-protocols.yaml"
 )
+DEFAULT_DISCIPLINE_YAML = (
+    Path(__file__).resolve().parent.parent.parent
+    / "discipline-lens-adapter"
+    / "references"
+    / "discipline-profiles.yaml"
+)
+
+LAB_SCALE_RE = re.compile(
+    r"\b(in[\s_-]?vitro|in[\s_-]?silico|lab(?:oratory)?|bench(?:-scale)?|petri|"
+    r"greenhouse|pot\s+trial|growth\s+chamber|cell\s+line|simulation|simulated)\b",
+    re.IGNORECASE,
+)
+TRANSLATIONAL_SCALE_RE = re.compile(
+    r"\b(field\s+trial|open[\s_-]?field|field\s+study|field\s+bioefficacy|clinical|"
+    r"randomized\s+controlled|rct|pilot[\s_-]?scale|farm(?:er)?|in[\s_-]?vivo\s+patient|"
+    r"real[\s_-]?world|commercial\s+scale|deployment)\b",
+    re.IGNORECASE,
+)
+CONTRADICTION_NULL_RE = re.compile(
+    r"\b(null|no\s+significant|non[\s_-]?significant|contradict\w*|conflict\w*|"
+    r"fail(?:ed|ure)?|antagonis\w*|toxic(?:ity)?|phytotoxic\w*|ecotoxic\w*|"
+    r"corrigendum|erratum|expression[\s_-]of[\s_-]concern|inconsistent|mixed\s+results?|"
+    r"adverse\s+effect\w*|negative\s+result\w*)\b",
+    re.IGNORECASE,
+)
+
+# Curated keyword probes matching mandatory_checks in discipline-profiles.yaml
+DISCIPLINE_KEYWORD_MAP: dict[str, list[tuple[str, re.Pattern[str]]]] = {
+    "agricultural-nanobiotechnology": [
+        ("dls_hydrodynamic_size", re.compile(r"\b(dls|dynamic\s+light|hydrodynamic|droplet\s+size|particle\s+size)\b", re.I)),
+        ("pdi_polydispersity", re.compile(r"\b(pdi|polydispersity)\b", re.I)),
+        ("zeta_potential", re.compile(r"\b(zeta(?:\s+potential)?|mv)\b", re.I)),
+        ("encapsulation_loading", re.compile(r"\b(encapsulation|loading\s+ratio|ee\s*%|drug\s+loading)\b", re.I)),
+        ("blank_vehicle_naked_control", re.compile(r"\b(blank[\s_-]?vehicle|naked[\s_-]?cargo|unencapsulated|vehicle\s+control|negative\s+control|positive\s+control)\b", re.I)),
+        ("scale_separation", re.compile(r"\b(greenhouse|open[\s_-]?field|field\s+trial|laboratory|lab[\s_-]?scale)\b", re.I)),
+        ("dissipation_ecotoxicity", re.compile(r"\b(dt50|dt90|dissipation|residue\s+fate|ecotox\w*|non[\s_-]?target|degradation)\b", re.I)),
+    ],
+    "computational-ai": [
+        ("deterministic_seeds", re.compile(r"\b(seed\w*|reproducib\w*|determinis\w*)\b", re.I)),
+        ("leakage_check", re.compile(r"\b(leakage|train/val/test|data\s+split|cross[\s_-]?validation)\b", re.I)),
+        ("baseline_ablation", re.compile(r"\b(baseline\w*|ablation)\b", re.I)),
+        ("version_hash", re.compile(r"\b(sha[\s_-]?256|version\w*|commit|hardware|gpu)\b", re.I)),
+    ],
+    "life-medical": [
+        ("sample_size_blinding", re.compile(r"\b(sample\s+size|randomiz\w*|blind\w*|inclusion\s+criteria)\b", re.I)),
+        ("effect_size_ci", re.compile(r"\b(confidence\s+interval|95%\s*ci|odds\s+ratio|hazard\s+ratio|effect\s+size)\b", re.I)),
+        ("ethics_pii", re.compile(r"\b(irb|ethics|consent|de[\s_-]?identif\w*|phi|pii)\b", re.I)),
+    ],
+    "materials-chemical": [
+        ("stoichiometry_purity", re.compile(r"\b(stoichiometr\w*|purity|batch|solvent|temperature)\b", re.I)),
+        ("multimodal_char", re.compile(r"\b(xrd|nmr|sem|tem|dsc|ftir|tga)\b", re.I)),
+    ],
+    "physical-engineering": [
+        ("uncertainty_bc", re.compile(r"\b(uncertainty|boundary\s+condition\w*|propagat\w*)\b", re.I)),
+        ("calibration_residual", re.compile(r"\b(calibrat\w*|residual\w*|conservation)\b", re.I)),
+    ],
+    "social-behavioral": [
+        ("preregistration", re.compile(r"\b(pre[\s_-]?regist\w*|osf|exploratory)\b", re.I)),
+        ("power_validity", re.compile(r"\b(statistical\s+power|multiple[\s_-]?comparison|construct\s+validity)\b", re.I)),
+    ],
+}
+
+
+def load_discipline_checks(
+    discipline: str | None,
+    discipline_yaml: Path = DEFAULT_DISCIPLINE_YAML,
+) -> tuple[str | None, list[tuple[str, re.Pattern[str]]], list[str]]:
+    """Parse mandatory_checks for a discipline from discipline-profiles.yaml (stdlib only)."""
+    if not discipline:
+        return None, [], []
+    norm_disc = discipline.strip().lower()
+    raw_checks: list[str] = []
+    if discipline_yaml.is_file():
+        in_profiles = False
+        in_target = False
+        in_checks = False
+        for raw in discipline_yaml.read_text(encoding="utf-8").splitlines():
+            stripped = raw.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            if raw.startswith("profiles:"):
+                in_profiles = True
+                continue
+            if not in_profiles:
+                continue
+            m_prof = re.match(r"^  ([a-z0-9-]+):\s*$", raw)
+            if m_prof:
+                in_target = m_prof.group(1) == norm_disc
+                in_checks = False
+                continue
+            if not in_target:
+                continue
+            if re.match(r"^    mandatory_checks:\s*$", raw):
+                in_checks = True
+                continue
+            if in_checks:
+                m_item = re.match(r'^      -\s*"?([^"]+)"?\s*$', raw)
+                if m_item:
+                    raw_checks.append(m_item.group(1).strip())
+                    continue
+                if not raw.startswith("      "):
+                    in_checks = False
+
+    if norm_disc in DISCIPLINE_KEYWORD_MAP:
+        return norm_disc, DISCIPLINE_KEYWORD_MAP[norm_disc], raw_checks
+
+    # Generic keyword fallback extracted from mandatory_checks text
+    probes: list[tuple[str, re.Pattern[str]]] = []
+    for idx, line in enumerate(raw_checks, start=1):
+        words = [w for w in re.findall(r"[a-z]{4,}", line.lower()) if w not in {"with", "from", "that", "this", "explicit", "checks", "status", "across", "verified"}]
+        if words:
+            pat = re.compile(r"\b(" + "|".join(re.escape(w) for w in words[:5]) + r")\b", re.I)
+            probes.append((f"check_{idx}_{words[0]}", pat))
+    return norm_disc, probes, raw_checks
 
 
 def load_adaptive_profiles(protocols_yaml: Path = DEFAULT_PROTOCOLS_YAML) -> dict[str, dict[str, Any]]:
@@ -273,12 +387,29 @@ def _resolve_track_and_floor(
     return None, floor, "exhaustive_multi_db"
 
 
+def _record_combined_text(rec: dict[str, Any]) -> str:
+    parts = [
+        str(rec.get("title") or ""),
+        str(rec.get("abstract") or ""),
+        " ".join(_extract_concepts(rec)),
+    ]
+    c_flags = rec.get("correction_flags")
+    if isinstance(c_flags, list):
+        parts.extend(str(f) for f in c_flags)
+    for k in ("corrigendum", "erratum", "expression_of_concern", "editorial_status"):
+        val = rec.get(k)
+        if val:
+            parts.append(str(val) if not isinstance(val, bool) else k)
+    return " ".join(parts)
+
+
 def analyze_gaps(
     raw_records: list[dict[str, Any]],
     seed_idea: str = "",
     min_seeds: int | None = None,
     allow_small_seed: bool = False,
     article_type: str | None = None,
+    discipline: str | None = None,
 ) -> dict[str, Any]:
     if not raw_records:
         raise ValueError("Corpus contains zero records.")
@@ -286,6 +417,7 @@ def analyze_gaps(
     resolved_type, effective_min_seeds, retrieval_mode = _resolve_track_and_floor(
         article_type, min_seeds
     )
+    resolved_discipline, discipline_probes, discipline_raw_checks = load_discipline_checks(discipline)
 
     retracted_dois: list[str] = []
     active: list[dict[str, Any]] = []
@@ -295,10 +427,19 @@ def analyze_gaps(
             if doi:
                 retracted_dois.append(doi)
             continue
+        text_blob = _record_combined_text(rec)
+        c_flags = rec.get("correction_flags") if isinstance(rec.get("correction_flags"), list) else []
+        has_correction = bool(
+            c_flags
+            or rec.get("corrigendum")
+            or rec.get("erratum")
+            or rec.get("expression_of_concern")
+        )
         active.append(
             {
                 "doi": doi or f"no-doi-{len(active)+1}",
                 "title": str(rec.get("title") or "").strip(),
+                "abstract": str(rec.get("abstract") or "").strip(),
                 "year": _safe_int(rec.get("year"), 0),
                 "concepts": _extract_concepts(rec),
                 "cited_by_count": _safe_int(rec.get("cited_by_count"), 0),
@@ -309,6 +450,12 @@ def analyze_gaps(
                 ],
                 "is_oa": _is_oa(rec),
                 "is_review": _is_review(rec),
+                "has_correction": has_correction,
+                "correction_flags": c_flags,
+                "is_lab_scale": bool(LAB_SCALE_RE.search(text_blob)),
+                "is_translational_scale": bool(TRANSLATIONAL_SCALE_RE.search(text_blob)),
+                "has_contradiction_null": has_correction or bool(CONTRADICTION_NULL_RE.search(text_blob)),
+                "text": text_blob,
             }
         )
 
@@ -363,12 +510,14 @@ def analyze_gaps(
         for r in hubs_sorted[: min(5, len(hubs_sorted))]
     ]
 
-    # (b) Concept frequencies, saturation, co-occurrence matrix, and structural holes
+    # (b) Concept frequencies, saturation, co-occurrence matrix, and cross-silo bridging
     concept_freq: Counter[str] = Counter()
     concept_oa: Counter[str] = Counter()
     concept_reviews: Counter[str] = Counter()
     concept_primary: Counter[str] = Counter()
     concept_years: dict[str, list[int]] = defaultdict(list)
+    concept_review_years: dict[str, list[int]] = defaultdict(list)
+    concept_primary_years: dict[str, list[int]] = defaultdict(list)
     concept_dois: dict[str, list[str]] = defaultdict(list)
     cooc: Counter[tuple[str, str]] = Counter()
 
@@ -380,8 +529,12 @@ def analyze_gaps(
                 concept_oa[c] += 1
             if r["is_review"]:
                 concept_reviews[c] += 1
+                if r["year"] > 0:
+                    concept_review_years[c].append(r["year"])
             else:
                 concept_primary[c] += 1
+                if r["year"] > 0:
+                    concept_primary_years[c].append(r["year"])
             if r["year"] > 0:
                 concept_years[c].append(r["year"])
             concept_dois[c].append(r["doi"])
@@ -393,12 +546,34 @@ def analyze_gaps(
         for pair, cnt in sorted(cooc.items(), key=lambda kv: (-kv[1], kv[0]))
     ]
 
+    # Cross-silo transferability bridge checker (shared record OR cross-cluster citation link)
+    def _bridge_anchors(ca: str, cb: str) -> list[str]:
+        set_a = set(concept_dois[ca])
+        set_b = set(concept_dois[cb])
+        shared = set_a & set_b
+        ref_bridges: set[str] = set()
+        for da in set_a:
+            rec_a = doi_map.get(da)
+            if not rec_a:
+                continue
+            if any(ref in set_b for ref in rec_a["references"]):
+                ref_bridges.add(da)
+        for db in set_b:
+            rec_b = doi_map.get(db)
+            if not rec_b:
+                continue
+            if any(ref in set_a for ref in rec_b["references"]):
+                ref_bridges.add(db)
+        return sorted(shared | ref_bridges)
+
     top_concepts = [c for c, _ in concept_freq.most_common(12)]
     structural_holes: list[dict[str, Any]] = []
+    blocked_non_sequitur_pairs: list[dict[str, Any]] = []
     for c1, c2 in combinations(sorted(top_concepts), 2):
         pair_count = cooc.get((c1, c2), 0)
         freq_sum = concept_freq[c1] + concept_freq[c2]
         if pair_count <= 1 and freq_sum >= 2:
+            bridges = _bridge_anchors(c1, c2)
             pair_dois = sorted(set(concept_dois[c1]) | set(concept_dois[c2]))
             pair_recs = [doi_map[d] for d in pair_dois if d in doi_map]
             pair_oa = sum(1 for r in pair_recs if r["is_oa"])
@@ -406,28 +581,110 @@ def analyze_gaps(
             pair_primary = sum(1 for r in pair_recs if not r["is_review"])
             pair_reviews = sum(1 for r in pair_recs if r["is_review"])
             pair_sat = round(pair_reviews / max(1, len(pair_recs)), 3)
-            structural_holes.append(
-                {
-                    "concept_a": c1,
-                    "concept_b": c2,
-                    "freq_a": concept_freq[c1],
-                    "freq_b": concept_freq[c2],
-                    "cooccurrence_count": pair_count,
-                    "hole_score": round(freq_sum / (1 + pair_count), 3),
-                    "oa_ratio": pair_oa_ratio,
-                    "primary_count": pair_primary,
-                    "review_count": pair_reviews,
-                    "review_saturation_ratio": pair_sat,
-                    "anchor_dois": pair_dois[:6],
-                }
-            )
-    structural_holes.sort(key=lambda h: (-h["hole_score"], h["cooccurrence_count"], h["concept_a"]))
+            entry = {
+                "concept_a": c1,
+                "concept_b": c2,
+                "freq_a": concept_freq[c1],
+                "freq_b": concept_freq[c2],
+                "cooccurrence_count": pair_count,
+                "bridge_anchor_count": len(bridges),
+                "bridge_anchor_dois": bridges[:6],
+                "hole_score": round(freq_sum / (1 + pair_count), 3),
+                "oa_ratio": pair_oa_ratio,
+                "primary_count": pair_primary,
+                "review_count": pair_reviews,
+                "review_saturation_ratio": pair_sat,
+                "anchor_dois": (bridges + [d for d in pair_dois if d not in bridges])[:6],
+            }
+            if len(bridges) == 0:
+                entry["blocked_reason"] = "non_sequitur_zero_bridge_anchors"
+                blocked_non_sequitur_pairs.append(entry)
+            else:
+                structural_holes.append(entry)
+    structural_holes.sort(key=lambda h: (-h["hole_score"], -h["bridge_anchor_count"], h["cooccurrence_count"], h["concept_a"]))
+    blocked_non_sequitur_pairs.sort(key=lambda h: (-h["hole_score"], h["concept_a"]))
 
-    # (c) Temporal momentum & saturation per concept
+    # (c) Temporal momentum, saturation & 5-Signal Gap Engine
     all_years = [r["year"] for r in active if r["year"] > 0]
     max_year = max(all_years) if all_years else 0
-    recent_cutoff = max_year - 1 if max_year > 0 else 0
+    recent_cutoff = max_year - 1 if max_year > 0 else 0  # recent 24-month window
+
+    def _eval_control_deficit(recs: list[dict[str, Any]]) -> dict[str, Any]:
+        if not discipline_probes:
+            return {
+                "discipline": resolved_discipline,
+                "evaluated": False,
+                "checks_total": 0,
+                "checks_present": 0,
+                "check_coverage": {},
+                "missing_checks": [],
+                "deficit_ratio": 0.0,
+            }
+        cov: dict[str, int] = {}
+        missing: list[str] = []
+        for check_name, pat in discipline_probes:
+            hit_count = sum(1 for r in recs if pat.search(r["text"]))
+            cov[check_name] = hit_count
+            if hit_count == 0:
+                missing.append(check_name)
+        total = len(discipline_probes)
+        present = total - len(missing)
+        return {
+            "discipline": resolved_discipline,
+            "evaluated": True,
+            "checks_total": total,
+            "checks_present": present,
+            "check_coverage": cov,
+            "missing_checks": missing,
+            "deficit_ratio": round(len(missing) / max(1, total), 3),
+        }
+
+    def _eval_cluster_signals(recs: list[dict[str, Any]], rev_years: list[int], pri_years: list[int]) -> dict[str, Any]:
+        lab_n = sum(1 for r in recs if r["is_lab_scale"])
+        trans_n = sum(1 for r in recs if r["is_translational_scale"])
+        cliff_ratio = round(lab_n / max(1, trans_n), 3) if lab_n > 0 else 0.0
+        cliff_detected = lab_n >= 1 and (trans_n == 0 or (lab_n / max(1, trans_n)) >= 2.0)
+
+        contra_n = sum(1 for r in recs if r["has_contradiction_null"])
+        contra_ratio = round(contra_n / max(1, len(recs)), 3)
+
+        newest_rev_yr = max(rev_years) if rev_years else None
+        recent_24m_pri = sum(1 for y in pri_years if y >= recent_cutoff) if pri_years else 0
+        pri_after_rev = (
+            sum(1 for y in pri_years if y > newest_rev_yr)
+            if (newest_rev_yr is not None and pri_years)
+            else recent_24m_pri
+        )
+        is_stale = (
+            (newest_rev_yr is None and recent_24m_pri >= 1)
+            or (newest_rev_yr is not None and (max_year - newest_rev_yr >= 2) and recent_24m_pri >= 1)
+            or (newest_rev_yr is not None and pri_after_rev >= 2)
+        )
+        ctrl = _eval_control_deficit(recs)
+        return {
+            "scale_translation_cliff": {
+                "lab_count": lab_n,
+                "translational_count": trans_n,
+                "cliff_ratio": cliff_ratio,
+                "cliff_detected": cliff_detected,
+            },
+            "contradiction_null_density": {
+                "signal_count": contra_n,
+                "total_records": len(recs),
+                "density_ratio": contra_ratio,
+            },
+            "review_staleness_velocity": {
+                "newest_review_year": newest_rev_yr,
+                "recent_cutoff_year": recent_cutoff,
+                "recent_24m_primary_count": recent_24m_pri,
+                "primary_after_newest_review": pri_after_rev,
+                "is_stale": is_stale,
+            },
+            "control_characterization_deficit": ctrl,
+        }
+
     temporal_momentum: dict[str, dict[str, Any]] = {}
+    per_concept_signals: dict[str, dict[str, Any]] = {}
     for c, freq in concept_freq.most_common():
         yrs = concept_years[c]
         recent_n = sum(1 for y in yrs if y >= recent_cutoff) if yrs else 0
@@ -444,8 +701,65 @@ def analyze_gaps(
             "momentum_share": momentum_score,
             "oa_ratio": c_oa_ratio,
         }
+        c_recs = [doi_map[d] for d in concept_dois[c] if d in doi_map]
+        per_concept_signals[c] = _eval_cluster_signals(
+            c_recs, concept_review_years[c], concept_primary_years[c]
+        )
 
-    # (d) Generate 5 ranked paper blueprints
+    all_rev_years = [r["year"] for r in active if r["is_review"] and r["year"] > 0]
+    all_pri_years = [r["year"] for r in active if not r["is_review"] and r["year"] > 0]
+    corpus_signals = _eval_cluster_signals(active, all_rev_years, all_pri_years)
+    corpus_signals["cross_silo_transferability"] = {
+        "bridged_holes": len(structural_holes),
+        "blocked_non_sequitur_pairs": len(blocked_non_sequitur_pairs),
+        "min_bridge_anchors_required": 1,
+    }
+    five_signal_gaps = {
+        "scale_translation_cliff": corpus_signals["scale_translation_cliff"],
+        "contradiction_null_density": corpus_signals["contradiction_null_density"],
+        "review_staleness_velocity": corpus_signals["review_staleness_velocity"],
+        "control_characterization_deficit": corpus_signals["control_characterization_deficit"],
+        "cross_silo_transferability": corpus_signals["cross_silo_transferability"],
+        "discipline_mandatory_checks": discipline_raw_checks,
+        "per_concept_cluster": per_concept_signals,
+        "blocked_non_sequitur_pairs": blocked_non_sequitur_pairs,
+    }
+
+    def _compute_kill_switch(
+        anchor_recs: list[dict[str, Any]],
+        anchor_oa_ratio: float,
+        primary_anchor_count: int,
+        local_sat: float,
+        sr_blocked_reason: str | None,
+        bridge_count: int | None = None,
+    ) -> dict[str, Any]:
+        vectors: list[str] = []
+        if sr_blocked_reason:
+            vectors.append("thin_primary_or_review_saturation")
+        if anchor_oa_ratio < 0.5:
+            vectors.append(f"paywall_concentration ({round(anchor_oa_ratio*100,1)}% OA)")
+        if local_sat > 0.5:
+            vectors.append(f"high_review_saturation ({local_sat})")
+        if primary_anchor_count < 3:
+            vectors.append(f"thin_primary_base (n={primary_anchor_count})")
+        if bridge_count is not None and bridge_count == 0:
+            vectors.append("zero_bridge_non_sequitur")
+        ctrl = _eval_control_deficit(anchor_recs)
+        if ctrl["evaluated"] and ctrl["deficit_ratio"] >= 0.5:
+            vectors.append(f"missing_discipline_controls ({len(ctrl['missing_checks'])}/{ctrl['checks_total']})")
+        if len(vectors) >= 2:
+            level = "high"
+        elif len(vectors) == 1:
+            level = "medium"
+        else:
+            level = "low"
+        return {
+            "risk_level": level,
+            "primary_vector": vectors[0] if vectors else "none_detected",
+            "vectors": vectors,
+        }
+
+    # (d) Generate 5 ranked paper blueprints (excluding 0-bridge non-sequiturs)
     simulated_ideas: list[dict[str, Any]] = []
     seed_prefix = f" (seed: {seed_idea.strip()})" if seed_idea.strip() else ""
 
@@ -459,6 +773,7 @@ def analyze_gaps(
         has_hole: bool,
         local_sat: float,
         extra_shortages: list[str] | None = None,
+        bridge_count: int | None = None,
     ) -> dict[str, Any]:
         unique_anchors = list(dict.fromkeys(anchor_dois))
         anchor_recs = [doi_map[d] for d in unique_anchors if d in doi_map]
@@ -487,6 +802,15 @@ def analyze_gaps(
         if density < 4:
             shortages.append(f"Low evidence density (n={density} records) — avoid quantitative meta-pooling.")
 
+        kill_switch = _compute_kill_switch(
+            anchor_recs=anchor_recs,
+            anchor_oa_ratio=anchor_oa_ratio,
+            primary_anchor_count=primary_anchor_count,
+            local_sat=local_sat,
+            sr_blocked_reason=sr_blocked_reason,
+            bridge_count=bridge_count,
+        )
+
         paywall_penalty = 35.0 if anchor_oa_ratio < 0.5 else 0.0
         rank_score = round(
             anchor_oa_ratio * 40.0 + density * 6.0 + mom * 15.0 + primary_anchor_count * 4.0 - paywall_penalty,
@@ -507,36 +831,37 @@ def analyze_gaps(
             "paywall_penalty_applied": paywall_penalty > 0,
             "rank_score": rank_score,
             "sr_blocked_reason": sr_blocked_reason,
+            "kill_switch_risk": kill_switch,
             "projected_corpus_targets": _projected_targets(density, anchor_oa_ratio, track=resolved_type or "systematic-review"),
             "blueprint_track_mode": retrieval_mode,
             "critical_shortages": shortages or ["No critical shortage detected."],
             "anchor_dois": unique_anchors[:6],
         }
 
-    def _frame_title(base_hole: str, ca: str, cb: str) -> tuple[str, str]:
+    def _frame_title(base_hole: str, ca: str, cb: str, hole_obj: dict[str, Any]) -> tuple[str, str]:
         if resolved_type in {"critical-review", "narrative-review"}:
             return (
                 f"Debate & mechanistic tension: {ca} vs. {cb}{seed_prefix}",
-                f"Competing claims and boundary conditions between '{ca}' (n={hole['freq_a']}) and '{cb}' (n={hole['freq_b']}); co-occurrence={hole['cooccurrence_count']}.",
+                f"Competing claims and boundary conditions between '{ca}' (n={hole_obj['freq_a']}) and '{cb}' (n={hole_obj['freq_b']}); bridges={hole_obj['bridge_anchor_count']}.",
             )
         if resolved_type == "original-research-computational":
             return (
                 f"Benchmark & validation gap: {ca} and {cb}{seed_prefix}",
-                f"Computational benchmark/ablation gap linking '{ca}' (n={hole['freq_a']}) with '{cb}' (n={hole['freq_b']}); co-occurrence={hole['cooccurrence_count']}.",
+                f"Computational benchmark/ablation gap linking '{ca}' (n={hole_obj['freq_a']}) with '{cb}' (n={hole_obj['freq_b']}); bridges={hole_obj['bridge_anchor_count']}.",
             )
         if resolved_type in {"original-research-empirical", "original-research"}:
             return (
                 f"Empirical comparator & control gap: {ca} with {cb}{seed_prefix}",
-                f"Experimental comparator gap testing '{ca}' (n={hole['freq_a']}) alongside '{cb}' (n={hole['freq_b']}); co-occurrence={hole['cooccurrence_count']}.",
+                f"Experimental comparator gap testing '{ca}' (n={hole_obj['freq_a']}) alongside '{cb}' (n={hole_obj['freq_b']}); bridges={hole_obj['bridge_anchor_count']}.",
             )
         if resolved_type == "scoping-review":
             return (
                 f"Evidence-map scope: {ca} and {cb}{seed_prefix}",
-                f"Broad mapping gap across '{ca}' (n={hole['freq_a']}) and '{cb}' (n={hole['freq_b']}); co-occurrence={hole['cooccurrence_count']}.",
+                f"Broad mapping gap across '{ca}' (n={hole_obj['freq_a']}) and '{cb}' (n={hole_obj['freq_b']}); bridges={hole_obj['bridge_anchor_count']}.",
             )
         return (
             base_hole,
-            f"Structural hole between '{ca}' (n={hole['freq_a']}) and '{cb}' (n={hole['freq_b']}); co-occurrence={hole['cooccurrence_count']}.",
+            f"Bridged structural hole between '{ca}' (n={hole_obj['freq_a']}) and '{cb}' (n={hole_obj['freq_b']}); bridges={hole_obj['bridge_anchor_count']}.",
         )
 
     for hole in structural_holes[:4]:
@@ -545,8 +870,8 @@ def analyze_gaps(
             (temporal_momentum[ca]["momentum_share"] + temporal_momentum[cb]["momentum_share"]) / 2.0,
             3,
         )
-        t_angle, m_gap = _frame_title(f"Bridging {ca} and {cb}{seed_prefix}", ca, cb)
-        extra = ["Zero direct co-occurrence studies — cross-bridge assumptions must be labeled."] if hole["cooccurrence_count"] == 0 else []
+        t_angle, m_gap = _frame_title(f"Bridging {ca} and {cb}{seed_prefix}", ca, cb, hole)
+        extra = [f"Indirect citation-bridge link only (bridges={hole['bridge_anchor_count']}, co-occurrence=0) — label cross-bridge assumptions."] if hole["cooccurrence_count"] == 0 else []
         simulated_ideas.append(
             _build_idea(
                 idx=len(simulated_ideas) + 1,
@@ -558,6 +883,7 @@ def analyze_gaps(
                 has_hole=True,
                 local_sat=hole["review_saturation_ratio"],
                 extra_shortages=extra,
+                bridge_count=hole["bridge_anchor_count"],
             )
         )
 
@@ -595,7 +921,6 @@ def analyze_gaps(
             )
         )
 
-    # Guarantee 5 blueprints even on tiny test corpora when hubs/concepts exist
     while len(simulated_ideas) < 5:
         fallback_dois = [r["doi"] for r in hubs_sorted[:5]]
         simulated_ideas.append(
@@ -622,8 +947,9 @@ def analyze_gaps(
     ]
 
     return {
-        "schema_version": "0.3.0",
+        "schema_version": "0.4.0",
         "article_type": resolved_type,
+        "discipline": resolved_discipline,
         "retrieval_mode": retrieval_mode,
         "seed_idea": seed_idea.strip() or None,
         "min_seeds": effective_min_seeds,
@@ -639,13 +965,16 @@ def analyze_gaps(
             "paywalled_records": paywalled_count,
             "oa_ratio": oa_ratio,
             "structural_holes": len(structural_holes),
+            "blocked_non_sequitur_pairs": len(blocked_non_sequitur_pairs),
             "simulated_ideas": len(simulated_ideas),
         },
         "retracted_excluded_dois": retracted_dois,
         "seed_hub_papers": seed_hub_papers,
         "concept_cooccurrence": cooccurrence_matrix,
         "structural_holes": structural_holes,
+        "blocked_non_sequitur_pairs": blocked_non_sequitur_pairs,
         "temporal_momentum": temporal_momentum,
+        "five_signal_gaps": five_signal_gaps,
         "critical_shortage_audit": {
             "oa_ratio": oa_ratio,
             "paywalled_count": paywalled_count,
@@ -662,6 +991,7 @@ def analyze_gaps(
 def render_author_brief_md(gap_map: dict[str, Any]) -> str:
     counts = gap_map["counts"]
     audit = gap_map["critical_shortage_audit"]
+    fg = gap_map.get("five_signal_gaps") or {}
     lines = [
         "---",
         'run_id: "gap-sim-001"',
@@ -678,6 +1008,8 @@ def render_author_brief_md(gap_map: dict[str, Any]) -> str:
             f"- **Article-Type Track**: `{gap_map['article_type']}` "
             f"(mode=`{gap_map['retrieval_mode']}`, seed_floor=`{gap_map['min_seeds']}`)"
         )
+    if gap_map.get("discipline"):
+        lines.append(f"- **Discipline Profile**: `{gap_map['discipline']}`")
     if gap_map.get("seed_idea"):
         lines.append(f"- **Seed Idea**: {gap_map['seed_idea']}")
     lines.append(
@@ -688,14 +1020,33 @@ def render_author_brief_md(gap_map: dict[str, Any]) -> str:
     if gap_map.get("small_seed_warning"):
         lines.append(f"- **Seed Floor Warning**: {gap_map['small_seed_warning']}")
     lines.append("")
-    lines.append("| Rank | Idea ID | Title Angle | Recommended Type | Primary Anchors | Anchor OA % | Stratum A/B Targets |")
-    lines.append("| ---: | --- | --- | --- | ---: | ---: | --- |")
+    lines.append("| Rank | Idea ID | Title Angle | Recommended Type | Primary Anchors | Anchor OA % | Stratum A/B Targets | Kill-Switch Risk |")
+    lines.append("| ---: | --- | --- | --- | ---: | ---: | --- | --- |")
     for idea in gap_map["simulated_ideas"]:
         t = idea["projected_corpus_targets"]
+        ks = idea.get("kill_switch_risk") or {}
+        ks_label = f"{ks.get('risk_level', 'low')} ({ks.get('primary_vector', 'none_detected')})"
         lines.append(
             f"| {idea['rank']} | `{idea['idea_id']}` | {idea['title_angle']} | "
             f"`{idea['recommended_article_type']}` | {idea['primary_anchor_count']} | "
-            f"{idea['oa_feasibility_score']} | {t['stratum_a_target']}/{t['stratum_b_target']} |"
+            f"{idea['oa_feasibility_score']} | {t['stratum_a_target']}/{t['stratum_b_target']} | {ks_label} |"
+        )
+    if fg:
+        stc = fg.get("scale_translation_cliff") or {}
+        cnd = fg.get("contradiction_null_density") or {}
+        rsv = fg.get("review_staleness_velocity") or {}
+        ccd = fg.get("control_characterization_deficit") or {}
+        cst = fg.get("cross_silo_transferability") or {}
+        lines.extend(
+            [
+                "",
+                "## 5-Signal Scientific Gap Summary",
+                f"- **Scale Translation Cliff**: lab=`{stc.get('lab_count', 0)}`, translational=`{stc.get('translational_count', 0)}`, cliff_detected=`{stc.get('cliff_detected', False)}`",
+                f"- **Contradiction / Null Density**: `{cnd.get('signal_count', 0)}/{cnd.get('total_records', 0)}` (`{cnd.get('density_ratio', 0.0)}`)",
+                f"- **Review Staleness Velocity**: newest_review=`{rsv.get('newest_review_year')}`, recent_24m_primary=`{rsv.get('recent_24m_primary_count', 0)}`, is_stale=`{rsv.get('is_stale', False)}`",
+                f"- **Control & Characterization Deficit**: evaluated=`{ccd.get('evaluated', False)}`, missing=`{ccd.get('missing_checks', [])}`",
+                f"- **Cross-Silo Transferability**: bridged_holes=`{cst.get('bridged_holes', 0)}`, blocked_non_sequitur_pairs=`{cst.get('blocked_non_sequitur_pairs', 0)}`",
+            ]
         )
     lines.extend(
         [
@@ -731,11 +1082,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="litmap_gap_analyzer.py",
         description=(
-            "Context-adaptive concept gap, review-saturation, OA shortage, and "
-            "5-blueprint author-choice idea simulator."
+            "5-signal scientific gap engine, review-saturation, OA shortage, "
+            "desk-reject kill-switch, and 5-blueprint author-choice idea simulator."
         ),
     )
-    parser.add_argument("--input", required=True, type=Path, help="Path to corpus JSON/JSONL (direct fetch_open_metadata.py output supported).")
+    parser.add_argument("--input", required=True, type=Path, help="Path to corpus JSON/JSONL (direct fetch_open_metadata.py output or 02_corpus_unified.jsonl).")
     parser.add_argument(
         "--article-type",
         choices=[
@@ -750,6 +1101,11 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Optional article-type track resolving dynamic seed floor from article-type-protocols.yaml.",
     )
+    parser.add_argument(
+        "--discipline",
+        default=None,
+        help="Optional discipline profile slug from discipline-profiles.yaml for mandatory control/characterization deficit checks.",
+    )
     parser.add_argument("--seed-idea", default="", help="Optional initial user seed idea.")
     parser.add_argument(
         "--min-seeds",
@@ -762,7 +1118,7 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Override --min-seeds floor (intended only for unit tests; emits stderr warning).",
     )
-    parser.add_argument("--out-json", type=Path, default=None, help="Optional output path for gap_map.json.")
+    parser.add_argument("--out-json", type=Path, default=None, help="Optional output path for discovery/03_landscape_ideation.json.")
     parser.add_argument(
         "--out-md",
         type=Path,
@@ -779,6 +1135,7 @@ def main(argv: list[str] | None = None) -> int:
             min_seeds=args.min_seeds,
             allow_small_seed=args.allow_small_seed,
             article_type=args.article_type,
+            discipline=args.discipline,
         )
     except Exception as exc:  # noqa: BLE001
         print(f"ERROR: {exc}", file=sys.stderr)

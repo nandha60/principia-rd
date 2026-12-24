@@ -1,0 +1,68 @@
+{
+  "records": [
+    {
+      "doi": "10.1016/j.indcrop.2025.120001",
+      "pmid": "39000001",
+      "pmcid": "PMC11000001",
+      "title": "Alginate-stabilized neem nanoemulsion droplet stability under UV stress",
+      "authors": ["A. Kumar", "B. Rao"],
+      "year": 2025,
+      "journal": "Industrial Crops and Products",
+      "abstract": "DLS hydrodynamic size, PDI, and zeta potential were measured alongside blank-vehicle controls.",
+      "concepts": ["neem nanoemulsion", "droplet stability", "sodium alginate"],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "research-article",
+      "source_provenance": "db_search"
+    },
+    {
+      "doi": "HTTPS://DOI.ORG/10.1016/J.INDCROP.2025.120001",
+      "pmid": "39000099",
+      "title": "Duplicate by normalized DOI",
+      "authors": ["A. Kumar"],
+      "year": 2025,
+      "source_provenance": "db_search"
+    },
+    {
+      "doi": "",
+      "pmid": "39000001",
+      "title": "Duplicate by PMID without DOI",
+      "authors": ["A. Kumar"],
+      "year": 2025,
+      "source_provenance": "backward_snowball"
+    },
+    {
+      "doi": "10.1021/acs.jafc.5c00999",
+      "pmid": "39000002",
+      "title": "Alginate-stabilized neem nanoemulsion droplet stability under UV stress!",
+      "authors": ["Priya Kumar", "C. Nair"],
+      "year": 2025,
+      "abstract": "Title+year+first_author surname duplicate with distinct DOI.",
+      "source_provenance": "forward_snowball"
+    },
+    {
+      "doi": "10.1007/s11356-026-40002-1",
+      "pmid": "39000003",
+      "title": "A systematic review of botanical nanoemulsions in pest control",
+      "authors": ["R. Verma"],
+      "year": 2026,
+      "journal": "Environmental Science and Pollution Research",
+      "abstract": "",
+      "concepts": ["neem nanoemulsion", "pest control"],
+      "oa_status": "closed",
+      "is_oa": false,
+      "study_type": "review",
+      "source_provenance": "author_seed"
+    },
+    {
+      "doi": "10.1016/j.bad.2024.999001",
+      "title": "Retracted botanical emulsion report",
+      "authors": ["X. Zhang"],
+      "year": 2024,
+      "oa_status": "open",
+      "is_oa": true,
+      "is_retracted": true,
+      "source_provenance": "db_search"
+    }
+  ]
+}

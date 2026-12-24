@@ -1,0 +1,62 @@
+{
+  "records": [
+    {
+      "record_id": "gold2025neem",
+      "doi": "10.1016/j.gold.2025.001",
+      "title": "Alginate neem nanoemulsion field bioefficacy",
+      "year": 2025,
+      "abstract": "Neem nanoemulsion stabilized with sodium alginate improved foliar retention and pest control in field trials.",
+      "concepts": ["neem", "nanoemulsion", "bioefficacy"],
+      "oa_status": "open",
+      "is_oa": true,
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC12345/fullTextXML",
+      "study_type": "research-article"
+    },
+    {
+      "record_id": "gray2025missing",
+      "doi": "10.1016/j.gray.2025.002",
+      "title": "Neem nanoemulsion emulsion stability evaluation",
+      "year": 2025,
+      "abstract": "",
+      "concepts": ["neem", "nanoemulsion"],
+      "oa_status": "closed",
+      "is_oa": false,
+      "study_type": "research-article"
+    },
+    {
+      "record_id": "gray2024border",
+      "doi": "10.1016/j.gray.2024.003",
+      "title": "Botanical oil formulation stability in tropical storage",
+      "year": 2024,
+      "abstract": "Pungam and neem botanical oil emulsion evaluated across humidity cycles.",
+      "concepts": ["botanical oil", "neem"],
+      "oa_status": "open",
+      "is_oa": true,
+      "pdf_url": "https://example.org/gray2024.pdf",
+      "study_type": "research-article"
+    },
+    {
+      "record_id": "kill2024retracted",
+      "doi": "10.1016/j.retracted.2024.004",
+      "title": "Retracted neem nanoemulsion study",
+      "year": 2024,
+      "abstract": "Neem nanoemulsion claim later retracted.",
+      "concepts": ["neem", "nanoemulsion"],
+      "oa_status": "open",
+      "is_oa": true,
+      "is_retracted": true,
+      "study_type": "research-article"
+    },
+    {
+      "record_id": "noise2025solar",
+      "doi": "10.1016/j.noise.2025.005",
+      "title": "Perovskite solar cell moisture passivation",
+      "year": 2025,
+      "abstract": "Halide perovskite photovoltaic efficiency under thermal cycling.",
+      "concepts": ["perovskite", "solar cell"],
+      "oa_status": "open",
+      "is_oa": true,
+      "study_type": "research-article"
+    }
+  ]
+}

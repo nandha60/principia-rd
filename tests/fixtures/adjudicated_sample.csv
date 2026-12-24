@@ -1,0 +1,3 @@
+record_id,doi,title,year,score,triage_reason,reviewer_a_decision,reviewer_b_decision,author_final_decision,reason_code
+gray2025missing,10.1016/j.gray.2025.002,Neem nanoemulsion emulsion stability evaluation,2025,0.65,missing_abstract,include,include,include,
+gray2024border,10.1016/j.gray.2024.003,Botanical oil formulation stability in tropical storage,2024,0.3,borderline_relevance_score,include,exclude,exclude,EX_WRONG_INTERVENTION
