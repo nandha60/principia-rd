@@ -1,0 +1,19 @@
+{
+  "schema_version": "0.1.0",
+  "run_id": "md-sim-2026-001",
+  "metrics": {
+    "RMSD": { "value": 0.34, "unit": "nm" },
+    "DeltaG": { "value": -8.42, "unit": "kcal/mol" },
+    "AUC": { "value": 0.9125, "unit": "" }
+  },
+  "software": {
+    "GROMACS": "2024.1"
+  },
+  "seeds": {
+    "random_seed": 42
+  },
+  "entities": [
+    "CYP9E2",
+    "Ser241"
+  ]
+}

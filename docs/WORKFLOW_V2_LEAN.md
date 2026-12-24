@@ -39,25 +39,29 @@ flowchart LR
 - **Goal**: Build 70–100 self-contained subsection research questions (`<=500` chars, Jaccard similarity `<0.60`, 5–10 question batches tagged by `evidence_angle`) **or** stream Scopus/OpenAlex exports in fixed 100–200 row chunks with exact PRISMA conservation (`total == useful + archived + duplicates`), and verify DOIs/retractions before drafting.
 - **Tools**:
   - `.agents/skills/epistemic-perspective-engine/scripts/question_matrix_builder.py`
+  - `.agents/skills/source-acquisition-and-doi-gate/scripts/fetch_open_metadata.py --from-question-matrix` (Open-API parity with LeapSpace)
   - `.agents/skills/prisma-s-calibration/scripts/chunked_curator.py --mode scopus-chunks`
   - `.agents/skills/source-acquisition-and-doi-gate/scripts/verify_sources.py`
-- **Artifacts**: `discovery/01_question_matrix.json`, LeapSpace-ready batch CSV, chunked `scopus_useful.csv` / `scopus_archived.csv`, `requests/author_pdf_queue.csv`.
+- **Artifacts**: `discovery/01_question_matrix.json`, LeapSpace-ready batch CSV, Open-API `section_batches.json`, chunked `scopus_useful.csv` / `scopus_archived.csv`, `requests/author_pdf_queue.csv`.
 - **Human Approval Checkpoint 3 (HCP 3)**: Author approves the deduplicated question matrix (no `>500`-char strings, no unpruned duplicates), confirms retraction/corrigendum dispositions, and completes any institutional PDF fetches from `author_pdf_queue.csv`.
 
 ## Stage 4 — Isolated Section Curation & Figure Blueprints
-- **Goal**: Ingest question-batch outputs section-by-section, deduplicate DOIs, retain `primary_section` + `cross_section_tags[]`, and classify every record by `evidence_role`, `evidence_boundary` (`strict_confirmed` | `adjacent_context` | `opposite_question_exclude`), `quality_tier` (`Q1_Q2_verified` | `Q3_Q4_flagged` | `predatory_or_retracted_blocked`), `internal_contradiction_flag`, and `control_equivalence_gap`.
-- **Tools**: `.agents/skills/prisma-s-calibration/scripts/chunked_curator.py --mode section-batches`
-- **Artifacts**: Per-section CSV & Markdown curation tables (`section_<id>.csv/.md`), unified `master_reference_pool.csv/.json`, and `figure_blueprints_template.md` (manual author figure creation only — **no AI image generation**).
+- **Goal**: Ingest question-batch outputs section-by-section, deduplicate DOIs, retain `primary_section` + `cross_section_tags[]`, classify every record by `evidence_role`, `evidence_boundary` (`strict_confirmed` | `adjacent_context` | `opposite_question_exclude`), `quality_tier` (`Q1_Q2_verified` | `Q3_Q4_flagged` | `predatory_or_retracted_blocked`), `internal_contradiction_flag`, and `control_equivalence_gap`, and generate stateless mechanism-clustered drafting packets (`discovery/packets/`).
+- **Tools**:
+  - `.agents/skills/prisma-s-calibration/scripts/chunked_curator.py --mode section-batches`
+  - `.agents/skills/prisma-s-calibration/scripts/chunked_curator.py --mode section-packet` (capped `<=10`-line continuity + allow-list)
+- **Artifacts**: Per-section CSV & Markdown curation tables (`discovery/sections/section_<id>.csv/.md`), unified `master_reference_pool.csv/.json`, `discovery/packets/packet_<id>.md`, and `figure_blueprints_template.md` (manual author figure creation only — **no AI image generation**).
 - **Human Approval Checkpoint 4 (HCP 4)**: Author reviews per-section curation tables, resolves any `Q3_Q4_flagged` or contradiction/control-gap rows, and approves manual conceptual figure blueprints.
 
 ## Stage 5 — Isolated Section Drafting with Author-Year Tags & Live Output Check
-- **Goal**: Draft one section at a time using strictly verified claims from that section's curated table and `master_reference_pool`, citing inline author-year tags (e.g., `(Smith et al., 2016)`, `Smith et al. (2016)`) or `[@citekey]` slots. Verify any quantitative table/statistic against live computational output (`check_effect_parity.py`, `audit_ledger_and_tables.py`).
+- **Goal**: Draft one section at a time using strictly verified claims from that section's isolated packet (`discovery/packets/`) and `master_reference_pool`, citing inline author-year tags (e.g., `(Smith et al., 2016)`, `Smith et al. (2016)`) or `[@citekey]` slots. Verify every quantitative table/statistic, software version, seed, and identifier against live computational output.
 - **Tools**:
   - `.agents/skills/grounded-humanizer-and-linter/scripts/verify_author_year_refs.py`
   - `.agents/skills/grounded-humanizer-and-linter/scripts/lint_manuscript.py --strict`
   - `.agents/skills/stats-meta-reconciler/scripts/check_effect_parity.py`
-- **Artifacts**: Drafted section Markdown/QMD files, parity reports, and live citation verification reports.
-- **Human Approval Checkpoint 5 (HCP 5)**: Author verifies prose voice, thesis ownership (anti-ghostwriting check), numeric parity against live outputs, and zero unmatched/retracted/opposite-question citations.
+  - `.agents/skills/stats-meta-reconciler/scripts/verify_compute_outputs.py`
+- **Artifacts**: Drafted section Markdown/QMD files, parity reports, compute-output verification reports, and live citation verification reports.
+- **Human Approval Checkpoint 5 (HCP 5)**: Author verifies prose voice, thesis ownership (anti-ghostwriting check), numeric/identifier parity against live outputs, and zero unmatched/retracted/opposite-question citations.
 
 ## Stage 6 — Two-Tier Audit & Manual Mendeley Handoff
 - **Goal**: Run final two-tier verification (Tier 1: deterministic `verify_author_year_refs.py` + `preflight_check.py --article-type`; Tier 2: read-only `adversarial-review-board` scoring `>=8.0/10` overall and `>=7.0/10` per axis) and emit `mendeley_binding_checklist.csv` in appearance order for manual Mendeley insertion in Word.

@@ -4,8 +4,10 @@ An open-source, cross-platform scientific and R&D agent kernel enforcing epistem
 
 ---
 
-## Core Architecture (`Main -> Sub -> Nano` · 4 Layers · 5 Adaptive Tracks)
+## Core Architecture (`Main -> Sub -> Nano` · 4 Layers · 5 Adaptive Tracks · Lean v2.0.0)
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the complete 4-layer file tree, 15-skill ownership map, canonical `workspace/<slug>/` path contract, and 5 context-adaptive article-type tracks (`systematic-review`, `scoping-review`, `critical-review` / `narrative-review`, `original-research-empirical`, `original-research-computational`).
+
+For day-to-day execution with **6 mandatory Human Approval Checkpoints**, see [docs/WORKFLOW_V2_LEAN.md](docs/WORKFLOW_V2_LEAN.md): Theme & 70–100 Landscape → Writability Gate & 3-Way Evidence Boundary (`schemas/evidence-boundary.schema.json`) → `<=500`-char Unique Question Matrix (`question_matrix_builder.py` + `fetch_open_metadata.py --from-question-matrix`) / 100–200 Row Scopus Chunking → Isolated Section Curation & Stateless Drafting Packets (`chunked_curator.py`) → Author-Year & Live Compute-Output Verification (`verify_author_year_refs.py`, `verify_compute_outputs.py`) → Two-Tier Audit & Manual Mendeley Handoff.
 
 Defined in [AGENTS.md](AGENTS.md):
 - **Main (Orchestrator)**: Owns problem framing, hypothesis tree (`H0` + `H1`–`H4`), `state/handoff_queue.jsonl` transitions, cross-check synthesis, and final sign-off.

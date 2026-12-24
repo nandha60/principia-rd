@@ -48,7 +48,7 @@ All script paths below are verified to exist on disk by `scripts/validate_kernel
 | **Layer 1: Front-End Discovery** | `acquisition_screening` | `source-acquisition-and-doi-gate` | `guard` | `.agents/skills/source-acquisition-and-doi-gate/scripts/fetch_open_metadata.py`, `.agents/skills/source-acquisition-and-doi-gate/scripts/verify_sources.py` | `requests/author_pdf_queue.csv` |
 | **Layer 1: Front-End Discovery** | `acquisition_screening` | `prisma-s-calibration` | `sub` | `.agents/skills/prisma-s-calibration/scripts/screen_corpus_funnel.py`, `.agents/skills/prisma-s-calibration/scripts/snowball_delta.py`, `.agents/skills/prisma-s-calibration/scripts/audit_extraction_matrix.py`, `.agents/skills/prisma-s-calibration/scripts/verify_quotes.py`, `.agents/skills/prisma-s-calibration/scripts/chunked_curator.py` | `discovery/04_screening_triage.json` |
 | **Layer 2: Appraisal & Parity** | `synthesis_verification` | `contradiction-and-reconciler` | `guard` | `.agents/skills/contradiction-and-reconciler/scripts/audit_ledger_and_tables.py`, `.agents/skills/contradiction-and-reconciler/scripts/build_trust_cards.py` | `synthesis/claims_trust_cards.json` |
-| **Layer 2: Appraisal & Parity** | `synthesis_verification` | `stats-meta-reconciler` | `guard` | `.agents/skills/stats-meta-reconciler/scripts/check_effect_parity.py` | `synthesis/effect_parity_report.json` |
+| **Layer 2: Appraisal & Parity** | `synthesis_verification` | `stats-meta-reconciler` | `guard` | `.agents/skills/stats-meta-reconciler/scripts/check_effect_parity.py`, `.agents/skills/stats-meta-reconciler/scripts/verify_compute_outputs.py` | `synthesis/effect_parity_report.json` |
 | **Layer 3: Authoring & Release** | `authoring_review` | `grounded-humanizer-and-linter` | `guard` | `.agents/skills/grounded-humanizer-and-linter/scripts/lint_manuscript.py`, `.agents/skills/grounded-humanizer-and-linter/scripts/verify_cite_slots.py`, `.agents/skills/grounded-humanizer-and-linter/scripts/verify_author_year_refs.py` | `manuscript/lint_report.json` |
 | **Layer 3: Authoring & Release** | `authoring_review` | `adversarial-review-board` | `guard` | `.agents/skills/adversarial-review-board/scripts/score_review_gate.py` | `reviews/scorecard.json` |
 | **Layer 3: Authoring & Release** | `preflight_publishing` | `publisher-compiler` | `sub` | `.agents/skills/publisher-compiler/scripts/preflight_check.py` | `dist/manuscript.docx` |
@@ -83,7 +83,9 @@ workspace/<slug>/
 │   ├── 02_corpus_unified.jsonl         # Canonical deduplicated corpus
 │   ├── 03_landscape_ideation.json      # Gap, saturation & ranked blueprint output
 │   ├── 04_screening_triage.json        # Screening triage & PRISMA conservation counts
-│   └── 05_adjudication_queue.csv       # Gray-zone items for Reviewer A/B + author spot-check
+│   ├── 05_adjudication_queue.csv       # Gray-zone items for Reviewer A/B + author spot-check
+│   ├── sections/                       # Per-section curation CSV/MD tables & figure blueprints
+│   └── packets/                        # Stateless anti-context-rot section drafting packets
 ├── synthesis/                          # Layer 2 canonical artifact slots
 │   ├── evidence_ledger.jsonl           # Single canonical verified ledger (T1-T5 + corrigendum flags)
 │   ├── extraction_matrix.json          # Quote-bound primary extraction (Stratum A only)

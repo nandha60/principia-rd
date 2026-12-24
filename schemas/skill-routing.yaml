@@ -172,6 +172,7 @@ skills:
     tier: guard
     scripts:
       - ".agents/skills/stats-meta-reconciler/scripts/check_effect_parity.py"
+      - ".agents/skills/stats-meta-reconciler/scripts/verify_compute_outputs.py"
     required_inputs:
       - "synthesis/extraction_matrix.json"
       - "handoffs/04_interpretation-memo_<slug>.md"

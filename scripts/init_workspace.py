@@ -17,6 +17,8 @@ SCAFFOLD_DIRS = (
     "data/cache",
     "data/fulltext",
     "discovery",
+    "discovery/sections",
+    "discovery/packets",
     "synthesis",
     "requests",
     "handoffs",

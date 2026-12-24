@@ -570,6 +570,8 @@ def run_section_batches(
             "is_retracted": is_bad,
             "primary_section": sec,
             "cross_section_tags": cross_dedup,
+            "principle_of_action": str(rec.get("principle_of_action") or "").strip(),
+            "mechanism_group": str(rec.get("mechanism_group") or "").strip(),
             "exclusion_code": excl_code,
         }
 
@@ -628,17 +630,152 @@ def run_section_batches(
     return summary, errors
 
 
+def build_section_packet(
+    section_id: str,
+    master_pool_path: Path,
+    out_packet: Path,
+    prior_continuity: Path | None = None,
+    max_continuity_lines: int = 10,
+) -> tuple[dict[str, Any], list[str]]:
+    """Build an anti-context-rot stateless drafting packet for one isolated section."""
+    sec_target = section_id.strip()
+    if not sec_target:
+        raise ValueError("--section-id must be non-empty.")
+    pool_records = _load_records_from_file(master_pool_path)
+
+    active: list[dict[str, Any]] = []
+    excluded_count = 0
+    for rec in pool_records:
+        primary = str(rec.get("primary_section") or rec.get("section_id") or "").strip()
+        raw_cross = rec.get("cross_section_tags") or []
+        if isinstance(raw_cross, str):
+            cross_tags = [x.strip() for x in re.split(r"[;,|]", raw_cross) if x.strip()]
+        else:
+            cross_tags = [str(x).strip() for x in raw_cross if str(x).strip()]
+        if primary != sec_target and sec_target not in cross_tags:
+            continue
+        eb = str(rec.get("evidence_boundary") or "").strip().lower()
+        qt = str(rec.get("quality_tier") or "").strip()
+        is_bad, _ = _is_retracted_or_predatory(rec)
+        if eb == "opposite_question_exclude" or qt == "predatory_or_retracted_blocked" or is_bad:
+            excluded_count += 1
+            continue
+        active.append(rec)
+
+    # Group by principle_of_action / mechanism_group (falling back to evidence_role)
+    grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for rec in active:
+        grp = (
+            str(rec.get("principle_of_action") or "").strip()
+            or str(rec.get("mechanism_group") or "").strip()
+            or str(rec.get("evidence_role") or "primary_evidence").strip()
+        )
+        grouped[grp].append(rec)
+
+    continuity_lines: list[str] = []
+    continuity_truncated = False
+    continuity_total = 0
+    if prior_continuity is not None:
+        if not prior_continuity.is_file():
+            raise FileNotFoundError(f"Prior continuity file not found: {prior_continuity}")
+        raw_lines = [ln.rstrip() for ln in prior_continuity.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        continuity_total = len(raw_lines)
+        if continuity_total > max_continuity_lines:
+            continuity_lines = raw_lines[:max_continuity_lines]
+            continuity_truncated = True
+        else:
+            continuity_lines = raw_lines
+
+    allow_list = list(dict.fromkeys(str(r.get("author_year_tag") or _make_author_year_tag(r)) for r in active))
+    warnings: list[str] = []
+    for r in active:
+        tag = str(r.get("author_year_tag") or _make_author_year_tag(r))
+        if r.get("internal_contradiction_flag") is True or str(r.get("internal_contradiction_flag") or "").lower() == "true":
+            note = str(r.get("internal_contradiction_note") or "internal contradiction/correction signal").strip()
+            warnings.append(f"- **Contradiction Warning** `{tag}`: {note}")
+        if r.get("control_equivalence_gap") is True or str(r.get("control_equivalence_gap") or "").lower() == "true":
+            note = str(r.get("control_equivalence_note") or "control equivalence gap").strip()
+            warnings.append(f"- **Control-Equivalence Gap** `{tag}`: {note}")
+
+    lines = [
+        f"# Isolated Section Drafting Packet — Section `{sec_target}`",
+        "",
+        f"- **Active Eligible Records**: `{len(active)}` (excluded `opposite_question_exclude` / retracted / predatory: `{excluded_count}`)",
+        f"- **Mechanism Groups**: `{len(grouped)}`",
+        "",
+        "## Prior Continuity Summary (<=10 Lines Cap)",
+    ]
+    if continuity_lines:
+        if continuity_truncated:
+            lines.append(
+                f"> WARNING: `--prior-continuity` had {continuity_total} non-empty lines and was truncated to {max_continuity_lines} lines to prevent context rot."
+            )
+        lines.extend(continuity_lines)
+    else:
+        lines.append("- None supplied (first section or standalone draft).")
+
+    lines.extend(["", "## Allowed Inline Citations (`Author-Year` Allow-List)"])
+    if allow_list:
+        for tag in allow_list:
+            lines.append(f"- `{tag}`")
+    else:
+        lines.append("- None (zero eligible verified records assigned to this section).")
+
+    lines.extend(["", "## Mechanism / Principle-of-Action Clusters"])
+    for grp, rows in sorted(grouped.items()):
+        lines.append(f"\n### `{grp}` ({len(rows)} record(s))")
+        lines.append("| Author-Year | DOI | Role | Boundary | Quality |")
+        lines.append("| --- | --- | --- | --- | --- |")
+        for r in rows:
+            tag = str(r.get("author_year_tag") or _make_author_year_tag(r))
+            lines.append(
+                f"| {tag} | `{r.get('doi', '')}` | `{r.get('evidence_role', '')}` | "
+                f"`{r.get('evidence_boundary', '')}` | `{r.get('quality_tier', '')}` |"
+            )
+
+    lines.extend(["", "## Contradiction & Control-Equivalence Warnings"])
+    if warnings:
+        lines.extend(warnings)
+    else:
+        lines.append("- No contradiction or control-equivalence warnings flagged for this section.")
+    lines.append("")
+
+    out_packet.parent.mkdir(parents=True, exist_ok=True)
+    out_packet.write_text("\n".join(lines), encoding="utf-8")
+
+    summary = {
+        "mode": "section-packet",
+        "section_id": sec_target,
+        "active_records": len(active),
+        "excluded_blocked_or_opposite": excluded_count,
+        "mechanism_groups": sorted(grouped.keys()),
+        "allow_list_count": len(allow_list),
+        "continuity_total_lines": continuity_total,
+        "continuity_truncated": continuity_truncated,
+        "warnings_count": len(warnings),
+        "out_packet": out_packet.as_posix(),
+        "verdict": "PASS",
+        "errors": [],
+    }
+    return summary, []
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="chunked_curator.py",
         description=(
             "Stream Scopus/OpenAlex exports in 100-200 row chunks with exact PRISMA conservation, "
-            "or curate question-batch outputs into 3-way evidence boundary tables, master reference pool, "
-            "and manual figure blueprints."
+            "curate question-batch outputs into 3-way evidence boundary tables and master reference pool, "
+            "or emit stateless anti-context-rot isolated section drafting packets."
         ),
     )
-    parser.add_argument("--mode", required=True, choices=["scopus-chunks", "section-batches"], help="Curation mode.")
-    parser.add_argument("--input", required=True, type=Path, help="Input CSV/JSONL/JSON file (or directory for section-batches).")
+    parser.add_argument(
+        "--mode",
+        required=True,
+        choices=["scopus-chunks", "section-batches", "section-packet"],
+        help="Curation mode.",
+    )
+    parser.add_argument("--input", type=Path, default=None, help="Input CSV/JSONL/JSON file (or directory for section-batches).")
     parser.add_argument("--chunk-size", type=int, default=150, help="Chunk size for scopus-chunks mode (default: 150, allowed: 100-200).")
     parser.add_argument("--batch-size", type=int, default=8, help="Reference batch size metadata for section-batches mode (default: 8).")
     parser.add_argument("--evidence-boundary", type=Path, default=None, help="Optional evidence-boundary JSON.")
@@ -646,29 +783,49 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--exclude-terms", default="", help="Optional comma-separated exclude terms (scopus-chunks mode).")
     parser.add_argument("--out-sections-dir", type=Path, default=None, help="Output directory for per-section CSV/MD curation tables and figure_blueprints_template.md.")
     parser.add_argument("--out-master", type=Path, default=None, help="Output directory or file stem for master_reference_pool.json/.csv.")
+    parser.add_argument("--section-id", default="", help="Target section ID for section-packet mode.")
+    parser.add_argument("--master-pool", type=Path, default=None, help="Master reference pool JSON/CSV for section-packet mode.")
+    parser.add_argument("--prior-continuity", type=Path, default=None, help="Optional prior section continuity Markdown (capped at 10 lines).")
+    parser.add_argument("--out-packet", type=Path, default=None, help="Output Markdown path for section-packet mode.")
     args = parser.parse_args(argv)
 
     try:
-        records = load_input_records(args.input)
-        boundary = load_boundary(args.evidence_boundary)
-        if args.mode == "scopus-chunks":
-            summary, errors = run_scopus_chunks(
-                records=records,
-                chunk_size=args.chunk_size,
-                boundary=boundary,
-                include_terms=_split_terms(args.include_terms),
-                exclude_terms=_split_terms(args.exclude_terms),
-                out_sections_dir=args.out_sections_dir,
-                out_master=args.out_master,
+        if args.mode == "section-packet":
+            if not args.section_id.strip():
+                raise ValueError("--section-id is required for --mode section-packet.")
+            if args.master_pool is None:
+                raise ValueError("--master-pool is required for --mode section-packet.")
+            if args.out_packet is None:
+                raise ValueError("--out-packet is required for --mode section-packet.")
+            summary, errors = build_section_packet(
+                section_id=args.section_id,
+                master_pool_path=args.master_pool,
+                out_packet=args.out_packet,
+                prior_continuity=args.prior_continuity,
             )
         else:
-            summary, errors = run_section_batches(
-                records=records,
-                batch_size=args.batch_size,
-                boundary=boundary,
-                out_sections_dir=args.out_sections_dir,
-                out_master=args.out_master,
-            )
+            if args.input is None:
+                raise ValueError(f"--input is required for --mode {args.mode}.")
+            records = load_input_records(args.input)
+            boundary = load_boundary(args.evidence_boundary)
+            if args.mode == "scopus-chunks":
+                summary, errors = run_scopus_chunks(
+                    records=records,
+                    chunk_size=args.chunk_size,
+                    boundary=boundary,
+                    include_terms=_split_terms(args.include_terms),
+                    exclude_terms=_split_terms(args.exclude_terms),
+                    out_sections_dir=args.out_sections_dir,
+                    out_master=args.out_master,
+                )
+            else:
+                summary, errors = run_section_batches(
+                    records=records,
+                    batch_size=args.batch_size,
+                    boundary=boundary,
+                    out_sections_dir=args.out_sections_dir,
+                    out_master=args.out_master,
+                )
     except Exception as exc:  # noqa: BLE001
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

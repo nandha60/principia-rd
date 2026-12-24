@@ -923,13 +923,172 @@ def process_metadata(
     return report
 
 
+_QM_STOPWORDS = {
+    "the", "and", "for", "with", "that", "this", "from", "are", "was", "were",
+    "have", "has", "had", "not", "but", "into", "their", "using", "based", "via",
+    "what", "which", "how", "does", "when", "where", "who", "why", "under", "over",
+    "across", "between", "within", "about", "against", "than", "more", "most",
+    "primary", "studies", "study", "compare", "competing", "reported", "section",
+}
+
+
+def _qm_tokens(text: str) -> set[str]:
+    return {t for t in re.findall(r"[a-z0-9]{3,}", text.lower()) if t not in _QM_STOPWORDS}
+
+
+def load_question_matrix(qm_path: Path, batch_id: str = "") -> list[dict[str, Any]]:
+    if not qm_path.is_file():
+        raise FileNotFoundError(f"Question matrix file not found: {qm_path}")
+    data = json.loads(qm_path.read_text(encoding="utf-8"))
+    if isinstance(data, dict) and isinstance(data.get("questions"), list):
+        questions = data["questions"]
+    elif isinstance(data, list):
+        questions = data
+    else:
+        raise ValueError("Question matrix JSON must contain a 'questions' list.")
+    selected: list[dict[str, Any]] = []
+    target_batch = batch_id.strip()
+    for q in questions:
+        if not isinstance(q, dict):
+            continue
+        bid = str(q.get("batch_id") or "B01").strip()
+        if target_batch and bid != target_batch:
+            continue
+        q_text = str(q.get("question") or "").strip()
+        if not q_text:
+            continue
+        selected.append(
+            {
+                "question_id": str(q.get("question_id") or "").strip(),
+                "batch_id": bid,
+                "section_id": str(q.get("section_id") or "general").strip(),
+                "evidence_angle": str(q.get("evidence_angle") or "").strip(),
+                "question": q_text,
+            }
+        )
+    if not selected:
+        detail = f" matching batch_id='{target_batch}'" if target_batch else ""
+        raise ValueError(f"No questions found in {qm_path}{detail}.")
+    return selected
+
+
+def run_question_batch_mapping(
+    questions: list[dict[str, Any]],
+    unified_records: list[dict[str, Any]],
+    live: bool = False,
+    mailto: str = "",
+    max_candidates: int = 200,
+    unpaywall_base: str = "https://api.unpaywall.org/v2",
+    api_key: str = "",
+    per_page: int = 25,
+    xml_first: bool = True,
+) -> dict[str, Any]:
+    """Map offline records (or live OpenAlex/Europe PMC queries) to question-matrix batches."""
+    mapped_records: list[dict[str, Any]] = []
+    batch_stats: dict[str, dict[str, Any]] = {}
+
+    if live:
+        per_q_cap = max(5, max_candidates // max(1, len(questions)))
+        for q in questions:
+            bid = q["batch_id"]
+            seen_batch = batch_stats.setdefault(bid, {"batch_id": bid, "questions": 0, "matched_records": 0, "seen_dois": set()})
+            seen_batch["questions"] += 1
+            q_terms = " ".join(sorted(_qm_tokens(q["question"]))[:8])
+            if not q_terms:
+                continue
+            live_recs = _live_fetch_records(
+                query=q_terms,
+                mailto=mailto,
+                max_candidates=per_q_cap,
+                unpaywall_base=unpaywall_base,
+                api_key=api_key,
+                enrich_limit=per_q_cap,
+                per_page=min(per_page, per_q_cap),
+                probe=False,
+            )
+            sub_report = process_metadata(live_recs, max_candidates=per_q_cap, xml_first=xml_first)
+            for rec in sub_report["records"]:
+                dk = normalize_doi(str(rec.get("doi") or "")) or str(rec.get("title") or "").strip().lower()
+                if not dk or dk in seen_batch["seen_dois"]:
+                    continue
+                seen_batch["seen_dois"].add(dk)
+                row = dict(rec)
+                row["question_id"] = q["question_id"]
+                row["batch_id"] = bid
+                row["section_id"] = q["section_id"]
+                row["primary_section"] = q["section_id"]
+                row["evidence_angle"] = q["evidence_angle"]
+                row["match_score"] = 1.0
+                mapped_records.append(row)
+                seen_batch["matched_records"] += 1
+    else:
+        rec_tokens = [
+            _qm_tokens(
+                " ".join(
+                    [
+                        str(r.get("title") or ""),
+                        str(r.get("abstract") or ""),
+                        " ".join(str(c) for c in (r.get("concepts") or r.get("keywords") or [])),
+                    ]
+                )
+            )
+            for r in unified_records
+        ]
+        for q in questions:
+            bid = q["batch_id"]
+            seen_batch = batch_stats.setdefault(bid, {"batch_id": bid, "questions": 0, "matched_records": 0, "seen_dois": set()})
+            seen_batch["questions"] += 1
+            qtoks = _qm_tokens(q["question"])
+            if not qtoks:
+                continue
+            scored: list[tuple[int, float, dict[str, Any]]] = []
+            for r, rtoks in zip(unified_records, rec_tokens):
+                overlap = len(qtoks & rtoks)
+                if overlap >= 1:
+                    score = round(overlap / max(1, len(qtoks)), 4)
+                    scored.append((overlap, score, r))
+            scored.sort(key=lambda t: (-t[0], -t[1], str(t[2].get("doi") or "")))
+            for overlap, score, rec in scored:
+                dk = normalize_doi(str(rec.get("doi") or "")) or str(rec.get("title") or "").strip().lower()
+                if not dk or dk in seen_batch["seen_dois"]:
+                    continue
+                seen_batch["seen_dois"].add(dk)
+                row = dict(rec)
+                row["question_id"] = q["question_id"]
+                row["batch_id"] = bid
+                row["section_id"] = q["section_id"]
+                row["primary_section"] = q["section_id"]
+                row["evidence_angle"] = q["evidence_angle"]
+                row["match_overlap"] = overlap
+                row["match_score"] = score
+                mapped_records.append(row)
+                seen_batch["matched_records"] += 1
+
+    batches_summary = [
+        {
+            "batch_id": s["batch_id"],
+            "questions": s["questions"],
+            "matched_records": s["matched_records"],
+        }
+        for s in sorted(batch_stats.values(), key=lambda x: x["batch_id"])
+    ]
+    return {
+        "schema_version": "0.1.0",
+        "mode": "live_question_batches" if live else "offline_question_batches",
+        "questions_processed": len(questions),
+        "batches": batches_summary,
+        "total_mapped_records": len(mapped_records),
+        "records": mapped_records,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="fetch_open_metadata.py",
         description=(
             "Unified high-scale open-metadata harvester with PRISMA-S query-matrix compilation, "
-            "probe yield diagnostics, 3-tier deduplication, resumable checkpoints, JSONL export, "
-            "and BibTeX generation keyed to citekey/record_id."
+            "question-matrix batch execution, probe yield diagnostics, 3-tier deduplication, "
+            "resumable checkpoints, JSONL export, and BibTeX generation keyed to citekey/record_id."
         ),
     )
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -943,12 +1102,29 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Enable polite-pool live API harvesting (OpenAlex cursor pagination + Europe PMC/Unpaywall).",
     )
-    parser.add_argument("--query", default="", help="Search query string (optional when --query-matrix is given).")
+    parser.add_argument("--query", default="", help="Search query string (optional when --query-matrix or --from-question-matrix is given).")
     parser.add_argument(
         "--query-matrix",
         type=Path,
         default=None,
         help="Optional 01_query_matrix.json with facet blocks (population_target, intervention_platform, outcome_context, exclusion_terms).",
+    )
+    parser.add_argument(
+        "--from-question-matrix",
+        type=Path,
+        default=None,
+        help="Optional discovery/01_question_matrix.json to execute per-question/batch retrieval mapped to section_id/question_id/batch_id.",
+    )
+    parser.add_argument(
+        "--batch-id",
+        default="",
+        help="Optional single batch_id filter when using --from-question-matrix (e.g., B01).",
+    )
+    parser.add_argument(
+        "--out-section-batches",
+        type=Path,
+        default=None,
+        help="Output JSON path directly consumable by chunked_curator.py --mode section-batches.",
     )
     parser.add_argument(
         "--probe",
@@ -1037,38 +1213,94 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("--max-candidates must be >= 1.")
 
         query_matrix_meta = compile_query_matrix(args.query_matrix) if args.query_matrix else None
+        qm_questions = (
+            load_question_matrix(args.from_question_matrix, batch_id=args.batch_id)
+            if args.from_question_matrix is not None
+            else None
+        )
 
         if args.live:
-            effective_query = args.query.strip() or (
-                query_matrix_meta["compiled_search_string"] if query_matrix_meta else ""
-            )
-            if not effective_query:
-                raise ValueError("--query or --query-matrix is required when using --live.")
             if not args.mailto.strip():
                 raise ValueError("--mailto is required when using --live.")
             api_key = args.api_key.strip() or os.environ.get("OPENALEX_API_KEY", "").strip()
-            raw_records = _live_fetch_records(
-                query=effective_query,
-                mailto=args.mailto.strip(),
-                max_candidates=args.max_candidates,
-                unpaywall_base=args.unpaywall_url,
-                api_key=api_key,
-                enrich_limit=args.enrich_limit,
-                per_page=args.per_page,
-                checkpoint_path=args.checkpoint,
-                probe=args.probe,
-            )
+            if qm_questions is not None:
+                section_batches = run_question_batch_mapping(
+                    questions=qm_questions,
+                    unified_records=[],
+                    live=True,
+                    mailto=args.mailto.strip(),
+                    max_candidates=args.max_candidates,
+                    unpaywall_base=args.unpaywall_url,
+                    api_key=api_key,
+                    per_page=args.per_page,
+                    xml_first=not args.no_xml_first,
+                )
+                report = process_metadata(
+                    raw_records=section_batches["records"],
+                    max_candidates=args.max_candidates,
+                    xml_first=not args.no_xml_first,
+                    default_source_provenance=args.source_provenance,
+                    query_matrix_meta=query_matrix_meta,
+                    probe=args.probe,
+                )
+                report["question_batches"] = {
+                    "questions_processed": section_batches["questions_processed"],
+                    "batches": section_batches["batches"],
+                    "total_mapped_records": section_batches["total_mapped_records"],
+                }
+                if args.out_section_batches is not None:
+                    args.out_section_batches.parent.mkdir(parents=True, exist_ok=True)
+                    args.out_section_batches.write_text(json.dumps(section_batches, indent=2) + "\n", encoding="utf-8")
+            else:
+                effective_query = args.query.strip() or (
+                    query_matrix_meta["compiled_search_string"] if query_matrix_meta else ""
+                )
+                if not effective_query:
+                    raise ValueError("--query, --query-matrix, or --from-question-matrix is required when using --live.")
+                raw_records = _live_fetch_records(
+                    query=effective_query,
+                    mailto=args.mailto.strip(),
+                    max_candidates=args.max_candidates,
+                    unpaywall_base=args.unpaywall_url,
+                    api_key=api_key,
+                    enrich_limit=args.enrich_limit,
+                    per_page=args.per_page,
+                    checkpoint_path=args.checkpoint,
+                    probe=args.probe,
+                )
+                report = process_metadata(
+                    raw_records=raw_records,
+                    max_candidates=args.max_candidates,
+                    xml_first=not args.no_xml_first,
+                    default_source_provenance=args.source_provenance,
+                    query_matrix_meta=query_matrix_meta,
+                    probe=args.probe,
+                )
         else:
             raw_records = load_fixture_records(args.input_records)
+            report = process_metadata(
+                raw_records=raw_records,
+                max_candidates=args.max_candidates,
+                xml_first=not args.no_xml_first,
+                default_source_provenance=args.source_provenance,
+                query_matrix_meta=query_matrix_meta,
+                probe=args.probe,
+            )
+            if qm_questions is not None:
+                section_batches = run_question_batch_mapping(
+                    questions=qm_questions,
+                    unified_records=report["records"],
+                    live=False,
+                )
+                report["question_batches"] = {
+                    "questions_processed": section_batches["questions_processed"],
+                    "batches": section_batches["batches"],
+                    "total_mapped_records": section_batches["total_mapped_records"],
+                }
+                if args.out_section_batches is not None:
+                    args.out_section_batches.parent.mkdir(parents=True, exist_ok=True)
+                    args.out_section_batches.write_text(json.dumps(section_batches, indent=2) + "\n", encoding="utf-8")
 
-        report = process_metadata(
-            raw_records=raw_records,
-            max_candidates=args.max_candidates,
-            xml_first=not args.no_xml_first,
-            default_source_provenance=args.source_provenance,
-            query_matrix_meta=query_matrix_meta,
-            probe=args.probe,
-        )
         if args.checkpoint is not None and not args.live:
             _save_checkpoint(
                 args.checkpoint,

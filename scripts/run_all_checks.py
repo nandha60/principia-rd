@@ -1106,6 +1106,75 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
             expected_exit=1,
         ),
         CheckSpec(
+            name="v200b (qm->batches->packet)",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys; from pathlib import Path; "
+                    f"sb=Path({str(tmp_dir / 'sb.json')!r}); "
+                    f"qcsv=Path({str(tmp_dir / 'sb_q.csv')!r}); "
+                    f"sdir=Path({str(tmp_dir / 'sb_secs')!r}); "
+                    f"mp=Path({str(tmp_dir / 'sb_master')!r}); "
+                    f"cont=Path({str(tmp_dir / 'continuity_14.md')!r}); "
+                    f"pkt=Path({str(tmp_dir / 'packet_3.1.md')!r}); "
+                    "cont.write_text('\\n'.join(f'- Prior point {i}' for i in range(1,15))+'\\n'); "
+                    "r1=subprocess.run([sys.executable,'.agents/skills/source-acquisition-and-doi-gate/scripts/fetch_open_metadata.py',"
+                    "'--input-records','tests/fixtures/section_batches_sample.json',"
+                    "'--from-question-matrix','tests/fixtures/question_matrix_mini.json',"
+                    "'--out-section-batches',str(sb),'--queue-csv',str(qcsv)],capture_output=True,text=True); "
+                    "assert r1.returncode==0, r1.stderr; "
+                    "sbd=json.loads(sb.read_text()); "
+                    "assert sbd['questions_processed']==2 and sbd['total_mapped_records']>=2, sbd; "
+                    "r2=subprocess.run([sys.executable,'.agents/skills/prisma-s-calibration/scripts/chunked_curator.py',"
+                    "'--mode','section-batches','--input',str(sb),"
+                    "'--evidence-boundary','tests/fixtures/evidence_boundary_valid.json',"
+                    "'--out-sections-dir',str(sdir),'--out-master',str(mp)],capture_output=True,text=True); "
+                    "assert r2.returncode==0, r2.stderr; "
+                    "r3=subprocess.run([sys.executable,'.agents/skills/prisma-s-calibration/scripts/chunked_curator.py',"
+                    "'--mode','section-packet','--section-id','3.1',"
+                    "'--master-pool',str(mp / 'master_reference_pool.json'),"
+                    "'--prior-continuity',str(cont),'--out-packet',str(pkt)],capture_output=True,text=True); "
+                    "assert r3.returncode==0, r3.stderr; "
+                    "pd=json.loads(r3.stdout); "
+                    "assert pd['active_records']>=1 and pd['continuity_truncated'] is True, pd; "
+                    "pt=pkt.read_text(); "
+                    "assert 'Allowed Inline Citations' in pt and 'truncated to 10 lines' in pt; "
+                    "sys.exit(0)"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="verify_compute_outputs (valid)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/stats-meta-reconciler/scripts/verify_compute_outputs.py",
+                "--raw-outputs",
+                "tests/fixtures/raw_compute_outputs.json",
+                "--input",
+                "tests/fixtures/compute_draft_valid.md",
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="verify_compute_outputs (invalid)",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import subprocess, sys; "
+                    "r=subprocess.run([sys.executable,'.agents/skills/stats-meta-reconciler/scripts/verify_compute_outputs.py',"
+                    "'--raw-outputs','tests/fixtures/raw_compute_outputs.json',"
+                    "'--input','tests/fixtures/compute_draft_invalid.md'],capture_output=True,text=True); "
+                    "assert r.returncode==1; "
+                    "assert 'VALUE_MISMATCH' in r.stderr and 'IDENTIFIER_MISMATCH' in r.stderr and 'VERSION_MISMATCH' in r.stderr, r.stderr; "
+                    "sys.exit(1)"
+                ),
+            ),
+            expected_exit=1,
+        ),
+        CheckSpec(
             name="build_platform_bundles",
             cmd=(sys.executable, "scripts/build_platform_bundles.py"),
             expected_exit=0,
