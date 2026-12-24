@@ -95,6 +95,7 @@ skills:
     tier: main
     scripts:
       - ".agents/skills/epistemic-perspective-engine/scripts/litmap_gap_analyzer.py"
+      - ".agents/skills/epistemic-perspective-engine/scripts/question_matrix_builder.py"
     required_inputs:
       - "discovery/02_corpus_unified.jsonl"
       - "handoffs/01_scoping-map_<slug>.md"
@@ -140,6 +141,7 @@ skills:
       - ".agents/skills/prisma-s-calibration/scripts/snowball_delta.py"
       - ".agents/skills/prisma-s-calibration/scripts/audit_extraction_matrix.py"
       - ".agents/skills/prisma-s-calibration/scripts/verify_quotes.py"
+      - ".agents/skills/prisma-s-calibration/scripts/chunked_curator.py"
     required_inputs:
       - "discovery/02_corpus_unified.jsonl"
       - "protocol_spec.json"
@@ -185,6 +187,7 @@ skills:
     scripts:
       - ".agents/skills/grounded-humanizer-and-linter/scripts/lint_manuscript.py"
       - ".agents/skills/grounded-humanizer-and-linter/scripts/verify_cite_slots.py"
+      - ".agents/skills/grounded-humanizer-and-linter/scripts/verify_author_year_refs.py"
     required_inputs:
       - "manuscript/manuscript.qmd"
       - "synthesis/evidence_ledger.jsonl"

@@ -1,0 +1,73 @@
+{
+  "records": [
+    {
+      "citekey": "smith2016alginate",
+      "doi": "10.1016/j.indcrop.2016.001",
+      "title": "Encapsulated botanical nanoemulsion in biopolymer hydrogel matrix",
+      "authors": ["J. Smith", "M. Lee", "K. Patel"],
+      "journal": "Industrial Crops and Products",
+      "year": 2016,
+      "quartile": "Q1",
+      "abstract": "Encapsulated botanical nanoemulsion evaluated with blank-vehicle control and bulk-equivalent active dose.",
+      "primary_section": "3.1",
+      "study_type": "research-article"
+    },
+    {
+      "citekey": "smith2016alginate",
+      "doi": "HTTPS://DOI.ORG/10.1016/J.INDCROP.2016.001",
+      "title": "Encapsulated botanical nanoemulsion in biopolymer hydrogel matrix",
+      "authors": ["J. Smith", "M. Lee", "K. Patel"],
+      "journal": "Industrial Crops and Products",
+      "year": 2016,
+      "quartile": "Q1",
+      "primary_section": "3.2"
+    },
+    {
+      "citekey": "yoon2020bulk",
+      "doi": "10.1021/acs.jafc.2020.002",
+      "title": "Bulk emulsion stability baseline under thermal aging",
+      "authors": ["S. Yoon", "H. Park", "D. Kim"],
+      "journal": "Journal of Agricultural and Food Chemistry",
+      "year": 2020,
+      "quartile": "Q1",
+      "abstract": "Bulk emulsion stability tested; however, droplet coarsening showed mixed results.",
+      "primary_section": "3.1",
+      "study_type": "research-article"
+    },
+    {
+      "citekey": "raiesi2022review",
+      "doi": "10.1007/s11356-022-003",
+      "title": "Narrative review of surfactant micelle baseline formulations",
+      "authors": ["T. Raiesi-Ardali", "A. Moradi", "B. Sadeghi"],
+      "journal": "Environmental Science and Pollution Research",
+      "year": 2022,
+      "quartile": "Q3",
+      "abstract": "Review of surfactant micelle baseline delivery systems.",
+      "primary_section": "2",
+      "study_type": "review"
+    },
+    {
+      "citekey": "bad2023perovskite",
+      "doi": "10.1002/solr.2023.004",
+      "title": "Perovskite solar cell moisture encapsulation efficiency",
+      "authors": ["L. Chen", "W. Wu", "Y. Zhao"],
+      "journal": "Solar RRL",
+      "year": 2023,
+      "quartile": "Q1",
+      "abstract": "Perovskite solar cell device stability.",
+      "primary_section": "3.2",
+      "study_type": "research-article"
+    },
+    {
+      "citekey": "retracted2024pred",
+      "doi": "10.9999/pred.2024.005",
+      "title": "Encapsulated botanical nanoemulsion miracle claim",
+      "authors": ["R. Fraud", "N. Fake", "P. Test"],
+      "journal": "Predatory Journal of Everything",
+      "year": 2024,
+      "is_retracted": true,
+      "primary_section": "3.2",
+      "study_type": "research-article"
+    }
+  ]
+}

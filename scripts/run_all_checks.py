@@ -941,6 +941,171 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
             expected_exit=0,
         ),
         CheckSpec(
+            name="evidence_boundary (schema valid)",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, sys; from pathlib import Path; "
+                    "s=json.loads(Path('schemas/evidence-boundary.schema.json').read_text()); "
+                    "d=json.loads(Path('tests/fixtures/evidence_boundary_valid.json').read_text()); "
+                    "req=s['required']; "
+                    "missing=[k for k in req if k not in d]; "
+                    "assert not missing, missing; "
+                    "assert d['writability_verdict'] in s['properties']['writability_verdict']['enum']; "
+                    "assert isinstance(d['strict_confirmed_criteria'],list) and len(d['strict_confirmed_criteria'])>=1; "
+                    "assert isinstance(d['control_equivalence_checks'],list) and len(d['control_equivalence_checks'])>=1; "
+                    "sys.exit(0)"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="question_matrix (500ch PASS)",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import csv, json, subprocess, sys; from pathlib import Path; "
+                    f"oj=Path({str(tmp_dir / '01_qm.json')!r}); oc=Path({str(tmp_dir / '01_qm.csv')!r}); "
+                    "r=subprocess.run([sys.executable,'.agents/skills/epistemic-perspective-engine/scripts/question_matrix_builder.py',"
+                    "'--outline','tests/fixtures/outline_v2_valid.json',"
+                    "'--evidence-boundary','tests/fixtures/evidence_boundary_valid.json',"
+                    "'--target-count','70','--max-chars','500','--max-similarity','0.60',"
+                    "'--batch-size','8','--prune-duplicates','--out-json',str(oj),'--out-csv',str(oc)],capture_output=True,text=True); "
+                    "assert r.returncode==0, r.stderr; "
+                    "d=json.loads(oj.read_text()); "
+                    "assert d['verdict']=='PASS' and d['counts']['over_max_chars']==0; "
+                    "assert d['counts']['kept_questions']>=1; "
+                    "assert all(q['char_count']<=500 for q in d['questions']); "
+                    "assert all(q['batch_id'].startswith('B') and q['question_id'].startswith('Q') for q in d['questions']); "
+                    "rows=list(csv.DictReader(oc.open())); "
+                    "assert len(rows)==len(d['questions']); "
+                    "sys.exit(0)"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="question_matrix (>500ch+dup FAIL)",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import subprocess, sys; "
+                    "r=subprocess.run([sys.executable,'.agents/skills/epistemic-perspective-engine/scripts/question_matrix_builder.py',"
+                    "'--outline','tests/fixtures/outline_v2_invalid.json','--max-chars','500','--max-similarity','0.60'],capture_output=True,text=True); "
+                    "assert r.returncode==1; "
+                    "assert 'MAX_CHARS_EXCEEDED' in r.stderr and 'REDUNDANT_QUESTION' in r.stderr, r.stderr; "
+                    "sys.exit(1)"
+                ),
+            ),
+            expected_exit=1,
+        ),
+        CheckSpec(
+            name="chunked_curator (scopus 150-row)",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import csv, json, subprocess, sys; from pathlib import Path; "
+                    f"sc=Path({str(tmp_dir / 'scopus_155.csv')!r}); "
+                    f"sd=Path({str(tmp_dir / 'scopus_secs')!r}); "
+                    f"mp=Path({str(tmp_dir / 'scopus_master')!r}); "
+                    "fh=sc.open('w',newline=''); w=csv.DictWriter(fh,fieldnames=['DOI','Title','Abstract','Authors','Year','Source title','Document Type','quartile']); "
+                    "w.writeheader(); "
+                    "[w.writerow({'DOI':('10.1000/sc.1' if i in (1,2,3) else f'10.1000/sc.{i}'),"
+                    "'Title':f'Encapsulated botanical nanoemulsion trial {i}',"
+                    "'Abstract':('perovskite solar cell baseline' if i%15==0 else 'blank-vehicle control evaluated in trial'),"
+                    "'Authors':'J. Smith; M. Lee','Year':'2025','Source title':'Ind. Crops','Document Type':'Article','quartile':'Q1'}) for i in range(1,156)]; "
+                    "fh.close(); "
+                    "r=subprocess.run([sys.executable,'.agents/skills/prisma-s-calibration/scripts/chunked_curator.py',"
+                    "'--mode','scopus-chunks','--input',str(sc),'--chunk-size','150',"
+                    "'--evidence-boundary','tests/fixtures/evidence_boundary_valid.json',"
+                    "'--out-sections-dir',str(sd),'--out-master',str(mp)],capture_output=True,text=True); "
+                    "assert r.returncode==0, r.stderr; "
+                    "d=json.loads(r.stdout); "
+                    "assert d['total']==155 and d['duplicates']==2 and d['chunks_processed']==2; "
+                    "assert d['total']==d['useful']+d['archived']+d['duplicates'], d; "
+                    "assert d['archive_breakdown'].get('EXCL_OPPOSITE_QUESTION',0)>=1; "
+                    "assert (mp/'master_reference_pool.csv').is_file() and (mp/'master_reference_pool.json').is_file(); "
+                    "sys.exit(0)"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="chunked_curator (section-batches)",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys; from pathlib import Path; "
+                    f"sd=Path({str(tmp_dir / 'batch_secs')!r}); "
+                    f"mp=Path({str(tmp_dir / 'batch_master')!r}); "
+                    "r=subprocess.run([sys.executable,'.agents/skills/prisma-s-calibration/scripts/chunked_curator.py',"
+                    "'--mode','section-batches','--input','tests/fixtures/section_batches_sample.json',"
+                    "'--evidence-boundary','tests/fixtures/evidence_boundary_valid.json',"
+                    "'--out-sections-dir',str(sd),'--out-master',str(mp)],capture_output=True,text=True); "
+                    "assert r.returncode==0, r.stderr; "
+                    "d=json.loads(r.stdout); "
+                    "assert d['unique_records']==5 and d['duplicates_merged']==1, d; "
+                    "eb=d['evidence_boundary_counts']; "
+                    "assert eb.get('strict_confirmed',0)>=1 and eb.get('adjacent_context',0)>=1 and eb.get('opposite_question_exclude',0)==1, eb; "
+                    "qt=d['quality_tier_counts']; "
+                    "assert qt.get('Q3_Q4_flagged',0)>=1 and qt.get('predatory_or_retracted_blocked',0)==1, qt; "
+                    "assert (sd/'figure_blueprints_template.md').is_file(); "
+                    "assert (sd/'section_3.1.csv').is_file() and (sd/'section_3.1.md').is_file(); "
+                    "mrec=json.loads((mp/'master_reference_pool.json').read_text())['records']; "
+                    "smith=next(x for x in mrec if x['doi']=='10.1016/j.indcrop.2016.001'); "
+                    "assert smith['primary_section']=='3.1' and '3.2' in smith['cross_section_tags'], smith; "
+                    "sys.exit(0)"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="verify_author_year_refs (valid)",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import csv, json, subprocess, sys; from pathlib import Path; "
+                    f"mc=Path({str(tmp_dir / 'mendeley_checklist.csv')!r}); "
+                    "r=subprocess.run([sys.executable,'.agents/skills/grounded-humanizer-and-linter/scripts/verify_author_year_refs.py',"
+                    "'--input','tests/fixtures/author_year_draft_valid.md',"
+                    "'--master-pool','tests/fixtures/master_pool_v2_sample.json',"
+                    "'--out-mendeley-csv',str(mc)],capture_output=True,text=True); "
+                    "assert r.returncode==0, r.stderr; "
+                    "d=json.loads(r.stdout); "
+                    "assert d['verdict']=='PASS' and d['unique_matched_records']==4, d; "
+                    "rows=list(csv.DictReader(mc.open())); "
+                    "assert len(rows)==4 and [x['doi'] for x in rows]==["
+                    "'10.1016/j.indcrop.2016.001','10.1021/acs.jafc.2020.002','10.1007/s11356-022-003','10.1016/j.agwat.2023.010']; "
+                    "assert list(rows[0].keys())==['appearance_order','author_year_tag','doi','doi_url','title','journal','year','evidence_boundary','correction_flag']; "
+                    "sys.exit(0)"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="verify_author_year_refs (invalid)",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import subprocess, sys; "
+                    "r=subprocess.run([sys.executable,'.agents/skills/grounded-humanizer-and-linter/scripts/verify_author_year_refs.py',"
+                    "'--input','tests/fixtures/author_year_draft_invalid.md',"
+                    "'--master-pool','tests/fixtures/master_pool_v2_sample.json'],capture_output=True,text=True); "
+                    "assert r.returncode==1; "
+                    "assert 'UNMATCHED_CITATION' in r.stderr and 'BLOCKED_SOURCE' in r.stderr and 'OPPOSITE_QUESTION_CITED_POSITIVE' in r.stderr, r.stderr; "
+                    "sys.exit(1)"
+                ),
+            ),
+            expected_exit=1,
+        ),
+        CheckSpec(
             name="build_platform_bundles",
             cmd=(sys.executable, "scripts/build_platform_bundles.py"),
             expected_exit=0,

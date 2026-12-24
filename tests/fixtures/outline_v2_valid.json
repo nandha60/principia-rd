@@ -1,0 +1,29 @@
+{
+  "sections": [
+    {
+      "section_id": "1",
+      "title": "Introduction and Problem Bottleneck",
+      "keywords": ["azadirachtin photodegradation", "foliar droplet volatility", "runoff loss", "spray drift"]
+    },
+    {
+      "section_id": "2",
+      "title": "Nanoemulsion Synthesis Mechanics",
+      "keywords": ["ultrasonic homogenization", "phase inversion temperature", "alginate crosslinking", "chitosan ionic gelation"]
+    },
+    {
+      "section_id": "3.1",
+      "title": "Physicochemical Stability Metrics",
+      "keywords": ["ostwald ripening", "polydispersity index", "zeta potential magnitude", "centrifugal creaming"]
+    },
+    {
+      "section_id": "3.2",
+      "title": "Pest Bioefficacy and Field Translation",
+      "keywords": ["aphid mortality kinetics", "bollworm antifeedant index", "canopy rainfastness", "residue DT50 persistence"]
+    },
+    {
+      "section_id": "4",
+      "title": "Control Equivalence and Ecotoxicity",
+      "keywords": ["pollinator honeybee LC50", "soil microbiome diversity", "phytotoxicity leaf burn", "blank surfactant toxicity"]
+    }
+  ]
+}

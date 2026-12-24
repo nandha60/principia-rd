@@ -1,0 +1,22 @@
+{
+  "schema_version": "0.1.0",
+  "study_id": "fixture-v200a",
+  "strict_confirmed_criteria": [
+    "encapsulated botanical nanoemulsion",
+    "biopolymer hydrogel matrix"
+  ],
+  "adjacent_context_criteria": [
+    "bulk emulsion stability",
+    "surfactant micelle baseline"
+  ],
+  "opposite_question_exclusions": [
+    "perovskite solar cell",
+    "tumor chemotherapy nanocarrier"
+  ],
+  "writability_verdict": "systematic_review_ready",
+  "control_equivalence_checks": [
+    "blank-vehicle control",
+    "bulk-equivalent active dose"
+  ],
+  "notes": "Canonical fixture boundary for v2.0.0-a regression suite."
+}

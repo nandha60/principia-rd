@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://principia-rd.org/schemas/evidence-boundary.schema.json",
+  "title": "Principia R&D Evidence Boundary Contract",
+  "description": "Study-specific 3-way epistemic boundary contract separating strict confirmed evidence, adjacent contextual evidence, and opposite-question exclusions, paired with a writability verdict and mandatory control-equivalence checks.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "strict_confirmed_criteria",
+    "adjacent_context_criteria",
+    "opposite_question_exclusions",
+    "writability_verdict",
+    "control_equivalence_checks"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "study_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "strict_confirmed_criteria": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Required architecture, material, intervention, or method criteria for strict confirmed tallies."
+    },
+    "adjacent_context_criteria": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Related evidence retained for contextual framing but excluded from strict quantitative or headline tallies."
+    },
+    "opposite_question_exclusions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Keyword-collision category errors and inverse/opposite-question studies that must be excluded."
+    },
+    "writability_verdict": {
+      "type": "string",
+      "enum": [
+        "systematic_review_ready",
+        "critical_narrative_ready",
+        "perspective_pivot_required",
+        "empirical_or_computational_ready"
+      ],
+      "description": "Stage 2 writability gate decision controlling downstream drafting track."
+    },
+    "control_equivalence_checks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Required comparator and control audits (e.g., blank-vehicle control, naked-cargo control, or bulk-equivalent dose)."
+    },
+    "notes": {
+      "type": "string"
+    }
+  }
+}

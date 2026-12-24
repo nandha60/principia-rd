@@ -1,0 +1,76 @@
+{
+  "records": [
+    {
+      "citekey": "smith2016alginate",
+      "author_year_tag": "(Smith et al., 2016)",
+      "doi": "10.1016/j.indcrop.2016.001",
+      "title": "Encapsulated botanical nanoemulsion in biopolymer hydrogel matrix",
+      "journal": "Industrial Crops and Products",
+      "year": 2016,
+      "evidence_boundary": "strict_confirmed",
+      "quality_tier": "Q1_Q2_verified",
+      "is_retracted": false,
+      "correction_flag": ""
+    },
+    {
+      "citekey": "yoon2020bulk",
+      "author_year_tag": "(Yoon et al., 2020)",
+      "doi": "10.1021/acs.jafc.2020.002",
+      "title": "Bulk emulsion stability baseline under thermal aging",
+      "journal": "Journal of Agricultural and Food Chemistry",
+      "year": 2020,
+      "evidence_boundary": "adjacent_context",
+      "quality_tier": "Q1_Q2_verified",
+      "is_retracted": false,
+      "correction_flag": "corrigendum"
+    },
+    {
+      "citekey": "raiesi2022micelle",
+      "author_year_tag": "(Raiesi-Ardali et al., 2022)",
+      "doi": "10.1007/s11356-022-003",
+      "title": "Narrative review of surfactant micelle baseline formulations",
+      "journal": "Environmental Science and Pollution Research",
+      "year": 2022,
+      "evidence_boundary": "adjacent_context",
+      "quality_tier": "Q3_Q4_flagged",
+      "is_retracted": false,
+      "correction_flag": ""
+    },
+    {
+      "citekey": "patel2023field",
+      "author_year_tag": "(Patel et al., 2023)",
+      "doi": "10.1016/j.agwat.2023.010",
+      "title": "Open-field persistence of alginate-coated neem nanoemulsions",
+      "journal": "Agricultural Water Management",
+      "year": 2023,
+      "evidence_boundary": "strict_confirmed",
+      "quality_tier": "Q1_Q2_verified",
+      "is_retracted": false,
+      "correction_flag": ""
+    },
+    {
+      "citekey": "bad2023perovskite",
+      "author_year_tag": "(Chen et al., 2023)",
+      "doi": "10.1002/solr.2023.004",
+      "title": "Perovskite solar cell moisture encapsulation efficiency",
+      "journal": "Solar RRL",
+      "year": 2023,
+      "evidence_boundary": "opposite_question_exclude",
+      "quality_tier": "Q1_Q2_verified",
+      "is_retracted": false,
+      "correction_flag": ""
+    },
+    {
+      "citekey": "fraud2024retracted",
+      "author_year_tag": "(Fraud et al., 2024)",
+      "doi": "10.9999/pred.2024.005",
+      "title": "Retracted miracle nanoemulsion report",
+      "journal": "Predatory Journal of Everything",
+      "year": 2024,
+      "evidence_boundary": "strict_confirmed",
+      "quality_tier": "predatory_or_retracted_blocked",
+      "is_retracted": true,
+      "correction_flag": ""
+    }
+  ]
+}

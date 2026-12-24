@@ -1,0 +1,683 @@
+#!/usr/bin/env python3
+"""Lean two-mode curator: Scopus/OpenAlex chunk streaming and section-batch 3-way evidence curation."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+from typing import Any
+
+DOI_PREFIX_RE = re.compile(r"^(?:https?://(?:dx\.)?doi\.org/|doi:)", re.IGNORECASE)
+REVIEW_TYPE_TOKENS = {
+    "review", "systematic-review", "systematic_review", "scoping-review",
+    "scoping_review", "narrative-review", "narrative_review", "critical-review",
+    "critical_review", "meta-analysis", "meta_analysis", "bibliometric", "overview",
+}
+REVIEW_TITLE_RE = re.compile(
+    r"\b(systematic review|scoping review|narrative review|critical review|"
+    r"meta[\s-]analysis|bibliometric|comprehensive review|review of|overview of)\b",
+    re.IGNORECASE,
+)
+CONTRADICTION_RE = re.compile(
+    r"\b(contradict\w*|conflict\w*|inconsistent|mixed results?|opposite effect|"
+    r"however|no significant|failed to replicate|divergent|corrigendum|erratum)\b",
+    re.IGNORECASE,
+)
+CONTROL_PRESENT_RE = re.compile(
+    r"\b(blank[\s_-]?vehicle|vehicle control|naked[\s_-]?cargo|unencapsulated|"
+    r"bulk[\s_-]?equivalent|negative control|positive control|matched control|sham|placebo|baseline control|ablation)\b",
+    re.IGNORECASE,
+)
+PREDATORY_RE = re.compile(r"\b(predatory|hijacked|disbanded|delisted|beall)\b", re.IGNORECASE)
+RETRACT_STATUS_TOKENS = {"retracted", "withdrawn", "disbanded", "excluded_retracted", "predatory_or_retracted_blocked"}
+
+
+def normalize_doi(raw: str) -> str:
+    return DOI_PREFIX_RE.sub("", raw.strip()).strip().lower()
+
+
+def normalize_title(raw: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9\s]", " ", raw.strip().lower())).strip()
+
+
+def _safe_int(val: Any, default: int = 0) -> int:
+    if isinstance(val, bool) or val is None:
+        return default
+    try:
+        return int(str(val).strip())
+    except (TypeError, ValueError):
+        return default
+
+
+def _extract_first_surname(rec: dict[str, Any]) -> str:
+    raw = str(rec.get("first_author") or rec.get("author") or "").strip()
+    if not raw:
+        authors = rec.get("authors_list") or rec.get("authors") or []
+        if isinstance(authors, list) and authors:
+            first = authors[0]
+            raw = first.get("display_name") or first.get("name") or "" if isinstance(first, dict) else str(first)
+        elif isinstance(authors, str):
+            raw = authors
+    first_seg = re.split(r";|\band\b", raw.strip(), maxsplit=1)[0].strip()
+    if not first_seg:
+        return "Unknown"
+    if "," in first_seg:
+        return first_seg.split(",", 1)[0].strip()
+    parts = first_seg.split()
+    return parts[-1].strip() if parts else "Unknown"
+
+
+def _make_author_year_tag(rec: dict[str, Any]) -> str:
+    explicit = str(rec.get("author_year_tag") or "").strip()
+    if explicit:
+        return explicit if explicit.startswith("(") else f"({explicit})"
+    surname = _extract_first_surname(rec)
+    year = _safe_int(rec.get("year"), 0)
+    yr_str = str(year) if year > 0 else "n.d."
+    authors = rec.get("authors_list") or rec.get("authors") or ""
+    if isinstance(authors, list):
+        n_auth = len(authors)
+    elif isinstance(authors, str) and authors.strip():
+        n_auth = len([a for a in re.split(r";|\band\b", authors) if a.strip()])
+    else:
+        n_auth = 1
+    if n_auth >= 3:
+        return f"({surname} et al., {yr_str})"
+    return f"({surname}, {yr_str})"
+
+
+def _make_citekey(rec: dict[str, Any], used: set[str]) -> str:
+    explicit = str(rec.get("citekey") or rec.get("record_id") or "").strip()
+    if explicit and explicit.lower() not in used:
+        used.add(explicit.lower())
+        return explicit
+    surname_slug = re.sub(r"[^a-z0-9]", "", _extract_first_surname(rec).lower()) or "anon"
+    year = _safe_int(rec.get("year"), 0)
+    yr_str = str(year) if year > 0 else "nd"
+    words = [w for w in re.findall(r"[a-z0-9]+", str(rec.get("title") or "").lower()) if w not in {"the", "a", "an", "of", "in", "on", "for", "and", "to", "with"}]
+    kw = words[0][:12] if words else "study"
+    base = f"{surname_slug}{yr_str}{kw}"
+    key = base
+    n = 1
+    while key.lower() in used:
+        n += 1
+        key = f"{base}_{n}"
+    used.add(key.lower())
+    return key
+
+
+def _is_retracted_or_predatory(rec: dict[str, Any]) -> tuple[bool, str]:
+    if rec.get("is_retracted") is True or str(rec.get("is_retracted") or "").lower() in {"true", "1", "yes"}:
+        return True, "retracted"
+    if rec.get("retracted") is True or rec.get("withdrawn") is True:
+        return True, "retracted"
+    for k in ("status", "editorial_status", "retraction_status", "quality_tier", "stratum"):
+        val = str(rec.get(k) or "").strip().lower().replace("-", "_").replace(" ", "_")
+        if val in RETRACT_STATUS_TOKENS:
+            return True, val
+    journal_blob = " ".join(str(rec.get(k) or "") for k in ("journal", "venue", "quality_note", "editorial_status"))
+    if PREDATORY_RE.search(journal_blob):
+        return True, "predatory_or_disbanded"
+    return False, ""
+
+
+def _correction_flag(rec: dict[str, Any]) -> str:
+    flags = rec.get("correction_flags")
+    if isinstance(flags, list) and flags:
+        return ";".join(str(f) for f in flags if str(f).strip())
+    parts: list[str] = []
+    for k in ("correction_flag", "corrigendum", "erratum", "expression_of_concern"):
+        v = rec.get(k)
+        if v is True:
+            parts.append(k)
+        elif isinstance(v, str) and v.strip():
+            parts.append(v.strip())
+    return ";".join(parts)
+
+
+def _record_text(rec: dict[str, Any]) -> str:
+    parts = [
+        str(rec.get("title") or ""),
+        str(rec.get("abstract") or ""),
+        str(rec.get("notes") or ""),
+        str(rec.get("claim_summary") or ""),
+    ]
+    for k in ("keywords", "concepts", "author keywords", "index keywords"):
+        val = rec.get(k)
+        if isinstance(val, list):
+            parts.extend(str(x.get("display_name") if isinstance(x, dict) else x) for x in val)
+        elif isinstance(val, str):
+            parts.append(val)
+    return " ".join(parts)
+
+
+def _load_records_from_file(path: Path) -> list[dict[str, Any]]:
+    suffix = path.suffix.lower()
+    if suffix == ".csv":
+        out: list[dict[str, Any]] = []
+        with path.open("r", encoding="utf-8-sig", newline="") as fh:
+            for row in csv.DictReader(fh):
+                norm = {str(k).strip().lower(): (v or "").strip() for k, v in row.items() if k is not None}
+                mapped = dict(norm)
+                if "article title" in norm and "title" not in norm:
+                    mapped["title"] = norm["article title"]
+                if "source title" in norm and "journal" not in norm:
+                    mapped["journal"] = norm["source title"]
+                if "publication year" in norm and "year" not in norm:
+                    mapped["year"] = norm["publication year"]
+                if "document type" in norm and "study_type" not in norm:
+                    mapped["study_type"] = norm["document type"]
+                if "quartile" not in mapped and "sjr_quartile" in norm:
+                    mapped["quartile"] = norm["sjr_quartile"]
+                out.append(mapped)
+        return out
+    text = path.read_text(encoding="utf-8")
+    if suffix == ".jsonl":
+        return [json.loads(line) for line in text.splitlines() if line.strip()]
+    data = json.loads(text)
+    if isinstance(data, list):
+        return data
+    if isinstance(data, dict):
+        for key in ("records", "entries", "items", "results"):
+            if isinstance(data.get(key), list):
+                return data[key]
+    raise ValueError(f"Unsupported JSON shape in {path}")
+
+
+def load_input_records(path: Path) -> list[dict[str, Any]]:
+    if not path.exists():
+        raise FileNotFoundError(f"Input path not found: {path}")
+    if path.is_file():
+        return _load_records_from_file(path)
+    records: list[dict[str, Any]] = []
+    for child in sorted(path.iterdir()):
+        if child.is_file() and child.suffix.lower() in {".json", ".jsonl", ".csv"}:
+            recs = _load_records_from_file(child)
+            fallback_sec = re.sub(r"^section_", "", child.stem)
+            for r in recs:
+                r.setdefault("section_id", fallback_sec)
+            records.extend(recs)
+    return records
+
+
+def load_boundary(path: Path | None) -> dict[str, Any]:
+    if path is None:
+        return {}
+    if not path.is_file():
+        raise FileNotFoundError(f"Evidence boundary file not found: {path}")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("Evidence boundary JSON must be an object.")
+    return data
+
+
+def _criteria_match(text_low: str, criteria: list[str]) -> bool:
+    for crit in criteria:
+        c = str(crit).strip().lower()
+        if not c:
+            continue
+        if c in text_low:
+            return True
+        tokens = [t for t in re.findall(r"[a-z0-9]{4,}", c) if t not in {"with", "from", "that", "this", "must", "only", "using", "under"}]
+        if len(tokens) >= 2 and sum(1 for t in tokens if t in text_low) >= min(2, len(tokens)):
+            return True
+    return False
+
+
+def _classify_evidence_role(rec: dict[str, Any]) -> str:
+    explicit = str(rec.get("evidence_role") or "").strip().lower()
+    if explicit in {"primary_evidence", "narrative_review"}:
+        return explicit
+    st = str(rec.get("study_type") or rec.get("type") or "").strip().lower().replace(" ", "-")
+    if st in REVIEW_TYPE_TOKENS or "review" in st or "meta-analysis" in st:
+        return "narrative_review"
+    if REVIEW_TITLE_RE.search(str(rec.get("title") or "")):
+        return "narrative_review"
+    return "primary_evidence"
+
+
+def _classify_quality_tier(rec: dict[str, Any]) -> str:
+    is_bad, _ = _is_retracted_or_predatory(rec)
+    if is_bad:
+        return "predatory_or_retracted_blocked"
+    explicit = str(rec.get("quality_tier") or "").strip()
+    if explicit in {"Q1_Q2_verified", "Q3_Q4_flagged", "predatory_or_retracted_blocked"}:
+        return explicit
+    q = str(rec.get("quartile") or rec.get("sjr_quartile") or rec.get("journal_quartile") or "").strip().upper()
+    if q in {"Q1", "Q2"}:
+        return "Q1_Q2_verified"
+    if q in {"Q3", "Q4"}:
+        return "Q3_Q4_flagged"
+    return "Q1_Q2_verified" if rec.get("doi") else "Q3_Q4_flagged"
+
+
+def _classify_boundary(rec: dict[str, Any], text_low: str, boundary: dict[str, Any]) -> str:
+    explicit = str(rec.get("evidence_boundary") or "").strip().lower()
+    if explicit in {"strict_confirmed", "adjacent_context", "opposite_question_exclude"}:
+        return explicit
+    opp = [str(x) for x in (boundary.get("opposite_question_exclusions") or [])]
+    strict = [str(x) for x in (boundary.get("strict_confirmed_criteria") or [])]
+    adj = [str(x) for x in (boundary.get("adjacent_context_criteria") or [])]
+    if opp and _criteria_match(text_low, opp):
+        return "opposite_question_exclude"
+    if strict and _criteria_match(text_low, strict):
+        return "strict_confirmed"
+    if adj and _criteria_match(text_low, adj):
+        return "adjacent_context"
+    return "strict_confirmed" if not strict else "adjacent_context"
+
+
+def _split_terms(raw: str) -> list[str]:
+    return [t.strip().lower() for t in raw.split(",") if t.strip()]
+
+
+def _write_csv(path: Path, rows: list[dict[str, Any]], fieldnames: list[str]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=fieldnames, extrasaction="ignore")
+        writer.writeheader()
+        for row in rows:
+            flat = {}
+            for k in fieldnames:
+                v = row.get(k, "")
+                if isinstance(v, list):
+                    flat[k] = ";".join(str(x) for x in v)
+                else:
+                    flat[k] = v
+            writer.writerow(flat)
+
+
+MASTER_FIELDS = [
+    "citekey",
+    "author_year_tag",
+    "doi",
+    "title",
+    "journal",
+    "year",
+    "evidence_role",
+    "evidence_boundary",
+    "quality_tier",
+    "internal_contradiction_flag",
+    "internal_contradiction_note",
+    "control_equivalence_gap",
+    "control_equivalence_note",
+    "correction_flag",
+    "is_retracted",
+    "primary_section",
+    "cross_section_tags",
+    "exclusion_code",
+]
+
+
+def _write_master_outputs(out_master: Path, records: list[dict[str, Any]], summary: dict[str, Any]) -> tuple[Path, Path]:
+    if out_master.suffix.lower() in {".json", ".csv"}:
+        json_path = out_master.with_suffix(".json")
+        csv_path = out_master.with_suffix(".csv")
+    else:
+        out_master.mkdir(parents=True, exist_ok=True)
+        json_path = out_master / "master_reference_pool.json"
+        csv_path = out_master / "master_reference_pool.csv"
+
+    json_path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "schema_version": "0.1.0",
+        "summary": summary,
+        "records": records,
+    }
+    json_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    _write_csv(csv_path, records, MASTER_FIELDS)
+    return json_path, csv_path
+
+
+def _write_figure_blueprints(out_dir: Path, sections_map: dict[str, list[dict[str, Any]]]) -> Path:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / "figure_blueprints_template.md"
+    lines = [
+        "# Conceptual Figure Blueprints Template (Manual Author Creation Only)",
+        "",
+        "> Policy: No AI image generation is permitted for scientific evidence figures.",
+        "> Authors should draft figures manually in BioRender, Inkscape, Illustrator, or R/Python from verified data.",
+        "",
+        "| Figure Slot | Target Section | Recommended Format | Verified Records Available | Key Visual Comparison / Axis |",
+        "| --- | --- | --- | ---: | --- |",
+    ]
+    for idx, (sec, rows) in enumerate(sorted(sections_map.items()), start=1):
+        strict_n = sum(1 for r in rows if r.get("evidence_boundary") == "strict_confirmed")
+        adj_n = sum(1 for r in rows if r.get("evidence_boundary") == "adjacent_context")
+        lines.append(
+            f"| Fig. {idx} | `{sec}` | Mechanism schematic / evidence matrix | {strict_n} strict, {adj_n} adjacent | Compare confirmed mechanisms, control gaps, and contradictions |"
+        )
+    lines.append("")
+    path.write_text("\n".join(lines), encoding="utf-8")
+    return path
+
+
+def run_scopus_chunks(
+    records: list[dict[str, Any]],
+    chunk_size: int,
+    boundary: dict[str, Any],
+    include_terms: list[str],
+    exclude_terms: list[str],
+    out_sections_dir: Path | None,
+    out_master: Path | None,
+) -> tuple[dict[str, Any], list[str]]:
+    if not (100 <= chunk_size <= 200):
+        raise ValueError(f"chunk_size must be between 100 and 200 (got {chunk_size}).")
+
+    total = len(records)
+    seen_dois: set[str] = set()
+    seen_titles: set[str] = set()
+    used_keys: set[str] = set()
+    useful: list[dict[str, Any]] = []
+    archived: list[dict[str, Any]] = []
+    duplicates = 0
+    chunk_logs: list[dict[str, Any]] = []
+    archive_breakdown: Counter[str] = Counter()
+    opp_terms = [str(x) for x in (boundary.get("opposite_question_exclusions") or [])]
+
+    for c_idx, start in enumerate(range(0, total, chunk_size), start=1):
+        chunk = records[start : start + chunk_size]
+        c_useful = 0
+        c_arch = 0
+        c_dup = 0
+        for rec in chunk:
+            doi = normalize_doi(str(rec.get("doi") or ""))
+            tnorm = normalize_title(str(rec.get("title") or ""))
+            yr = _safe_int(rec.get("year"), 0)
+            ty_key = f"{tnorm}:{yr}" if tnorm else ""
+
+            if (doi and doi in seen_dois) or (not doi and ty_key and ty_key in seen_titles):
+                duplicates += 1
+                c_dup += 1
+                continue
+            if doi:
+                seen_dois.add(doi)
+            if ty_key:
+                seen_titles.add(ty_key)
+
+            text = _record_text(rec)
+            text_low = text.lower()
+            is_bad, bad_reason = _is_retracted_or_predatory(rec)
+            qual = _classify_quality_tier(rec)
+            role = _classify_evidence_role(rec)
+            eb = _classify_boundary(rec, text_low, boundary)
+
+            excl_code = ""
+            if is_bad:
+                excl_code = f"EXCL_{bad_reason.upper()}"
+            elif opp_terms and _criteria_match(text_low, opp_terms):
+                excl_code = "EXCL_OPPOSITE_QUESTION"
+                eb = "opposite_question_exclude"
+            elif exclude_terms and any(et in text_low for et in exclude_terms):
+                excl_code = "EXCL_TERM_FILTER"
+            elif include_terms and not any(it in text_low for it in include_terms):
+                excl_code = "EXCL_NON_MATCH"
+
+            has_contra = bool(CONTRADICTION_RE.search(text) or _correction_flag(rec))
+            ctrl_gap = (role == "primary_evidence") and not bool(CONTROL_PRESENT_RE.search(text))
+            entry = {
+                "citekey": _make_citekey(rec, used_keys),
+                "author_year_tag": _make_author_year_tag(rec),
+                "doi": doi,
+                "title": str(rec.get("title") or "").strip(),
+                "journal": str(rec.get("journal") or rec.get("venue") or "").strip(),
+                "year": yr,
+                "evidence_role": role,
+                "evidence_boundary": eb,
+                "quality_tier": qual,
+                "internal_contradiction_flag": has_contra,
+                "internal_contradiction_note": "contradiction/correction marker in Ti/Ab" if has_contra else "",
+                "control_equivalence_gap": ctrl_gap,
+                "control_equivalence_note": "no explicit vehicle/bulk/sham control term in Ti/Ab" if ctrl_gap else "",
+                "correction_flag": _correction_flag(rec),
+                "is_retracted": is_bad,
+                "primary_section": str(rec.get("section_id") or f"chunk_{c_idx:02d}"),
+                "cross_section_tags": [],
+                "exclusion_code": excl_code,
+            }
+            if excl_code:
+                archived.append(entry)
+                archive_breakdown[excl_code] += 1
+                c_arch += 1
+            else:
+                useful.append(entry)
+                c_useful += 1
+
+        chunk_logs.append(
+            {
+                "chunk_id": f"C{c_idx:02d}",
+                "input": len(chunk),
+                "useful": c_useful,
+                "archived": c_arch,
+                "duplicates": c_dup,
+            }
+        )
+
+    errors: list[str] = []
+    if total != len(useful) + len(archived) + duplicates:
+        errors.append(
+            f"PRISMA_CONSERVATION_DRIFT: total={total} != useful({len(useful)}) + archived({len(archived)}) + duplicates({duplicates})."
+        )
+
+    summary = {
+        "mode": "scopus-chunks",
+        "chunk_size": chunk_size,
+        "chunks_processed": len(chunk_logs),
+        "total": total,
+        "useful": len(useful),
+        "archived": len(archived),
+        "duplicates": duplicates,
+        "conservation_check": f"{total} == ({len(useful)} + {len(archived)} + {duplicates})",
+        "archive_breakdown": dict(sorted(archive_breakdown.items())),
+        "chunk_logs": chunk_logs,
+        "verdict": "PASS" if not errors else "FAIL",
+        "errors": errors,
+    }
+
+    if out_sections_dir is not None:
+        out_sections_dir.mkdir(parents=True, exist_ok=True)
+        _write_csv(out_sections_dir / "scopus_useful.csv", useful, MASTER_FIELDS)
+        _write_csv(out_sections_dir / "scopus_archived.csv", archived, MASTER_FIELDS)
+        _write_csv(out_sections_dir / "scopus_chunk_logs.csv", chunk_logs, ["chunk_id", "input", "useful", "archived", "duplicates"])
+        _write_figure_blueprints(out_sections_dir, {"scopus_pool": useful})
+    if out_master is not None:
+        _write_master_outputs(out_master, useful + archived, summary)
+
+    return summary, errors
+
+
+def run_section_batches(
+    records: list[dict[str, Any]],
+    batch_size: int,
+    boundary: dict[str, Any],
+    out_sections_dir: Path | None,
+    out_master: Path | None,
+) -> tuple[dict[str, Any], list[str]]:
+    if batch_size < 1:
+        raise ValueError("batch_size must be >= 1.")
+
+    used_keys: set[str] = set()
+    by_dedupe: dict[str, dict[str, Any]] = {}
+    duplicates = 0
+
+    for rec in records:
+        doi = normalize_doi(str(rec.get("doi") or ""))
+        tnorm = normalize_title(str(rec.get("title") or ""))
+        yr = _safe_int(rec.get("year"), 0)
+        dedupe_key = f"doi:{doi}" if doi else f"ty:{tnorm}:{yr}"
+        sec = str(rec.get("primary_section") or rec.get("section_id") or "general").strip()
+
+        raw_cross = rec.get("cross_section_tags") or []
+        if isinstance(raw_cross, str):
+            cross_list = [x.strip() for x in re.split(r"[;,|]", raw_cross) if x.strip()]
+        else:
+            cross_list = [str(x).strip() for x in raw_cross if str(x).strip()]
+
+        if dedupe_key in by_dedupe:
+            duplicates += 1
+            existing = by_dedupe[dedupe_key]
+            for tag in [sec, *cross_list]:
+                if tag and tag != existing["primary_section"] and tag not in existing["cross_section_tags"]:
+                    existing["cross_section_tags"].append(tag)
+            continue
+
+        text = _record_text(rec)
+        text_low = text.lower()
+        is_bad, bad_reason = _is_retracted_or_predatory(rec)
+        role = _classify_evidence_role(rec)
+        eb = _classify_boundary(rec, text_low, boundary)
+        qual = _classify_quality_tier(rec)
+
+        contra_raw = rec.get("internal_contradiction_flag")
+        contra_flag = (
+            contra_raw if isinstance(contra_raw, bool)
+            else str(contra_raw or "").lower() in {"true", "1", "yes"} or bool(CONTRADICTION_RE.search(text)) or bool(_correction_flag(rec))
+        )
+        contra_note = str(rec.get("internal_contradiction_note") or ("contradiction/correction signal detected" if contra_flag else "")).strip()
+
+        ctrl_raw = rec.get("control_equivalence_gap")
+        if isinstance(ctrl_raw, bool):
+            ctrl_gap = ctrl_raw
+        elif str(ctrl_raw or "").lower() in {"true", "false", "1", "0", "yes", "no"}:
+            ctrl_gap = str(ctrl_raw).lower() in {"true", "1", "yes"}
+        else:
+            ctrl_gap = (role == "primary_evidence") and not bool(CONTROL_PRESENT_RE.search(text))
+        ctrl_note = str(rec.get("control_equivalence_note") or ("missing explicit vehicle/bulk/comparator control" if ctrl_gap else "")).strip()
+
+        excl_code = f"EXCL_{bad_reason.upper()}" if is_bad else ("EXCL_OPPOSITE_QUESTION" if eb == "opposite_question_exclude" else "")
+
+        cross_dedup = [t for t in dict.fromkeys(cross_list) if t != sec]
+        by_dedupe[dedupe_key] = {
+            "citekey": _make_citekey(rec, used_keys),
+            "author_year_tag": _make_author_year_tag(rec),
+            "doi": doi,
+            "title": str(rec.get("title") or "").strip(),
+            "journal": str(rec.get("journal") or rec.get("venue") or "").strip(),
+            "year": yr,
+            "evidence_role": role,
+            "evidence_boundary": eb,
+            "quality_tier": qual,
+            "internal_contradiction_flag": contra_flag,
+            "internal_contradiction_note": contra_note,
+            "control_equivalence_gap": ctrl_gap,
+            "control_equivalence_note": ctrl_note,
+            "correction_flag": _correction_flag(rec),
+            "is_retracted": is_bad,
+            "primary_section": sec,
+            "cross_section_tags": cross_dedup,
+            "exclusion_code": excl_code,
+        }
+
+    master_records = list(by_dedupe.values())
+    sections_map: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for r in master_records:
+        sections_map[r["primary_section"]].append(r)
+
+    boundary_counts = Counter(r["evidence_boundary"] for r in master_records)
+    quality_counts = Counter(r["quality_tier"] for r in master_records)
+    role_counts = Counter(r["evidence_role"] for r in master_records)
+    errors: list[str] = []
+
+    if out_sections_dir is not None:
+        out_sections_dir.mkdir(parents=True, exist_ok=True)
+        for sec, rows in sorted(sections_map.items()):
+            slug = re.sub(r"[^a-zA-Z0-9._-]+", "_", sec)
+            _write_csv(out_sections_dir / f"section_{slug}.csv", rows, MASTER_FIELDS)
+            md_lines = [
+                f"# Section `{sec}` Curation Table",
+                "",
+                "| Author-Year | DOI | Role | Boundary | Quality Tier | Contradiction | Control Gap | Cross-Sections |",
+                "| --- | --- | --- | --- | --- | :---: | :---: | --- |",
+            ]
+            for r in rows:
+                md_lines.append(
+                    f"| {r['author_year_tag']} | `{r['doi']}` | `{r['evidence_role']}` | "
+                    f"`{r['evidence_boundary']}` | `{r['quality_tier']}` | "
+                    f"{'Yes' if r['internal_contradiction_flag'] else 'No'} | "
+                    f"{'Yes' if r['control_equivalence_gap'] else 'No'} | "
+                    f"{', '.join(r['cross_section_tags']) or '—'} |"
+                )
+            md_lines.append("")
+            (out_sections_dir / f"section_{slug}.md").write_text("\n".join(md_lines), encoding="utf-8")
+        _write_figure_blueprints(out_sections_dir, sections_map)
+
+    summary = {
+        "mode": "section-batches",
+        "batch_size": batch_size,
+        "input_records": len(records),
+        "unique_records": len(master_records),
+        "duplicates_merged": duplicates,
+        "sections": sorted(sections_map.keys()),
+        "evidence_boundary_counts": dict(sorted(boundary_counts.items())),
+        "quality_tier_counts": dict(sorted(quality_counts.items())),
+        "evidence_role_counts": dict(sorted(role_counts.items())),
+        "contradictions_flagged": sum(1 for r in master_records if r["internal_contradiction_flag"]),
+        "control_gaps_flagged": sum(1 for r in master_records if r["control_equivalence_gap"]),
+        "verdict": "PASS" if not errors else "FAIL",
+        "errors": errors,
+    }
+
+    if out_master is not None:
+        _write_master_outputs(out_master, master_records, summary)
+
+    return summary, errors
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="chunked_curator.py",
+        description=(
+            "Stream Scopus/OpenAlex exports in 100-200 row chunks with exact PRISMA conservation, "
+            "or curate question-batch outputs into 3-way evidence boundary tables, master reference pool, "
+            "and manual figure blueprints."
+        ),
+    )
+    parser.add_argument("--mode", required=True, choices=["scopus-chunks", "section-batches"], help="Curation mode.")
+    parser.add_argument("--input", required=True, type=Path, help="Input CSV/JSONL/JSON file (or directory for section-batches).")
+    parser.add_argument("--chunk-size", type=int, default=150, help="Chunk size for scopus-chunks mode (default: 150, allowed: 100-200).")
+    parser.add_argument("--batch-size", type=int, default=8, help="Reference batch size metadata for section-batches mode (default: 8).")
+    parser.add_argument("--evidence-boundary", type=Path, default=None, help="Optional evidence-boundary JSON.")
+    parser.add_argument("--include-terms", default="", help="Optional comma-separated include terms (scopus-chunks mode).")
+    parser.add_argument("--exclude-terms", default="", help="Optional comma-separated exclude terms (scopus-chunks mode).")
+    parser.add_argument("--out-sections-dir", type=Path, default=None, help="Output directory for per-section CSV/MD curation tables and figure_blueprints_template.md.")
+    parser.add_argument("--out-master", type=Path, default=None, help="Output directory or file stem for master_reference_pool.json/.csv.")
+    args = parser.parse_args(argv)
+
+    try:
+        records = load_input_records(args.input)
+        boundary = load_boundary(args.evidence_boundary)
+        if args.mode == "scopus-chunks":
+            summary, errors = run_scopus_chunks(
+                records=records,
+                chunk_size=args.chunk_size,
+                boundary=boundary,
+                include_terms=_split_terms(args.include_terms),
+                exclude_terms=_split_terms(args.exclude_terms),
+                out_sections_dir=args.out_sections_dir,
+                out_master=args.out_master,
+            )
+        else:
+            summary, errors = run_section_batches(
+                records=records,
+                batch_size=args.batch_size,
+                boundary=boundary,
+                out_sections_dir=args.out_sections_dir,
+                out_master=args.out_master,
+            )
+    except Exception as exc:  # noqa: BLE001
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+
+    for err in errors:
+        print(f"ERROR: {err}", file=sys.stderr)
+    print(json.dumps(summary, indent=2))
+    return 0 if not errors else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
