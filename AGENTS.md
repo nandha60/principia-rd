@@ -42,3 +42,9 @@ No agent, skill, hook, or automated script may create, modify, overwrite, rename
 
 ## 7. Kernel Validation
 Before and during every session, the kernel must pass `python3 scripts/validate_kernel.py`. Any schema drift, missing required file, or manifest name mismatch (`principia-rd-kernel`) is a blocking error.
+
+## 8. Fail-Closed Anti-Ghostwriting & Repo-SHA Sync Rule
+- **Fail-Closed Verification**: Any missing citation key, unverified quantitative claim, promised title entity absent from the included Stratum A corpus, or missing reporting/ethics gate fails closed (non-zero exit). Never fill missing data, tables, risk-of-bias ratings, or references with plausible prose.
+- **Anti-Ghostwriting**: Agents may structure briefs, run deterministic checks, audit quotes, and propose revision diffs, but must never fabricate experimental narratives or silently overwrite the human author's thesis, interpretation, or voice.
+- **Repo-SHA Sync**: Every deliverable run, release bundle, and review checkpoint must record the exact `git rev-parse --short HEAD` SHA of `principia-rd` used to execute the gates so results stay bound to an auditable kernel revision.
+

@@ -34,4 +34,6 @@ Before locking any study scope, research question, or manuscript outline:
 
 ## 3. Converting To / From JSON & CSV for `Nano` Gates
 - **Markdown -> JSON/CSV (before `Nano` gates)**: Extract structured candidate records (DOIs, quotes, numeric tables, handoff envelopes) into JSON/CSV (`schemas/nano-handoff.schema.json`, `verify_sources.py`, `verify_quotes.py`, `audit_ledger_and_tables.py`). Never ask a `Nano` verifier to parse free-form prose for pass/fail gates.
+- **Direct local script-to-script piping (lean mode)**: Local deterministic scripts pass unified JSON directly (for example, `fetch_open_metadata.py --out-json harvested.json` directly into `litmap_gap_analyzer.py --input harvested.json` or `screen_corpus_funnel.py --input harvested.json` via the top-level `"records"` array) without requiring manual `nano-handoff` JSON wrapper ceremony between adjacent local scripts. Reserve explicit `nano-handoff.schema.json` envelopes for cross-agent, cross-platform, or human-gated stage checkpoints.
 - **JSON/CSV -> Markdown (after `Nano` gates)**: Summarize verified `PASS`/`FAIL` verdicts, blocker lists, and grounded quotes back into the next stage-prefixed `.md` memo for human review.
+

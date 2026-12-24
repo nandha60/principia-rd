@@ -30,13 +30,18 @@ def _is_included(decision: str) -> bool:
     return decision in {"included", "include", "accepted", "accept"}
 
 
-def audit_matrix(payload: Any) -> tuple[dict[str, Any], bool]:
+def audit_matrix(
+    payload: Any,
+    identified_count: int | None = None,
+    duplicates_removed: int | None = None,
+) -> tuple[dict[str, Any], bool]:
     violations: list[str] = []
 
     if not isinstance(payload, dict):
         return {
             "verdict": "FAIL",
             "screening_count": 0,
+            "included_count": 0,
             "excluded_count": 0,
             "extracted_row_count": 0,
             "extracted_cell_count": 0,
@@ -52,6 +57,7 @@ def audit_matrix(payload: Any) -> tuple[dict[str, Any], bool]:
         return {
             "verdict": "FAIL",
             "screening_count": 0,
+            "included_count": 0,
             "excluded_count": 0,
             "extracted_row_count": 0,
             "extracted_cell_count": 0,
@@ -70,6 +76,7 @@ def audit_matrix(payload: Any) -> tuple[dict[str, Any], bool]:
     if payload.get("compare_table") is not None and not isinstance(payload.get("compare_table"), list):
         violations.append("'compare_table' must be a list.")
 
+    included_count = 0
     excluded_count = 0
     # (a) Every excluded record must carry an explicit exclusion_reason_code.
     for idx, rec in enumerate(screening_list, start=1):
@@ -89,6 +96,7 @@ def audit_matrix(payload: Any) -> tuple[dict[str, Any], bool]:
                     f"screening_records[{idx}] ({rec_id}): excluded record missing explicit 'exclusion_reason_code'."
                 )
         elif _is_included(decision):
+            included_count += 1
             tier_raw = rec.get("tier") or rec.get("provenance_tier")
             tier = _tier_prefix(tier_raw)
             if tier in {"T4", "T5"}:
@@ -123,7 +131,6 @@ def audit_matrix(payload: Any) -> tuple[dict[str, Any], bool]:
 
         raw_cells = row.get("cells")
         if raw_cells is None:
-            # Treat single row dict as one extracted cell record.
             cells_iter: list[tuple[str, Any]] = [("row", row)]
         elif isinstance(raw_cells, list):
             cells_iter = [(f"cell[{i}]", c) for i, c in enumerate(raw_cells, start=1)]
@@ -164,15 +171,49 @@ def audit_matrix(payload: Any) -> tuple[dict[str, Any], bool]:
                     f"extracted_rows[{r_idx}] ({row_id}).{cell_label}: missing non-empty verbatim 'quote_ref'."
                 )
 
+    # (d) Optional PRISMA arithmetic conservation check
+    prisma_conservation: dict[str, Any] | None = None
+    if identified_count is not None or duplicates_removed is not None:
+        if identified_count is None or duplicates_removed is None:
+            violations.append(
+                "Both --identified-count and --duplicates-removed must be supplied together."
+            )
+        elif identified_count < 0 or duplicates_removed < 0:
+            violations.append(
+                f"PRISMA counts must be non-negative (identified={identified_count}, duplicates_removed={duplicates_removed})."
+            )
+        else:
+            effective_included = included_count if screening_list else len(extracted_list)
+            lhs = identified_count - duplicates_removed
+            rhs = effective_included + excluded_count
+            prisma_conservation = {
+                "identified_count": identified_count,
+                "duplicates_removed": duplicates_removed,
+                "screened_expected": lhs,
+                "accounted_total": rhs,
+                "included_count": effective_included,
+                "excluded_count": excluded_count,
+                "conserved": lhs == rhs,
+            }
+            if lhs != rhs:
+                violations.append(
+                    f"PRISMA conservation failure: (identified {identified_count} - duplicates {duplicates_removed}) = {lhs} "
+                    f"!= (included {effective_included} + excluded {excluded_count}) = {rhs}."
+                )
+
     passed = len(violations) == 0
-    return {
+    report: dict[str, Any] = {
         "verdict": "PASS" if passed else "FAIL",
         "screening_count": len(screening_list),
+        "included_count": included_count,
         "excluded_count": excluded_count,
         "extracted_row_count": len(extracted_list),
         "extracted_cell_count": cell_count,
         "violations": violations,
-    }, passed
+    }
+    if prisma_conservation is not None:
+        report["prisma_conservation"] = prisma_conservation
+    return report, passed
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -180,10 +221,23 @@ def main(argv: list[str] | None = None) -> int:
         prog="audit_extraction_matrix.py",
         description=(
             "Validate screening exclusion_reason_code, extracted cell source_id/T1-T3/quote_ref "
-            "bindings, and zero T4/T5 rows in Compare Table / Study Snapshot JSON."
+            "bindings, zero T4/T5 rows in Compare Table / Study Snapshot JSON, and optional "
+            "PRISMA arithmetic conservation."
         ),
     )
     parser.add_argument("--input", required=True, type=Path, help="Path to extraction matrix JSON.")
+    parser.add_argument(
+        "--identified-count",
+        type=int,
+        default=None,
+        help="Optional PRISMA identified count for arithmetic conservation check.",
+    )
+    parser.add_argument(
+        "--duplicates-removed",
+        type=int,
+        default=None,
+        help="Optional PRISMA duplicates removed count for arithmetic conservation check.",
+    )
     args = parser.parse_args(argv)
 
     if not args.input.is_file():
@@ -196,7 +250,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: Invalid JSON in {args.input}: {exc}", file=sys.stderr)
         return 1
 
-    report, passed = audit_matrix(payload)
+    report, passed = audit_matrix(
+        payload,
+        identified_count=args.identified_count,
+        duplicates_removed=args.duplicates_removed,
+    )
     for v in report["violations"]:
         print(f"ERROR: {v}", file=sys.stderr)
 

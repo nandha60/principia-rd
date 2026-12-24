@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic DOI deduplication, magic-byte fulltext gate, and paywall queue generator."""
+"""Deterministic DOI deduplication, magic-byte/JATS-XML fulltext gate, correction flagging, and paywall queue generator."""
 
 from __future__ import annotations
 
@@ -8,10 +8,20 @@ import csv
 import json
 import re
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
 DOI_PREFIX_RE = re.compile(r"^(?:https?://(?:dx\.)?doi\.org/|doi:)", re.IGNORECASE)
+XML_ACCEPTED_PREFIXES = (
+    b"<?xml",
+    b"<!DOCTYPE article",
+    b"<article",
+    b"<pmc-articleset",
+)
+BLOCKING_EDITORIAL_FLAGS = {"retracted", "withdrawn"}
+WARNING_EDITORIAL_FLAGS = {"expression_of_concern"}
+CORRECTION_FLAG_KEYS = ("corrigendum", "erratum", "expression_of_concern")
 
 
 def normalize_doi(raw_doi: str) -> str:
@@ -20,27 +30,39 @@ def normalize_doi(raw_doi: str) -> str:
     return cleaned.strip().lower()
 
 
+def _has_accepted_xml_prefix(header: bytes) -> bool:
+    stripped = header.lstrip(b"\xef\xbb\xbf \t\r\n")
+    lower = stripped.lower()
+    for prefix in XML_ACCEPTED_PREFIXES:
+        if lower.startswith(prefix.lower()):
+            return True
+    return False
+
+
 def check_magic_bytes(file_path: Path) -> tuple[bool, str]:
     if not file_path.is_file():
         return False, f"missing file: {file_path}"
     try:
-        header = file_path.read_bytes()[:64]
+        raw_bytes = file_path.read_bytes()
     except OSError as exc:
         return False, f"unreadable file {file_path}: {exc}"
 
+    header = raw_bytes[:128]
     if header.startswith(b"%PDF-"):
         return True, "pdf"
 
-    stripped = header.lstrip(b"\xef\xbb\xbf \t\r\n")
-    if stripped.startswith(b"<?xml"):
+    if _has_accepted_xml_prefix(header):
+        try:
+            ET.fromstring(raw_bytes)
+        except ET.ParseError as exc:
+            return False, f"invalid JATS/XML structure: {exc}"
         return True, "xml"
 
     preview = header[:32].decode("utf-8", errors="replace").replace("\n", " ")
-    return False, f"invalid magic bytes (expected %PDF- or <?xml, got {preview!r})"
-
-
-BLOCKING_EDITORIAL_FLAGS = {"retracted", "withdrawn"}
-WARNING_EDITORIAL_FLAGS = {"expression_of_concern"}
+    return (
+        False,
+        f"invalid magic bytes (expected %PDF-, <?xml, <!DOCTYPE article, <article, or <pmc-articleset; got {preview!r})",
+    )
 
 
 def detect_editorial_notice(record: dict[str, Any]) -> str | None:
@@ -64,6 +86,31 @@ def detect_editorial_notice(record: dict[str, Any]) -> str | None:
             return norm
 
     return None
+
+
+def detect_correction_flags(record: dict[str, Any]) -> list[dict[str, str]]:
+    """Detect corrigendum, erratum, correction_doi, and expression_of_concern notices."""
+    flags: list[dict[str, str]] = []
+    for key in CORRECTION_FLAG_KEYS:
+        val = record.get(key)
+        if val is True:
+            flags.append({"type": key, "detail": "boolean_flag"})
+        elif isinstance(val, str) and val.strip():
+            flags.append({"type": key, "detail": val.strip()})
+
+    corr_doi = record.get("correction_doi")
+    if isinstance(corr_doi, str) and corr_doi.strip():
+        flags.append({"type": "correction_doi", "detail": normalize_doi(corr_doi)})
+
+    for str_key in ("editorial_status", "retraction_status", "editorial_notice", "status"):
+        raw = record.get(str_key)
+        if not isinstance(raw, str):
+            continue
+        norm = raw.strip().lower().replace("-", "_").replace(" ", "_")
+        if norm in CORRECTION_FLAG_KEYS and not any(f["type"] == norm for f in flags):
+            flags.append({"type": norm, "detail": f"{str_key}={raw.strip()}"})
+
+    return flags
 
 
 def _claims_active_t1_t3(record: dict[str, Any], candidate_stamp: str) -> bool:
@@ -121,6 +168,7 @@ def verify_sources(
         access = str(record.get("access", "")).strip().lower()
         title = str(record.get("title", "")).strip()
         editorial_flag = detect_editorial_notice(record)
+        correction_flags = detect_correction_flags(record)
 
         candidate_stamp = "T4_DOI_ABSTRACT_PUBLIC"
         corrupt_detail: str | None = None
@@ -137,6 +185,16 @@ def verify_sources(
                 corrupt_detail = detail
 
         record["normalized_doi"] = norm_doi
+        record["correction_flags"] = correction_flags
+        if correction_flags:
+            warnings.append(
+                "correction_flags="
+                + json.dumps(
+                    {"doi": norm_doi, "line": line_no, "flags": correction_flags},
+                    sort_keys=True,
+                )
+            )
+
         if editorial_flag in BLOCKING_EDITORIAL_FLAGS:
             record["editorial_notice"] = editorial_flag
             blocked_stamp = f"{editorial_flag.upper()}_BLOCKED"
@@ -208,9 +266,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="verify_sources.py",
         description=(
-            "Normalize DOIs, detect duplicates, verify %PDF-/<?xml magic bytes, "
-            "block retracted/withdrawn T1-T3 DOIs, queue missing paywalled PDFs, "
-            "and stamp provenance candidates."
+            "Normalize DOIs, detect duplicates, verify %PDF- and JATS/XML "
+            "(<?xml, <!DOCTYPE article, <article, <pmc-articleset) via ElementTree, "
+            "flag corrigendum/erratum/correction_doi/expression_of_concern notices, "
+            "block retracted/withdrawn T1-T3 DOIs, and queue missing paywalled PDFs."
         ),
     )
     parser.add_argument(
@@ -231,14 +290,41 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help="Base directory for resolving relative local_path entries (default: current directory).",
     )
+    parser.add_argument(
+        "--out-json",
+        default=None,
+        type=Path,
+        help="Optional output JSON path containing stamped records and correction_flags.",
+    )
     args = parser.parse_args(argv)
 
     stamped, errors = verify_sources(args.input, args.output_csv, args.base_dir)
 
-    for rec in stamped:
-        print(
-            f"{rec.get('normalized_doi')} -> {rec.get('provenance_candidate')}"
+    all_correction_flags = [
+        {"doi": r.get("normalized_doi"), "flags": r.get("correction_flags")}
+        for r in stamped
+        if r.get("correction_flags")
+    ]
+    if args.out_json is not None:
+        args.out_json.parent.mkdir(parents=True, exist_ok=True)
+        args.out_json.write_text(
+            json.dumps(
+                {
+                    "records": stamped,
+                    "correction_flags": all_correction_flags,
+                    "errors": errors,
+                },
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
         )
+
+    for rec in stamped:
+        suffix = ""
+        if rec.get("correction_flags"):
+            suffix = " [correction_flags=" + ",".join(f["type"] for f in rec["correction_flags"]) + "]"
+        print(f"{rec.get('normalized_doi')} -> {rec.get('provenance_candidate')}{suffix}")
 
     if errors:
         for err in errors:
@@ -247,6 +333,7 @@ def main(argv: list[str] | None = None) -> int:
 
     print(
         f"OK: verified {len(stamped)} source(s); "
+        f"correction_flags={len(all_correction_flags)}; "
         f"paywall queue written to {args.output_csv.as_posix()}."
     )
     return 0

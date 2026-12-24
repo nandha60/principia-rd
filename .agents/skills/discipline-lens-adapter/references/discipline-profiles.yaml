@@ -55,3 +55,15 @@ profiles:
       - "Scale, boundary-condition, and unit-conversion verification across interfaces"
       - "Joint provenance audit ensuring T1-T4 alignment across all sub-models"
     primary_units: "Explicitly bridged SI / domain-native pairs"
+
+  agricultural-nanobiotechnology:
+    label: "Agricultural Nanobiotechnology"
+    reporting_standards: ["PRISMA-2020", "OECD TG Nanomaterials", "FAO/WHO Pesticide Specs"]
+    mandatory_checks:
+      - "DLS hydrodynamic size, polydispersity index (PDI), and zeta potential characterization"
+      - "Encapsulation efficiency and active-ingredient loading ratio reporting"
+      - "Naked-cargo and blank-vehicle negative/positive formulation controls"
+      - "Explicit separation of laboratory, greenhouse, and open-field experimental scale"
+      - "Environmental dissipation kinetics (DT50/DT90, residue fate, and non-target ecotoxicity)"
+    primary_units: "nm / mV / mg a.i.·L^-1 / % EE / d (DT50)"
+

@@ -1,0 +1,8 @@
+{
+  "identified": 100,
+  "duplicates_removed": 10,
+  "included_stratum_a": 30,
+  "included_stratum_b": 20,
+  "excluded_coded": 35,
+  "uncoded_dropped": 0
+}

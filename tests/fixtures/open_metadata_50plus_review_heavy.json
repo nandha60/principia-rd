@@ -1,0 +1,997 @@
+{
+  "records": [
+    {
+      "doi": "10.1000/rev.0001",
+      "title": "Systematic review of nanoemulsion chitosan encapsulation formulations batch 1",
+      "abstract": "A review examining nanoemulsion and chitosan for crop protection.",
+      "year": 2022,
+      "concepts": [
+        "nanoemulsion",
+        "chitosan",
+        "encapsulation"
+      ],
+      "cited_by_count": 8,
+      "references": [
+        "10.1000/rev.0001"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10001/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0002",
+      "title": "Systematic review of pungam dissipation biopesticide formulations batch 2",
+      "abstract": "A review examining pungam and dissipation for crop protection.",
+      "year": 2023,
+      "concepts": [
+        "pungam",
+        "dissipation",
+        "biopesticide"
+      ],
+      "cited_by_count": 11,
+      "references": [
+        "10.1000/rev.0001"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10002/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0003",
+      "title": "Systematic review of clay slow release soil formulations batch 3",
+      "abstract": "A review examining clay and slow release for crop protection.",
+      "year": 2024,
+      "concepts": [
+        "clay",
+        "slow release",
+        "soil"
+      ],
+      "cited_by_count": 14,
+      "references": [
+        "10.1000/rev.0002"
+      ],
+      "oa_status": "closed",
+      "is_oa": false,
+      "study_type": "review"
+    },
+    {
+      "doi": "10.1000/rev.0004",
+      "title": "Systematic review of botanical oil droplet size pdi formulations batch 4",
+      "abstract": "A review examining botanical oil and droplet size for crop protection.",
+      "year": 2025,
+      "concepts": [
+        "botanical oil",
+        "droplet size",
+        "pdi"
+      ],
+      "cited_by_count": 17,
+      "references": [
+        "10.1000/rev.0003"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10004/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0005",
+      "title": "Systematic review of nanoemulsion neem stability formulations batch 5",
+      "abstract": "A review examining nanoemulsion and neem for crop protection.",
+      "year": 2021,
+      "concepts": [
+        "nanoemulsion",
+        "neem",
+        "stability"
+      ],
+      "cited_by_count": 20,
+      "references": [
+        "10.1000/rev.0004"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10005/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0006",
+      "title": "Systematic review of nanoemulsion chitosan encapsulation formulations batch 6",
+      "abstract": "A review examining nanoemulsion and chitosan for crop protection.",
+      "year": 2022,
+      "concepts": [
+        "nanoemulsion",
+        "chitosan",
+        "encapsulation"
+      ],
+      "cited_by_count": 23,
+      "references": [
+        "10.1000/rev.0005"
+      ],
+      "oa_status": "closed",
+      "is_oa": false,
+      "study_type": "review"
+    },
+    {
+      "doi": "10.1000/rev.0007",
+      "title": "Systematic review of pungam dissipation biopesticide formulations batch 7",
+      "abstract": "A review examining pungam and dissipation for crop protection.",
+      "year": 2023,
+      "concepts": [
+        "pungam",
+        "dissipation",
+        "biopesticide"
+      ],
+      "cited_by_count": 26,
+      "references": [
+        "10.1000/rev.0006"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10007/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0008",
+      "title": "Systematic review of clay slow release soil formulations batch 8",
+      "abstract": "A review examining clay and slow release for crop protection.",
+      "year": 2024,
+      "concepts": [
+        "clay",
+        "slow release",
+        "soil"
+      ],
+      "cited_by_count": 29,
+      "references": [
+        "10.1000/rev.0007"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10008/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0009",
+      "title": "Systematic review of botanical oil droplet size pdi formulations batch 9",
+      "abstract": "A review examining botanical oil and droplet size for crop protection.",
+      "year": 2025,
+      "concepts": [
+        "botanical oil",
+        "droplet size",
+        "pdi"
+      ],
+      "cited_by_count": 32,
+      "references": [
+        "10.1000/rev.0008"
+      ],
+      "oa_status": "closed",
+      "is_oa": false,
+      "study_type": "review"
+    },
+    {
+      "doi": "10.1000/rev.0010",
+      "title": "Systematic review of nanoemulsion neem stability formulations batch 10",
+      "abstract": "A review examining nanoemulsion and neem for crop protection.",
+      "year": 2021,
+      "concepts": [
+        "nanoemulsion",
+        "neem",
+        "stability"
+      ],
+      "cited_by_count": 35,
+      "references": [
+        "10.1000/rev.0009"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10010/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0011",
+      "title": "Systematic review of nanoemulsion chitosan encapsulation formulations batch 11",
+      "abstract": "A review examining nanoemulsion and chitosan for crop protection.",
+      "year": 2022,
+      "concepts": [
+        "nanoemulsion",
+        "chitosan",
+        "encapsulation"
+      ],
+      "cited_by_count": 38,
+      "references": [
+        "10.1000/rev.0010"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10011/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0012",
+      "title": "Systematic review of pungam dissipation biopesticide formulations batch 12",
+      "abstract": "A review examining pungam and dissipation for crop protection.",
+      "year": 2023,
+      "concepts": [
+        "pungam",
+        "dissipation",
+        "biopesticide"
+      ],
+      "cited_by_count": 41,
+      "references": [
+        "10.1000/rev.0011"
+      ],
+      "oa_status": "closed",
+      "is_oa": false,
+      "study_type": "review"
+    },
+    {
+      "doi": "10.1000/rev.0013",
+      "title": "Systematic review of clay slow release soil formulations batch 13",
+      "abstract": "A review examining clay and slow release for crop protection.",
+      "year": 2024,
+      "concepts": [
+        "clay",
+        "slow release",
+        "soil"
+      ],
+      "cited_by_count": 44,
+      "references": [
+        "10.1000/rev.0012"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10013/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0014",
+      "title": "Systematic review of botanical oil droplet size pdi formulations batch 14",
+      "abstract": "A review examining botanical oil and droplet size for crop protection.",
+      "year": 2025,
+      "concepts": [
+        "botanical oil",
+        "droplet size",
+        "pdi"
+      ],
+      "cited_by_count": 47,
+      "references": [
+        "10.1000/rev.0013"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10014/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0015",
+      "title": "Systematic review of nanoemulsion neem stability formulations batch 15",
+      "abstract": "A review examining nanoemulsion and neem for crop protection.",
+      "year": 2021,
+      "concepts": [
+        "nanoemulsion",
+        "neem",
+        "stability"
+      ],
+      "cited_by_count": 50,
+      "references": [
+        "10.1000/rev.0014"
+      ],
+      "oa_status": "closed",
+      "is_oa": false,
+      "study_type": "review"
+    },
+    {
+      "doi": "10.1000/rev.0016",
+      "title": "Systematic review of nanoemulsion chitosan encapsulation formulations batch 16",
+      "abstract": "A review examining nanoemulsion and chitosan for crop protection.",
+      "year": 2022,
+      "concepts": [
+        "nanoemulsion",
+        "chitosan",
+        "encapsulation"
+      ],
+      "cited_by_count": 53,
+      "references": [
+        "10.1000/rev.0015"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10016/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0017",
+      "title": "Systematic review of pungam dissipation biopesticide formulations batch 17",
+      "abstract": "A review examining pungam and dissipation for crop protection.",
+      "year": 2023,
+      "concepts": [
+        "pungam",
+        "dissipation",
+        "biopesticide"
+      ],
+      "cited_by_count": 56,
+      "references": [
+        "10.1000/rev.0016"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10017/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0018",
+      "title": "Systematic review of clay slow release soil formulations batch 18",
+      "abstract": "A review examining clay and slow release for crop protection.",
+      "year": 2024,
+      "concepts": [
+        "clay",
+        "slow release",
+        "soil"
+      ],
+      "cited_by_count": 59,
+      "references": [
+        "10.1000/rev.0017"
+      ],
+      "oa_status": "closed",
+      "is_oa": false,
+      "study_type": "review"
+    },
+    {
+      "doi": "10.1000/rev.0019",
+      "title": "Systematic review of botanical oil droplet size pdi formulations batch 19",
+      "abstract": "A review examining botanical oil and droplet size for crop protection.",
+      "year": 2025,
+      "concepts": [
+        "botanical oil",
+        "droplet size",
+        "pdi"
+      ],
+      "cited_by_count": 62,
+      "references": [
+        "10.1000/rev.0018"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10019/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0020",
+      "title": "Systematic review of nanoemulsion neem stability formulations batch 20",
+      "abstract": "A review examining nanoemulsion and neem for crop protection.",
+      "year": 2021,
+      "concepts": [
+        "nanoemulsion",
+        "neem",
+        "stability"
+      ],
+      "cited_by_count": 65,
+      "references": [
+        "10.1000/rev.0019"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10020/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0021",
+      "title": "Systematic review of nanoemulsion chitosan encapsulation formulations batch 21",
+      "abstract": "A review examining nanoemulsion and chitosan for crop protection.",
+      "year": 2022,
+      "concepts": [
+        "nanoemulsion",
+        "chitosan",
+        "encapsulation"
+      ],
+      "cited_by_count": 68,
+      "references": [
+        "10.1000/rev.0020"
+      ],
+      "oa_status": "closed",
+      "is_oa": false,
+      "study_type": "review"
+    },
+    {
+      "doi": "10.1000/rev.0022",
+      "title": "Systematic review of pungam dissipation biopesticide formulations batch 22",
+      "abstract": "A review examining pungam and dissipation for crop protection.",
+      "year": 2023,
+      "concepts": [
+        "pungam",
+        "dissipation",
+        "biopesticide"
+      ],
+      "cited_by_count": 71,
+      "references": [
+        "10.1000/rev.0021"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10022/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0023",
+      "title": "Systematic review of clay slow release soil formulations batch 23",
+      "abstract": "A review examining clay and slow release for crop protection.",
+      "year": 2024,
+      "concepts": [
+        "clay",
+        "slow release",
+        "soil"
+      ],
+      "cited_by_count": 74,
+      "references": [
+        "10.1000/rev.0022"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10023/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0024",
+      "title": "Systematic review of botanical oil droplet size pdi formulations batch 24",
+      "abstract": "A review examining botanical oil and droplet size for crop protection.",
+      "year": 2025,
+      "concepts": [
+        "botanical oil",
+        "droplet size",
+        "pdi"
+      ],
+      "cited_by_count": 77,
+      "references": [
+        "10.1000/rev.0023"
+      ],
+      "oa_status": "closed",
+      "is_oa": false,
+      "study_type": "review"
+    },
+    {
+      "doi": "10.1000/rev.0025",
+      "title": "Systematic review of nanoemulsion neem stability formulations batch 25",
+      "abstract": "A review examining nanoemulsion and neem for crop protection.",
+      "year": 2021,
+      "concepts": [
+        "nanoemulsion",
+        "neem",
+        "stability"
+      ],
+      "cited_by_count": 80,
+      "references": [
+        "10.1000/rev.0024"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10025/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0026",
+      "title": "Systematic review of nanoemulsion chitosan encapsulation formulations batch 26",
+      "abstract": "A review examining nanoemulsion and chitosan for crop protection.",
+      "year": 2022,
+      "concepts": [
+        "nanoemulsion",
+        "chitosan",
+        "encapsulation"
+      ],
+      "cited_by_count": 83,
+      "references": [
+        "10.1000/rev.0025"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10026/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0027",
+      "title": "Systematic review of pungam dissipation biopesticide formulations batch 27",
+      "abstract": "A review examining pungam and dissipation for crop protection.",
+      "year": 2023,
+      "concepts": [
+        "pungam",
+        "dissipation",
+        "biopesticide"
+      ],
+      "cited_by_count": 86,
+      "references": [
+        "10.1000/rev.0026"
+      ],
+      "oa_status": "closed",
+      "is_oa": false,
+      "study_type": "review"
+    },
+    {
+      "doi": "10.1000/rev.0028",
+      "title": "Systematic review of clay slow release soil formulations batch 28",
+      "abstract": "A review examining clay and slow release for crop protection.",
+      "year": 2024,
+      "concepts": [
+        "clay",
+        "slow release",
+        "soil"
+      ],
+      "cited_by_count": 89,
+      "references": [
+        "10.1000/rev.0027"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10028/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0029",
+      "title": "Systematic review of botanical oil droplet size pdi formulations batch 29",
+      "abstract": "A review examining botanical oil and droplet size for crop protection.",
+      "year": 2025,
+      "concepts": [
+        "botanical oil",
+        "droplet size",
+        "pdi"
+      ],
+      "cited_by_count": 92,
+      "references": [
+        "10.1000/rev.0028"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10029/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0030",
+      "title": "Systematic review of nanoemulsion neem stability formulations batch 30",
+      "abstract": "A review examining nanoemulsion and neem for crop protection.",
+      "year": 2021,
+      "concepts": [
+        "nanoemulsion",
+        "neem",
+        "stability"
+      ],
+      "cited_by_count": 5,
+      "references": [
+        "10.1000/rev.0029"
+      ],
+      "oa_status": "closed",
+      "is_oa": false,
+      "study_type": "review"
+    },
+    {
+      "doi": "10.1000/rev.0031",
+      "title": "Systematic review of nanoemulsion chitosan encapsulation formulations batch 31",
+      "abstract": "A review examining nanoemulsion and chitosan for crop protection.",
+      "year": 2022,
+      "concepts": [
+        "nanoemulsion",
+        "chitosan",
+        "encapsulation"
+      ],
+      "cited_by_count": 8,
+      "references": [
+        "10.1000/rev.0030"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10031/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0032",
+      "title": "Systematic review of pungam dissipation biopesticide formulations batch 32",
+      "abstract": "A review examining pungam and dissipation for crop protection.",
+      "year": 2023,
+      "concepts": [
+        "pungam",
+        "dissipation",
+        "biopesticide"
+      ],
+      "cited_by_count": 11,
+      "references": [
+        "10.1000/rev.0031"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10032/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0033",
+      "title": "Systematic review of clay slow release soil formulations batch 33",
+      "abstract": "A review examining clay and slow release for crop protection.",
+      "year": 2024,
+      "concepts": [
+        "clay",
+        "slow release",
+        "soil"
+      ],
+      "cited_by_count": 14,
+      "references": [
+        "10.1000/rev.0032"
+      ],
+      "oa_status": "closed",
+      "is_oa": false,
+      "study_type": "review"
+    },
+    {
+      "doi": "10.1000/rev.0034",
+      "title": "Systematic review of botanical oil droplet size pdi formulations batch 34",
+      "abstract": "A review examining botanical oil and droplet size for crop protection.",
+      "year": 2025,
+      "concepts": [
+        "botanical oil",
+        "droplet size",
+        "pdi"
+      ],
+      "cited_by_count": 17,
+      "references": [
+        "10.1000/rev.0033"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10034/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0035",
+      "title": "Systematic review of nanoemulsion neem stability formulations batch 35",
+      "abstract": "A review examining nanoemulsion and neem for crop protection.",
+      "year": 2021,
+      "concepts": [
+        "nanoemulsion",
+        "neem",
+        "stability"
+      ],
+      "cited_by_count": 20,
+      "references": [
+        "10.1000/rev.0034"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10035/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0036",
+      "title": "Systematic review of nanoemulsion chitosan encapsulation formulations batch 36",
+      "abstract": "A review examining nanoemulsion and chitosan for crop protection.",
+      "year": 2022,
+      "concepts": [
+        "nanoemulsion",
+        "chitosan",
+        "encapsulation"
+      ],
+      "cited_by_count": 23,
+      "references": [
+        "10.1000/rev.0035"
+      ],
+      "oa_status": "closed",
+      "is_oa": false,
+      "study_type": "review"
+    },
+    {
+      "doi": "10.1000/rev.0037",
+      "title": "Systematic review of pungam dissipation biopesticide formulations batch 37",
+      "abstract": "A review examining pungam and dissipation for crop protection.",
+      "year": 2023,
+      "concepts": [
+        "pungam",
+        "dissipation",
+        "biopesticide"
+      ],
+      "cited_by_count": 26,
+      "references": [
+        "10.1000/rev.0036"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10037/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0038",
+      "title": "Systematic review of clay slow release soil formulations batch 38",
+      "abstract": "A review examining clay and slow release for crop protection.",
+      "year": 2024,
+      "concepts": [
+        "clay",
+        "slow release",
+        "soil"
+      ],
+      "cited_by_count": 29,
+      "references": [
+        "10.1000/rev.0037"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10038/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0039",
+      "title": "Systematic review of botanical oil droplet size pdi formulations batch 39",
+      "abstract": "A review examining botanical oil and droplet size for crop protection.",
+      "year": 2025,
+      "concepts": [
+        "botanical oil",
+        "droplet size",
+        "pdi"
+      ],
+      "cited_by_count": 32,
+      "references": [
+        "10.1000/rev.0038"
+      ],
+      "oa_status": "closed",
+      "is_oa": false,
+      "study_type": "review"
+    },
+    {
+      "doi": "10.1000/rev.0040",
+      "title": "Systematic review of nanoemulsion neem stability formulations batch 40",
+      "abstract": "A review examining nanoemulsion and neem for crop protection.",
+      "year": 2021,
+      "concepts": [
+        "nanoemulsion",
+        "neem",
+        "stability"
+      ],
+      "cited_by_count": 35,
+      "references": [
+        "10.1000/rev.0039"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10040/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0041",
+      "title": "Systematic review of nanoemulsion chitosan encapsulation formulations batch 41",
+      "abstract": "A review examining nanoemulsion and chitosan for crop protection.",
+      "year": 2022,
+      "concepts": [
+        "nanoemulsion",
+        "chitosan",
+        "encapsulation"
+      ],
+      "cited_by_count": 38,
+      "references": [
+        "10.1000/rev.0040"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10041/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0042",
+      "title": "Systematic review of pungam dissipation biopesticide formulations batch 42",
+      "abstract": "A review examining pungam and dissipation for crop protection.",
+      "year": 2023,
+      "concepts": [
+        "pungam",
+        "dissipation",
+        "biopesticide"
+      ],
+      "cited_by_count": 41,
+      "references": [
+        "10.1000/rev.0041"
+      ],
+      "oa_status": "closed",
+      "is_oa": false,
+      "study_type": "review"
+    },
+    {
+      "doi": "10.1000/rev.0043",
+      "title": "Systematic review of clay slow release soil formulations batch 43",
+      "abstract": "A review examining clay and slow release for crop protection.",
+      "year": 2024,
+      "concepts": [
+        "clay",
+        "slow release",
+        "soil"
+      ],
+      "cited_by_count": 44,
+      "references": [
+        "10.1000/rev.0042"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10043/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0044",
+      "title": "Systematic review of botanical oil droplet size pdi formulations batch 44",
+      "abstract": "A review examining botanical oil and droplet size for crop protection.",
+      "year": 2025,
+      "concepts": [
+        "botanical oil",
+        "droplet size",
+        "pdi"
+      ],
+      "cited_by_count": 47,
+      "references": [
+        "10.1000/rev.0043"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10044/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0045",
+      "title": "Systematic review of nanoemulsion neem stability formulations batch 45",
+      "abstract": "A review examining nanoemulsion and neem for crop protection.",
+      "year": 2021,
+      "concepts": [
+        "nanoemulsion",
+        "neem",
+        "stability"
+      ],
+      "cited_by_count": 50,
+      "references": [
+        "10.1000/rev.0044"
+      ],
+      "oa_status": "closed",
+      "is_oa": false,
+      "study_type": "review"
+    },
+    {
+      "doi": "10.1000/rev.0046",
+      "title": "Systematic review of nanoemulsion chitosan encapsulation formulations batch 46",
+      "abstract": "A review examining nanoemulsion and chitosan for crop protection.",
+      "year": 2022,
+      "concepts": [
+        "nanoemulsion",
+        "chitosan",
+        "encapsulation"
+      ],
+      "cited_by_count": 53,
+      "references": [
+        "10.1000/rev.0045"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10046/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0047",
+      "title": "Systematic review of pungam dissipation biopesticide formulations batch 47",
+      "abstract": "A review examining pungam and dissipation for crop protection.",
+      "year": 2023,
+      "concepts": [
+        "pungam",
+        "dissipation",
+        "biopesticide"
+      ],
+      "cited_by_count": 56,
+      "references": [
+        "10.1000/rev.0046"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10047/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0048",
+      "title": "Systematic review of clay slow release soil formulations batch 48",
+      "abstract": "A review examining clay and slow release for crop protection.",
+      "year": 2024,
+      "concepts": [
+        "clay",
+        "slow release",
+        "soil"
+      ],
+      "cited_by_count": 59,
+      "references": [
+        "10.1000/rev.0047"
+      ],
+      "oa_status": "closed",
+      "is_oa": false,
+      "study_type": "review"
+    },
+    {
+      "doi": "10.1000/rev.0049",
+      "title": "Systematic review of botanical oil droplet size pdi formulations batch 49",
+      "abstract": "A review examining botanical oil and droplet size for crop protection.",
+      "year": 2025,
+      "concepts": [
+        "botanical oil",
+        "droplet size",
+        "pdi"
+      ],
+      "cited_by_count": 62,
+      "references": [
+        "10.1000/rev.0048"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10049/fullTextXML"
+    },
+    {
+      "doi": "10.1000/rev.0050",
+      "title": "Systematic review of nanoemulsion neem stability formulations batch 50",
+      "abstract": "A review examining nanoemulsion and neem for crop protection.",
+      "year": 2021,
+      "concepts": [
+        "nanoemulsion",
+        "neem",
+        "stability"
+      ],
+      "cited_by_count": 65,
+      "references": [
+        "10.1000/rev.0049"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "review",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC10050/fullTextXML"
+    },
+    {
+      "doi": "10.1000/prim.0001",
+      "title": "Greenhouse bioassay of neem nanoemulsion droplet stability trial 1",
+      "abstract": "Primary experimental trial measuring DLS, PDI, and zeta potential.",
+      "year": 2025,
+      "concepts": [
+        "nanoemulsion",
+        "neem",
+        "greenhouse"
+      ],
+      "cited_by_count": 13,
+      "references": [
+        "10.1000/rev.0001"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "journal-article",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC20001/fullTextXML"
+    },
+    {
+      "doi": "10.1000/prim.0002",
+      "title": "Greenhouse bioassay of neem nanoemulsion droplet stability trial 2",
+      "abstract": "Primary experimental trial measuring DLS, PDI, and zeta potential.",
+      "year": 2025,
+      "concepts": [
+        "nanoemulsion",
+        "neem",
+        "greenhouse"
+      ],
+      "cited_by_count": 14,
+      "references": [
+        "10.1000/rev.0001"
+      ],
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "journal-article",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC20002/fullTextXML"
+    },
+    {
+      "doi": "HTTPS://DOI.ORG/10.1000/REV.0001",
+      "title": "Dup review 1",
+      "study_type": "review"
+    },
+    {
+      "doi": "doi:10.1000/REV.0002",
+      "title": "Dup review 2",
+      "study_type": "review"
+    },
+    {
+      "doi": "10.1000/retracted.9999",
+      "title": "Retracted clay nanoemulsion study",
+      "year": 2024,
+      "concepts": [
+        "clay",
+        "nanoemulsion"
+      ],
+      "is_retracted": true,
+      "study_type": "journal-article"
+    }
+  ]
+}

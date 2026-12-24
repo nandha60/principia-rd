@@ -388,10 +388,51 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
                 "tests/fixtures/litmap_corpus_valid.json",
                 "--seed-idea",
                 "botanical nanoemulsion stability",
+                "--allow-small-seed",
                 "--out-json",
                 str(tmp_dir / "gap_map.json"),
                 "--out-md",
                 str(tmp_dir / "02_problem-options_sim.md"),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="litmap_gap_analyzer (thin seed)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/epistemic-perspective-engine/scripts/litmap_gap_analyzer.py",
+                "--input",
+                "tests/fixtures/litmap_corpus_valid.json",
+            ),
+            expected_exit=1,
+        ),
+        CheckSpec(
+            name="fetch->litmap pipe (50+ review)",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys; from pathlib import Path; "
+                    f"h=Path({str(tmp_dir / 'harvest50.json')!r}); "
+                    f"q=Path({str(tmp_dir / 'q50.csv')!r}); "
+                    f"g=Path({str(tmp_dir / 'gap50.json')!r}); "
+                    f"m=Path({str(tmp_dir / 'gap50.md')!r}); "
+                    "r1=subprocess.run([sys.executable,'.agents/skills/source-acquisition-and-doi-gate/scripts/fetch_open_metadata.py',"
+                    "'--input-records','tests/fixtures/open_metadata_50plus_review_heavy.json','--out-json',str(h),'--queue-csv',str(q)],capture_output=True,text=True); "
+                    "assert r1.returncode==0, r1.stderr; "
+                    "hd=json.loads(h.read_text()); "
+                    "assert isinstance(hd.get('records'),list) and len(hd['records'])>=50; "
+                    "r2=subprocess.run([sys.executable,'.agents/skills/epistemic-perspective-engine/scripts/litmap_gap_analyzer.py',"
+                    "'--input',str(h),'--seed-idea','botanical nanoemulsion','--out-json',str(g),'--out-md',str(m)],capture_output=True,text=True); "
+                    "assert r2.returncode==0, r2.stderr; "
+                    "gd=json.loads(g.read_text()); "
+                    "assert gd['counts']['active_non_retracted']>=50; "
+                    "assert gd['counts']['primary_study_count']==2; "
+                    "assert gd['counts']['review_saturation_ratio']>0.9; "
+                    "assert len(gd['simulated_ideas'])==5; "
+                    "assert all(i['recommended_article_type']!='systematic-review' for i in gd['simulated_ideas']); "
+                    "sys.exit(0)"
+                ),
             ),
             expected_exit=0,
         ),
@@ -402,6 +443,89 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
                 ".agents/skills/epistemic-perspective-engine/scripts/litmap_gap_analyzer.py",
                 "--input",
                 "tests/fixtures/litmap_corpus_invalid_retracted.json",
+            ),
+            expected_exit=1,
+        ),
+        CheckSpec(
+            name="screen_corpus_funnel (valid)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/prisma-s-calibration/scripts/screen_corpus_funnel.py",
+                "--input",
+                "tests/fixtures/funnel_corpus.json",
+                "--seed-dois",
+                "10.1000/seed.001",
+                "--seed-concepts",
+                "neem,nanoemulsion",
+                "--negative-terms",
+                "perovskite",
+                "--target-fit-min",
+                "1",
+                "--target-fit-max",
+                "10",
+                "--out-funnel",
+                str(tmp_dir / "screening_funnel.json"),
+                "--out-prisma",
+                str(tmp_dir / "prisma_counts.json"),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="screen_corpus_funnel (PRISMA drift)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/prisma-s-calibration/scripts/screen_corpus_funnel.py",
+                "--verify-prisma",
+                "tests/fixtures/prisma_counts_invalid.json",
+            ),
+            expected_exit=1,
+        ),
+        CheckSpec(
+            name="verify_sources (JATS+corrigendum)",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys; from pathlib import Path; "
+                    f"q=Path({str(tmp_dir / 'jats_q.csv')!r}); "
+                    f"o=Path({str(tmp_dir / 'jats_out.json')!r}); "
+                    "r=subprocess.run([sys.executable,'.agents/skills/source-acquisition-and-doi-gate/scripts/verify_sources.py',"
+                    "'--input','tests/fixtures/jats_corrigendum_sources.jsonl','--output-csv',str(q),'--out-json',str(o)],capture_output=True,text=True); "
+                    "assert r.returncode==0, r.stderr; "
+                    "d=json.loads(o.read_text()); "
+                    "assert len(d['correction_flags'])==2; "
+                    "assert all(x['provenance_candidate']=='T2_FULLTEXT_LOCAL' for x in d['records']); "
+                    "assert 'correction_flags=' in r.stderr; "
+                    "sys.exit(0)"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="audit_extraction (PRISMA pass)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/prisma-s-calibration/scripts/audit_extraction_matrix.py",
+                "--input",
+                "tests/fixtures/extraction_matrix_valid.json",
+                "--identified-count",
+                "5",
+                "--duplicates-removed",
+                "2",
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="audit_extraction (PRISMA drift)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/prisma-s-calibration/scripts/audit_extraction_matrix.py",
+                "--input",
+                "tests/fixtures/extraction_matrix_valid.json",
+                "--identified-count",
+                "10",
+                "--duplicates-removed",
+                "2",
             ),
             expected_exit=1,
         ),
@@ -458,6 +582,58 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
                 "elsevier",
                 "--article-type",
                 "systematic-review",
+            ),
+            expected_exit=1,
+        ),
+        CheckSpec(
+            name="preflight_fidelity (bib+corpus ok)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/publisher-compiler/scripts/preflight_check.py",
+                "--input",
+                "tests/fixtures/preflight_fidelity_valid.md",
+                "--profile",
+                "elsevier",
+                "--article-type",
+                "systematic-review",
+                "--bib",
+                "tests/fixtures/sample_library.bib",
+                "--corpus",
+                "tests/fixtures/fidelity_corpus.json",
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="preflight_fidelity (clay zero fail)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/publisher-compiler/scripts/preflight_check.py",
+                "--input",
+                "tests/fixtures/preflight_clay_invalid.md",
+                "--profile",
+                "elsevier",
+                "--article-type",
+                "systematic-review",
+                "--bib",
+                "tests/fixtures/sample_library.bib",
+                "--corpus",
+                "tests/fixtures/fidelity_corpus.json",
+            ),
+            expected_exit=1,
+        ),
+        CheckSpec(
+            name="preflight_bib (missing key fail)",
+            cmd=(
+                sys.executable,
+                ".agents/skills/publisher-compiler/scripts/preflight_check.py",
+                "--input",
+                "tests/fixtures/preflight_bib_invalid.md",
+                "--profile",
+                "elsevier",
+                "--article-type",
+                "systematic-review",
+                "--bib",
+                "tests/fixtures/sample_library.bib",
             ),
             expected_exit=1,
         ),

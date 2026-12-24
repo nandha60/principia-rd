@@ -1,0 +1,2 @@
+{"doi":"10.1000/jats.corrigendum.001","title":"Neem Nanoemulsion Stability JATS Sample","local_path":"tests/fixtures/jats_article.xml","corrigendum":"Updated Table 2 units from ug/mL to mg/L","correction_doi":"10.1000/jats.corr.001a","expression_of_concern":false}
+{"doi":"10.1000/jats.erratum.002","title":"Pungam Emulsion Erratum Test","local_path":"tests/fixtures/jats_article.xml","erratum":true}

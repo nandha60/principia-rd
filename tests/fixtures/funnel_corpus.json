@@ -1,0 +1,86 @@
+{
+  "records": [
+    {
+      "doi": "10.1000/seed.001",
+      "title": "Chitosan-coated neem nanoemulsion stability in greenhouse bioassays",
+      "abstract": "DLS size, PDI, zeta potential, and blank-vehicle controls for neem nanoemulsion.",
+      "year": 2025,
+      "concepts": ["neem", "nanoemulsion", "chitosan"],
+      "cited_by_count": 48,
+      "oa_status": "gold",
+      "is_oa": true,
+      "study_type": "journal-article",
+      "xml_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC90001/fullTextXML"
+    },
+    {
+      "doi": "HTTPS://DOI.ORG/10.1000/SEED.001",
+      "title": "Chitosan-coated neem nanoemulsion stability in greenhouse bioassays",
+      "year": 2025,
+      "study_type": "journal-article"
+    },
+    {
+      "doi": "",
+      "title": "Neem nanoemulsion encapsulation efficiency pilot",
+      "abstract": "Encapsulation ratio and droplet stability of neem oil.",
+      "year": 2024,
+      "concepts": ["neem", "encapsulation"],
+      "cited_by_count": 10,
+      "oa_status": "closed",
+      "is_oa": false,
+      "study_type": "journal-article"
+    },
+    {
+      "doi": "",
+      "title": "Neem nanoemulsion encapsulation efficiency pilot!",
+      "abstract": "Duplicate title without DOI.",
+      "year": 2024,
+      "concepts": ["neem", "encapsulation"],
+      "study_type": "journal-article"
+    },
+    {
+      "doi": "10.1000/fn.002",
+      "title": "Pungam oil nanoemulsion dissipation kinetics under field conditions",
+      "abstract": "DT50 environmental dissipation and naked-cargo control comparison.",
+      "year": 2025,
+      "concepts": ["pungam", "nanoemulsion", "dissipation"],
+      "cited_by_count": 21,
+      "oa_status": "green",
+      "is_oa": true,
+      "study_type": "journal-article",
+      "pdf_url": "https://example.org/pungam2025.pdf"
+    },
+    {
+      "doi": "10.1000/fn.003",
+      "title": "Paywalled neem formulation persistence evaluation",
+      "abstract": "Neem nanoemulsion foliar retention across two seasons.",
+      "year": 2023,
+      "concepts": ["neem", "nanoemulsion"],
+      "cited_by_count": 15,
+      "oa_status": "closed",
+      "is_oa": false,
+      "study_type": "journal-article"
+    },
+    {
+      "doi": "10.1000/fn.ret",
+      "title": "Retracted neem emulsion claim",
+      "abstract": "Should be excluded with EX_RETRACTED.",
+      "year": 2022,
+      "is_retracted": true,
+      "study_type": "journal-article"
+    },
+    {
+      "doi": "10.1000/fn.ed",
+      "title": "Editorial note on agricultural nanomaterials",
+      "abstract": "Non-research editorial.",
+      "year": 2024,
+      "study_type": "editorial"
+    },
+    {
+      "doi": "10.1000/fn.neg",
+      "title": "Photovoltaic perovskite solar cell optimization",
+      "abstract": "Unrelated veterinary-exclusion or photovoltaic negative rule match.",
+      "year": 2024,
+      "study_type": "journal-article"
+    }
+  ]
+}

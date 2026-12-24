@@ -1,0 +1,20 @@
+{
+  "extracted_rows": [
+    {
+      "source_id": "src-neem-001",
+      "decision": "included",
+      "stratum": "stratum_a_fulltext",
+      "tier": "T2_FULLTEXT_LOCAL",
+      "title": "Chitosan-coated neem nanoemulsion droplet stability",
+      "cells": [
+        {
+          "field": "formulation",
+          "value": "chitosan-coated neem nanoemulsion",
+          "source_id": "src-neem-001",
+          "tier": "T2",
+          "quote_ref": "Chitosan-coated neem nanoemulsion showed 140 nm droplets."
+        }
+      ]
+    }
+  ]
+}

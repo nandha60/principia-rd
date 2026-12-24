@@ -206,10 +206,168 @@ def _count_explicit_references(body_no_code: str) -> int:
     return 0
 
 
+BIB_ENTRY_RE = re.compile(r"@\s*[A-Za-z]+\s*\{\s*([^,\s]+)\s*,")
+TITLE_STOPWORDS = {
+    "a", "an", "and", "are", "as", "at", "by", "for", "from", "in", "into", "is",
+    "its", "of", "on", "or", "over", "per", "the", "their", "to", "under", "via",
+    "with", "across", "among", "between", "through", "toward", "towards",
+    "review", "systematic", "scoping", "narrative", "critical", "meta", "analysis",
+    "study", "studies", "effect", "effects", "based", "using", "novel", "new",
+    "enhanced", "improved", "functional", "sustainable", "green", "eco", "friendly",
+    "assessment", "evaluation", "synthesis", "evidence", "overview", "update",
+    "recent", "advances", "impact", "role", "potential", "current", "future",
+    "challenges", "perspectives", "strategies", "strategy", "approach", "approaches",
+    "comparative", "comparison", "state", "art", "applications", "application",
+    "properties", "mechanisms", "mechanism", "stability", "efficacy", "activity",
+    "performance", "control", "controls", "randomized", "controlled", "trial",
+    "trials", "prisma", "consort", "system", "systems", "platform", "platforms",
+    "formulation", "formulations", "delivery", "loaded", "coated", "uncoated",
+    "encapsulated", "design", "optimization", "characterization", "kinetics",
+    "kinetic", "release", "dissipation", "storage", "protocol", "report",
+    "benchmark", "framework", "model", "models", "method", "methods", "global",
+    "local", "high", "low", "multi", "scale", "long", "short", "term", "gap",
+    "gaps", "quantitative", "qualitative", "integrated", "comprehensive", "focused",
+    "targeted", "field", "greenhouse", "vitro", "vivo", "pilot", "matrix", "matrices",
+    "carrier", "carriers", "material", "materials", "agent", "agents", "solution",
+    "solutions", "management", "protection", "science", "sciences", "research",
+    "development", "engineering", "technology", "technologies", "crop", "crops",
+    "plant", "plants", "pest", "pests", "disease", "diseases", "soil", "water",
+    "leaf", "foliar", "risk", "bias", "quality", "appraisal", "2020", "2025",
+}
+
+
+def _load_bib_keys(bib_path: Path) -> set[str]:
+    if not bib_path.is_file():
+        raise FileNotFoundError(f"BibTeX file not found: {bib_path}")
+    text = bib_path.read_text(encoding="utf-8")
+    return {m.group(1).strip().lower() for m in BIB_ENTRY_RE.finditer(text)}
+
+
+def _load_corpus_rows(corpus_path: Path) -> list[dict[str, Any]]:
+    if not corpus_path.is_file():
+        raise FileNotFoundError(f"Corpus file not found: {corpus_path}")
+    raw = corpus_path.read_text(encoding="utf-8")
+    if corpus_path.suffix.lower() == ".jsonl":
+        items = [json.loads(line) for line in raw.splitlines() if line.strip()]
+    else:
+        data = json.loads(raw)
+        if isinstance(data, list):
+            items = data
+        elif isinstance(data, dict):
+            for key in ("extracted_rows", "compare_table", "included_stratum_a", "records", "entries", "screening_records"):
+                if isinstance(data.get(key), list):
+                    items = data[key]
+                    break
+            else:
+                raise ValueError(
+                    "Corpus JSON must be a list or contain 'extracted_rows', 'compare_table', "
+                    "'included_stratum_a', 'records', 'entries', or 'screening_records'."
+                )
+        else:
+            raise ValueError("Corpus JSON must be a list or object.")
+
+    included: list[dict[str, Any]] = []
+    for rec in items:
+        if not isinstance(rec, dict):
+            continue
+        decision = str(rec.get("decision") or rec.get("status") or "included").strip().lower()
+        stratum = str(rec.get("stratum") or "").strip().lower()
+        if decision in {"excluded", "exclude", "rejected", "reject"}:
+            continue
+        if stratum in {"stratum_b_mapping_only", "excluded_retracted"}:
+            continue
+        included.append(rec)
+    return included
+
+
+def _extract_manuscript_title(frontmatter: str, body_no_code: str) -> str:
+    for m in HEADING_RE.finditer(body_no_code):
+        if len(m.group(1)) == 1:
+            return m.group(2).strip()
+    m_fm = re.search(r"^title:\s*[\"']?(.*?)[\"']?\s*$", frontmatter, re.MULTILINE)
+    if m_fm:
+        return m_fm.group(1).strip()
+    return ""
+
+
+def _simple_stem(word: str) -> str:
+    if len(word) > 5 and word.endswith("ies"):
+        return word[:-3] + "y"
+    if len(word) > 4 and word.endswith("es") and word[-3] in {"s", "x", "z"}:
+        return word[:-2]
+    if len(word) > 3 and word.endswith("s") and not word.endswith("ss"):
+        return word[:-1]
+    return word
+
+
+def _extract_title_entities(title: str) -> list[str]:
+    tokens = re.findall(r"[A-Za-z][A-Za-z0-9]{2,}", title)
+    entities: list[str] = []
+    seen: set[str] = set()
+    for tok in tokens:
+        low = tok.lower()
+        if low in TITLE_STOPWORDS or low.isdigit():
+            continue
+        stem = _simple_stem(low)
+        if stem in TITLE_STOPWORDS or stem in seen:
+            continue
+        seen.add(stem)
+        entities.append(low)
+    return entities
+
+
+def _row_text(rec: dict[str, Any]) -> str:
+    parts: list[str] = []
+    for k, v in rec.items():
+        if k in {"decision", "status", "stratum", "tier", "provenance_tier"}:
+            continue
+        if isinstance(v, str):
+            parts.append(v)
+        elif isinstance(v, list):
+            parts.append(json.dumps(v))
+        elif isinstance(v, dict):
+            parts.append(json.dumps(v))
+    return " ".join(parts).lower()
+
+
+def _check_title_corpus_fidelity(
+    frontmatter: str,
+    body_no_code: str,
+    corpus_rows: list[dict[str, Any]],
+    violations: list[str],
+) -> dict[str, Any]:
+    title = _extract_manuscript_title(frontmatter, body_no_code)
+    entities = _extract_title_entities(title)
+    row_texts = [_row_text(r) for r in corpus_rows]
+    entity_counts: dict[str, int] = {}
+    missing_entities: list[str] = []
+
+    for ent in entities:
+        stem = _simple_stem(ent)
+        pattern = re.compile(rf"\b(?:{re.escape(ent)}|{re.escape(stem)}s?)\b", re.IGNORECASE)
+        hits = sum(1 for txt in row_texts if pattern.search(txt))
+        entity_counts[ent] = hits
+        if hits == 0:
+            missing_entities.append(ent)
+            violations.append(
+                f"Title-to-Corpus fidelity failure: promised entity '{ent}' from title {title!r} "
+                f"has 0 supporting rows in included Stratum A corpus (n={len(corpus_rows)})."
+            )
+
+    return {
+        "title": title,
+        "corpus_rows_checked": len(corpus_rows),
+        "entity_counts": entity_counts,
+        "missing_entities": missing_entities,
+    }
+
+
 def _check_article_type_gates(
     body_no_code: str,
     article_type: str,
     table_count: int,
+    figure_count: int,
+    allow_draft: bool,
     violations: list[str],
 ) -> None:
     lower = body_no_code.lower()
@@ -238,6 +396,22 @@ def _check_article_type_gates(
             violations.append(
                 f"article_type '{article_type}': missing exclusion reporting marker ('excluded' / 'exclusion')."
             )
+        if article_type == "systematic-review" and not allow_draft:
+            has_rob = bool(
+                re.search(
+                    r"\b(risk[\s\-]+of[\s\-]+bias|quality appraisal|methodological quality|"
+                    r"rob[\s\-]*2|robins[\s\-]*i|newcastle[\s\-]+ottawa|jbi)\b",
+                    lower,
+                )
+            )
+            if not has_rob:
+                violations.append(
+                    "article_type 'systematic-review': missing Risk-of-Bias / quality-appraisal section marker (pass --allow-draft for drafts)."
+                )
+            if figure_count < 1:
+                violations.append(
+                    "article_type 'systematic-review': requires >=1 figure/diagram (e.g., PRISMA flow diagram; pass --allow-draft for drafts)."
+                )
     elif article_type == "original-research":
         if re.search(r"\bconsort[\s\-]*2010\b", lower):
             violations.append(
@@ -262,6 +436,9 @@ def run_preflight(
     limits: dict[str, int],
     ledger_index: dict[str, dict[str, Any]] | None = None,
     article_type: str | None = None,
+    bib_keys: set[str] | None = None,
+    corpus_rows: list[dict[str, Any]] | None = None,
+    allow_draft: bool = False,
 ) -> tuple[dict[str, Any], bool]:
     violations: list[str] = []
     frontmatter, body = _extract_frontmatter_and_body(md_text)
@@ -317,6 +494,16 @@ def run_preflight(
                     f"Cited key '@{key}' maps to a {flag} record in ledger — blocked from submission."
                 )
 
+    # 5b. Optional BibTeX key parity check (--bib)
+    missing_bib_keys: list[str] = []
+    if bib_keys is not None:
+        for key in cited_keys:
+            if key.lower() not in bib_keys:
+                missing_bib_keys.append(key)
+                violations.append(
+                    f"Cited key '@{key}' is missing from the provided .bib library."
+                )
+
     # 6. Valid heading hierarchy (no skipped levels like H1 -> H3)
     prev_level: int | None = None
     for match in HEADING_RE.finditer(body_no_code):
@@ -337,13 +524,28 @@ def run_preflight(
 
     # 8. Optional article-type reporting gates (backward compatible when omitted)
     if article_type:
-        _check_article_type_gates(body_no_code, article_type, table_count, violations)
+        _check_article_type_gates(
+            body_no_code,
+            article_type,
+            table_count,
+            figure_count,
+            allow_draft,
+            violations,
+        )
+
+    # 9. Optional Title-to-Corpus Entity Fidelity Check (--corpus)
+    entity_fidelity: dict[str, Any] | None = None
+    if corpus_rows is not None:
+        entity_fidelity = _check_title_corpus_fidelity(
+            frontmatter, body_no_code, corpus_rows, violations
+        )
 
     passed = len(violations) == 0
-    return {
+    report: dict[str, Any] = {
         "verdict": "PASS" if passed else "FAIL",
         "profile": profile_name,
         "article_type": article_type,
+        "allow_draft": allow_draft,
         "limits": limits,
         "metrics": {
             "total_words": total_words,
@@ -354,7 +556,12 @@ def run_preflight(
             "cited_keys": len(cited_keys),
         },
         "violations": violations,
-    }, passed
+    }
+    if bib_keys is not None:
+        report["missing_bib_keys"] = missing_bib_keys
+    if entity_fidelity is not None:
+        report["entity_fidelity"] = entity_fidelity
+    return report, passed
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -366,7 +573,8 @@ def main(argv: list[str] | None = None) -> int:
         description=(
             "Validate a .md/.qmd manuscript against publisher profile limits, "
             "heading hierarchy, image alt-text, retracted/withdrawn ledger keys, "
-            "and optional article-type reporting gates."
+            "BibTeX keys (--bib), Title-to-Corpus entity fidelity (--corpus), "
+            "and article-type reporting gates."
         ),
     )
     parser.add_argument("--input", required=True, type=Path, help="Path to .md/.qmd manuscript.")
@@ -395,6 +603,23 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Optional local ledger JSON/JSONL to check for retracted/withdrawn cited keys.",
     )
+    parser.add_argument(
+        "--bib",
+        type=Path,
+        default=None,
+        help="Optional BibTeX library (.bib) verifying every [@citekey] exists.",
+    )
+    parser.add_argument(
+        "--corpus",
+        type=Path,
+        default=None,
+        help="Optional extraction_matrix.json / corpus JSON for Title-to-Corpus entity fidelity check.",
+    )
+    parser.add_argument(
+        "--allow-draft",
+        action="store_true",
+        help="Allow incomplete drafts (skips systematic-review Risk-of-Bias and figure requirement).",
+    )
     parser.add_argument("--max-words", type=int, default=None, help="Optional override for max total words.")
     parser.add_argument("--max-abstract-words", type=int, default=None, help="Optional override for max abstract words.")
     parser.add_argument("--max-references", type=int, default=None, help="Optional override for max references.")
@@ -418,6 +643,8 @@ def main(argv: list[str] | None = None) -> int:
             if val is not None:
                 limits[key] = val
         ledger_index = _load_ledger_index(args.ledger) if args.ledger else None
+        bib_keys = _load_bib_keys(args.bib) if args.bib else None
+        corpus_rows = _load_corpus_rows(args.corpus) if args.corpus else None
         md_text = args.input.read_text(encoding="utf-8")
     except Exception as exc:  # noqa: BLE001
         print(f"ERROR: {exc}", file=sys.stderr)
@@ -429,6 +656,9 @@ def main(argv: list[str] | None = None) -> int:
         limits,
         ledger_index,
         article_type=args.article_type,
+        bib_keys=bib_keys,
+        corpus_rows=corpus_rows,
+        allow_draft=args.allow_draft,
     )
     for v in report["violations"]:
         print(f"ERROR: {v}", file=sys.stderr)
