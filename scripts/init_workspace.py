@@ -14,24 +14,24 @@ SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 
 SCAFFOLD_DIRS = (
     "data/raw",
-    "data/extracted",
-    "data/analyzed",
-    "evidence",
-    "handoffs",
-    "memory/semantic",
-    "memory/working",
-    "state",
+    "data/cache",
+    "data/fulltext",
+    "discovery",
+    "synthesis",
     "requests",
-    "manuscript/sections",
-    "figures",
+    "handoffs",
+    "references",
+    "manuscript/figures",
+    "manuscript/tables",
+    "state",
+    "memory/working",
     "reviews",
     "dist",
 )
 
 DISCIPLINE_ALIASES = {
-    "agricultural-nanobiotechnology": "interdisciplinary-bridging",
-    "nanobiotechnology": "interdisciplinary-bridging",
-    "agritech": "interdisciplinary-bridging",
+    "nanobiotechnology": "agricultural-nanobiotechnology",
+    "agritech": "agricultural-nanobiotechnology",
     "biomedical": "life-medical",
     "clinical": "life-medical",
     "chemistry": "materials-chemical",
@@ -47,6 +47,23 @@ DISCIPLINE_ALIASES = {
 
 def repo_root() -> Path:
     return Path(__file__).resolve().parent.parent
+
+
+def get_kernel_sha(root: Path) -> str:
+    try:
+        proc = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=root,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+        if proc.returncode == 0 and proc.stdout.strip():
+            return proc.stdout.strip()
+    except OSError:
+        pass
+    return "unknown"
 
 
 def load_known_discipline_profiles(root: Path) -> set[str]:
@@ -86,6 +103,7 @@ def render_manifest(
     discipline: str,
     discipline_profile: str,
     created_at: str,
+    kernel_sha: str,
 ) -> str:
     text = template_text
     text = re.sub(
@@ -119,6 +137,7 @@ def render_manifest(
 
     extra_fields = (
         f'  project_id: "{slug}"\n'
+        f'  kernel_sha: "{kernel_sha}"\n'
         f'  article_type: "{article_type}"\n'
         f'  discipline: "{discipline}"\n'
         f'  discipline_profile: "{discipline_profile}"\n'
@@ -171,6 +190,7 @@ def provision_workspace(
         (target_dir / rel_dir).mkdir(parents=True, exist_ok=True)
 
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    kernel_sha = get_kernel_sha(root)
     manifest_content = render_manifest(
         manifest_tpl.read_text(encoding="utf-8"),
         slug=slug,
@@ -178,6 +198,7 @@ def provision_workspace(
         discipline=discipline,
         discipline_profile=discipline_profile,
         created_at=now_iso,
+        kernel_sha=kernel_sha,
     )
     (target_dir / "manifest.yaml").write_text(manifest_content, encoding="utf-8")
     (target_dir / "connectors.yaml").write_text(
@@ -185,19 +206,42 @@ def provision_workspace(
     )
 
     (target_dir / "data/raw/.gitkeep").write_text("", encoding="utf-8")
-    (target_dir / "evidence/ledger.json").write_text(
-        '{\n  "ledgerVersion": "0.1.0",\n  "projectId": "' + slug + '",\n  "entries": []\n}\n',
+    (target_dir / "discovery/05_adjudication_queue.csv").write_text(
+        "doi,title,triage_bucket,reason_code,reviewer_a,reviewer_b,final_decision\n",
         encoding="utf-8",
     )
-    (target_dir / "memory/semantic/evidence-ledger.jsonl").write_text("", encoding="utf-8")
-    (target_dir / "state/handoff_queue.jsonl").write_text("", encoding="utf-8")
+    (target_dir / "synthesis/evidence_ledger.jsonl").write_text("", encoding="utf-8")
+    (target_dir / "synthesis/extraction_matrix.json").write_text(
+        '{\n  "screening_records": [],\n  "extracted_rows": []\n}\n',
+        encoding="utf-8",
+    )
+    (target_dir / "synthesis/claims_trust_cards.json").write_text(
+        '{\n  "claims": []\n}\n',
+        encoding="utf-8",
+    )
     (target_dir / "requests/author_pdf_queue.csv").write_text(
         "normalized_doi,title,access,provenance_candidate,source_line\n",
         encoding="utf-8",
     )
+    (target_dir / "references/library.bib").write_text(
+        f"% Auto-synced bibliography for {slug} (kernel_sha={kernel_sha})\n",
+        encoding="utf-8",
+    )
+    (target_dir / "manuscript/manuscript.qmd").write_text(
+        "---\n"
+        f'title: "{slug}"\n'
+        'bibliography: "../references/library.bib"\n'
+        "---\n\n"
+        f"# {slug}\n\n"
+        "## Abstract\n"
+        "Draft pending Stage 2 author scope lock (`protocol_spec.json`).\n",
+        encoding="utf-8",
+    )
+    (target_dir / "state/handoff_queue.jsonl").write_text("", encoding="utf-8")
     (target_dir / "memory/working/ACTIVE_RESUME.md").write_text(
         f"# ACTIVE_RESUME — {slug}\n\n"
         f"- **Project ID**: `{slug}`\n"
+        f"- **Kernel SHA**: `{kernel_sha}`\n"
         f"- **Article Type**: `{article_type}`\n"
         f"- **Discipline**: `{discipline}` (profile: `{discipline_profile}`)\n"
         f"- **Initialized (UTC)**: `{now_iso}`\n",

@@ -1,5 +1,5 @@
-# Principia R&D Stage-Aware Trigger Router & Overlap Lock
-schema_version: "0.1.0"
+# Principia R&D Stage-Aware Trigger Router & Overlap Lock (4-Layer / Canonical Workspace DAG)
+schema_version: "0.2.0"
 
 stages:
   - global
@@ -16,6 +16,7 @@ tiers:
 
 skills:
   coordinator-state-bus:
+    layer: layer_0_kernel
     stage: global
     tier: main
     required_inputs: []
@@ -25,17 +26,19 @@ skills:
       - session-checkpoint-handoff
 
   session-checkpoint-handoff:
+    layer: layer_0_kernel
     stage: global
     tier: guard
     required_inputs:
-      - "evidence/ledger.json"
+      - "synthesis/evidence_ledger.jsonl"
       - "state/handoff_queue.jsonl"
-    produces: "ACTIVE_RESUME.md"
+    produces: "memory/working/ACTIVE_RESUME.md"
     disjoint_from:
       - coordinator-state-bus
       - workspace-provisioner
 
   public-research-compliance-guard:
+    layer: layer_0_kernel
     stage: global
     tier: guard
     required_inputs: []
@@ -45,6 +48,7 @@ skills:
       - adversarial-review-board
 
   setup-principia:
+    layer: layer_0_kernel
     stage: framing_discovery
     tier: main
     required_inputs: []
@@ -54,6 +58,7 @@ skills:
       - coordinator-state-bus
 
   workspace-provisioner:
+    layer: layer_0_kernel
     stage: framing_discovery
     tier: sub
     required_inputs:
@@ -65,75 +70,84 @@ skills:
       - session-checkpoint-handoff
 
   discipline-lens-adapter:
+    layer: layer_1_discovery
     stage: framing_discovery
     tier: sub
     required_inputs:
       - "manifest.yaml"
       - ".agents/skills/discipline-lens-adapter/references/discipline-profiles.yaml"
-    produces: "handoffs/01_evidence-brief_<slug>.md"
+      - ".agents/skills/discipline-lens-adapter/references/article-type-protocols.yaml"
+    produces: "protocol_spec.json"
     disjoint_from:
       - publisher-compiler
       - public-research-compliance-guard
 
   source-acquisition-and-doi-gate:
+    layer: layer_1_discovery
     stage: acquisition_screening
     tier: guard
     required_inputs:
-      - "sources.jsonl"
+      - "discovery/01_query_matrix.json"
+      - "discovery/02_corpus_unified.jsonl"
     produces: "requests/author_pdf_queue.csv"
     disjoint_from:
       - external-tool-ingestor
       - contradiction-and-reconciler
 
   external-tool-ingestor:
+    layer: layer_1_discovery
     stage: acquisition_screening
     tier: sub
     required_inputs:
-      - "exports.json"
-    produces: "evidence/normalized_exports.json"
+      - "data/raw/"
+    produces: "discovery/02_corpus_unified.jsonl"
     disjoint_from:
       - source-acquisition-and-doi-gate
       - contradiction-and-reconciler
 
   prisma-s-calibration:
+    layer: layer_1_discovery
     stage: acquisition_screening
     tier: sub
     required_inputs:
-      - "handoffs/01_evidence-brief_<slug>.md"
-      - "passages.json"
-    produces: "handoffs/03_citation-audit_<slug>.md"
+      - "discovery/02_corpus_unified.jsonl"
+      - "protocol_spec.json"
+    produces: "discovery/04_screening_triage.json"
     disjoint_from:
       - stats-meta-reconciler
       - source-acquisition-and-doi-gate
 
   epistemic-perspective-engine:
+    layer: layer_1_discovery
     stage: synthesis_verification
     tier: main
     required_inputs:
-      - "evidence/ledger.json"
+      - "discovery/02_corpus_unified.jsonl"
       - "handoffs/01_scoping-map_<slug>.md"
-    produces: "synthesis/gap_map.json"
+    produces: "discovery/03_landscape_ideation.json"
     disjoint_from:
       - contradiction-and-reconciler
       - stats-meta-reconciler
 
   contradiction-and-reconciler:
+    layer: layer_2_appraisal
     stage: synthesis_verification
     tier: guard
     required_inputs:
-      - "evidence/normalized_exports.json"
-      - "tables_and_prose.json"
-    produces: "synthesis/contradiction_clusters.json"
+      - "synthesis/evidence_ledger.jsonl"
+      - "synthesis/extraction_matrix.json"
+    produces: "synthesis/claims_trust_cards.json"
     disjoint_from:
       - external-tool-ingestor
       - source-acquisition-and-doi-gate
       - stats-meta-reconciler
 
   stats-meta-reconciler:
+    layer: layer_2_appraisal
     stage: synthesis_verification
     tier: guard
     required_inputs:
-      - "stats_canonical.json"
+      - "synthesis/extraction_matrix.json"
       - "handoffs/04_interpretation-memo_<slug>.md"
     produces: "synthesis/effect_parity_report.json"
     disjoint_from:
@@ -141,32 +155,36 @@ skills:
       - contradiction-and-reconciler
 
   grounded-humanizer-and-linter:
+    layer: layer_3_publishing
     stage: authoring_review
     tier: guard
     required_inputs:
-      - "manuscript/sections/*.md"
+      - "manuscript/manuscript.qmd"
+      - "synthesis/evidence_ledger.jsonl"
     produces: "manuscript/lint_report.json"
     disjoint_from:
       - adversarial-review-board
       - publisher-compiler
 
   adversarial-review-board:
+    layer: layer_3_publishing
     stage: authoring_review
     tier: guard
     required_inputs:
-      - "manuscript/sections/*.md"
-      - "evidence/ledger.json"
-      - "synthesis/perspective_matrix.json"
+      - "manuscript/manuscript.qmd"
+      - "synthesis/evidence_ledger.jsonl"
+      - "synthesis/claims_trust_cards.json"
     produces: "reviews/scorecard.json"
     disjoint_from:
       - grounded-humanizer-and-linter
       - publisher-compiler
 
   publisher-compiler:
+    layer: layer_3_publishing
     stage: preflight_publishing
     tier: sub
     required_inputs:
-      - "manuscript/sections/*.md"
+      - "manuscript/manuscript.qmd"
       - "references/library.bib"
       - ".agents/skills/publisher-compiler/profiles/publisher_profiles.yaml"
       - ".agents/skills/publisher-compiler/profiles/quarto_profiles.yaml"
