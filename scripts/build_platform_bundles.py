@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify cross-platform plugin parity and build <40-file Gemini web upload ZIP bundles."""
+"""Verify cross-platform parity and build legacy shards + native Gemini, Claude/Cowork, and ChatGPT/Codex SKILL.md ZIP bundles."""
 
 from __future__ import annotations
 
@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Any
 
 CANONICAL_PLUGIN_NAME = "principia-rd-kernel"
+ORCHESTRATOR_SKILL = "principia-rd-orchestrator"
+BUNDLE_VERSION = "2.2.0"
 MAX_BUNDLE_FILES = 39
 
 INCLUDE_PATHS = (
@@ -25,6 +27,62 @@ INCLUDE_PATHS = (
     ".agents/skills",
     "adapters",
     "scripts",
+)
+
+MODULAR_SKILLS = (
+    "setup-principia",
+    "epistemic-perspective-engine",
+    "prisma-s-calibration",
+    "contradiction-and-reconciler",
+    "grounded-humanizer-and-linter",
+)
+
+ALLOWED_TEXT_EXTENSIONS = frozenset({".md", ".yaml", ".yml", ".json", ".csv", ".txt", ".pdf"})
+
+ORCHESTRATOR_REFERENCES: tuple[tuple[str, str], ...] = (
+    ("AGENTS.md", "AGENTS.md"),
+    ("docs/WORKFLOW_V2_LEAN.md", "WORKFLOW_V2_LEAN.md"),
+    ("docs/ARCHITECTURE.md", "ARCHITECTURE.md"),
+    ("schemas/workflow-strategies.yaml", "workflow-strategies.yaml"),
+    ("schemas/platform-routing.yaml", "platform-routing.yaml"),
+    ("schemas/evidence-boundary.schema.json", "evidence-boundary.schema.json"),
+    (".agents/skills/discipline-lens-adapter/references/article-type-protocols.yaml", "article-type-protocols.yaml"),
+    (".agents/skills/discipline-lens-adapter/references/discipline-profiles.yaml", "discipline-profiles.yaml"),
+)
+
+SUPPORTED_STRATEGIES = (
+    "question-matrix-curated",
+    "figures-first-empirical",
+    "atomic-notes-zettelkasten",
+    "manuscript-rescue-revision",
+)
+
+SUPPORTED_PLATFORMS = (
+    "gemini-web-antigravity",
+    "chatgpt-project-plugins",
+    "claude-cowork-code",
+    "open-local-stack",
+    "hybrid-relay",
+)
+
+PLANNED_MCP_TOOLS = (
+    "init",
+    "probe",
+    "harvest",
+    "ideate",
+    "questions",
+    "screen",
+    "curate",
+    "packet",
+    "ingest-strategy",
+    "verify-refs",
+    "verify-compute",
+    "reverse-outline",
+    "preflight",
+    "disclosure",
+    "route",
+    "validate",
+    "check",
 )
 
 
@@ -76,6 +134,161 @@ def verify_cross_platform_parity(root: Path) -> list[str]:
     return errors
 
 
+def _render_references_index() -> str:
+    lines = [
+        "## Bundled Reference Files",
+        "Consult these read-only reference files inside `references/` as needed:",
+    ]
+    for _, dest_name in ORCHESTRATOR_REFERENCES:
+        lines.append(f"- `references/{dest_name}`")
+    return "\n".join(lines)
+
+
+def _render_orchestrator_skill_md(target: str) -> str:
+    refs_block = _render_references_index()
+    if target == "gemini":
+        desc = (
+            "Coordinates the Principia R&D 6-stage scientific research and manuscript workflow inside Gemini Skills "
+            "using Google Drive, Docs, Sheets, plain-chat Deep Research, four author strategies, a 3-way evidence "
+            "boundary, and local scripts/principia.py verification handoffs. Do NOT use for fabricating citations, "
+            "bypassing HCP 1-6 approval pauses, or executing scripts inside this script-free skill bundle."
+        )
+        surface_section = (
+            "## Platform Execution: Gemini Web & Antigravity\n"
+            "- **Native Connectors**: Google Drive, Google Docs, Google Sheets, and plain-chat Deep Research.\n"
+            "- **Context Isolation**: Start a fresh chat for each isolated section packet (`discovery/packets/packet_<sec>.md`).\n"
+            "- **Local Verification Handoff**: This bundle is strictly script-free. After reasoning or structuring outputs in Docs/Sheets, instruct the author to run deterministic verification locally via `python3 scripts/principia.py <subcommand>`.\n"
+            "- **Cross-App Relay**: Update `state/ACTIVE_RESUME.md` when handing a stage to ChatGPT, Claude, or a local model.\n"
+        )
+    elif target == "claude":
+        desc = (
+            "Coordinates the Principia R&D 6-stage scientific research and manuscript workflow across desktop "
+            "Cowork plugins and local coding sessions using stateless section packets, local stdio MCP tools "
+            "(Zotero, PubMed, filesystem), four author strategies, a 3-way evidence boundary, and deterministic "
+            "scripts/principia.py checks. Do NOT use for inventing citations, skipping HCP 1-6 human sign-offs, "
+            "or overwriting locked data/raw/ files."
+        )
+        surface_section = (
+            "## Platform Execution: Cowork & Local Coding Sessions\n"
+            "- **Native Connectors**: Local `stdio` MCP servers (`zotero_mcp`, `pubmed_mcp`, `filesystem`) when enabled, plus direct local CLI access.\n"
+            "- **Context Isolation**: Run one stateless sub-task per section packet (`discovery/packets/packet_<sec>.md`).\n"
+            "- **Verification**: Execute deterministic gates directly via `python3 scripts/principia.py <subcommand>` or local MCP wrappers; keep `data/raw/` and `metadata-lock.yaml` strictly immutable.\n"
+            "- **Reference Binding**: Keep inline `(Author et al., Year)` tags until verified, then emit `mendeley_binding_checklist.csv` or the project workspace's `library.bib` for manual Mendeley/Zotero binding.\n"
+        )
+    elif target == "chatgpt":
+        desc = (
+            "Coordinates the Principia R&D 6-stage scientific research and manuscript workflow in ChatGPT Projects "
+            "and Codex using native connectors (Consensus, Elicit, SciSpace, Undermind, Google Drive, GitHub, Deep "
+            "Research), ADA quick chunking, four author strategies, a 3-way evidence boundary, and scripts/principia.py "
+            "verification handoffs. Do NOT use for fabricating DOIs or skipping HCP 1-6 author approval pauses."
+        )
+        surface_section = (
+            "## Platform Execution: ChatGPT Projects & Codex\n"
+            "- **Discovery Surface**: Invoke via `@`-mention in ChatGPT Projects (`Plugins -> Skills`) or `$` / `/skills` auto-discovery in Codex.\n"
+            "- **Native Connectors**: Consensus, Elicit, SciSpace, Undermind, Google Drive, GitHub, and Deep Research.\n"
+            "- **Chunking & Verification**: Use Python/ADA for quick CSV chunk inspection, and run authoritative deterministic gates locally (or via Codex/MCP) with `python3 scripts/principia.py <subcommand>`.\n"
+            "- **Context Isolation**: Open a project-scoped chat per section packet (`discovery/packets/packet_<sec>.md`).\n"
+        )
+    else:
+        raise ValueError(f"Unknown orchestrator target: {target!r}")
+
+    return (
+        f"---\n"
+        f"name: {ORCHESTRATOR_SKILL}\n"
+        f"description: {desc}\n"
+        f"---\n\n"
+        f"# Principia R&D Orchestrator (`{ORCHESTRATOR_SKILL}`)\n\n"
+        "Operates with senior professor and principal R&D engineer rigor. Never fabricate data, DOIs, "
+        "quotes, or quantitative claims. Distinguish observed facts, reproduced computations, external literature, "
+        "and hypotheses across provenance tiers `T1`–`T5`.\n\n"
+        f"{surface_section}\n"
+        "## Four Author Workflow Strategies (`references/workflow-strategies.yaml`)\n"
+        "- `question-matrix-curated` — Default review/SR lane (70–100 landscape → 3-way boundary → <=500-char unique question matrix or 100–200 row Scopus chunks → isolated section packets → manual Mendeley/Zotero binding).\n"
+        "- `figures-first-empirical` — Whitesides / Results-first lane for wet-lab, field, clinical, and computational empirical papers.\n"
+        "- `atomic-notes-zettelkasten` — Bottom-up Obsidian/Zotero page-pinned atomic `.md` notes clustered into section packets.\n"
+        "- `manuscript-rescue-revision` — Non-destructive reverse-outline audit, redundancy/unit cleanup, and citation harmonization for existing drafts.\n\n"
+        "## Six-Stage Linear Workflow & Mandatory Human Approval Checkpoints (HCP 1–6)\n"
+        "Pause explicitly at every HCP gate and wait for human author approval before advancing:\n"
+        "1. **Stage 1 — Theme & 70–100 Landscape** (`ideate`) → **HCP 1**: Author picks `selected_idea_id` and target scope.\n"
+        "2. **Stage 2 — Writability Gate & 3-Way Evidence Boundary** (`validate`) → **HCP 2**: Author locks `evidence_boundary.json` and `writability_verdict`.\n"
+        "3. **Stage 3 — Question Matrix / Chunked Scopus + DOI Audit** (`questions`, `harvest`, `curate --mode scopus-chunks`) → **HCP 3**: Author approves <=500-char deduplicated questions and retraction/PDF queues.\n"
+        "4. **Stage 4 — Isolated Section Curation & Figure Blueprints** (`curate --mode section-batches`, `packet`) → **HCP 4**: Author resolves `Q3_Q4_flagged` / control-gap rows and approves manual conceptual figures (no AI image generation).\n"
+        "5. **Stage 5 — Isolated Section Drafting & Live Output Check** (`verify-refs`, `verify-compute`) → **HCP 5**: Author verifies thesis voice, live numeric parity, and zero unmatched/retracted citations.\n"
+        "6. **Stage 6 — Two-Tier Audit & Manual Mendeley/Zotero Handoff** (`preflight`, `reverse-outline`, optional `disclosure`) → **HCP 6**: Author signs off on Review Board scorecard and binds final citations manually.\n\n"
+        "## Three-Way Evidence Boundary (`references/evidence-boundary.schema.json`)\n"
+        "- `strict_confirmed`: Matches required architecture/method criteria; eligible for strict headline tallies.\n"
+        "- `adjacent_context`: Related baseline/context retained for framing only; excluded from strict tallies.\n"
+        "- `opposite_question_exclude`: Keyword-collision category errors or inverse-question papers; blocked from positive citation.\n\n"
+        "## Local Verification CLI Handoffs (`scripts/principia.py`)\n"
+        "- `python3 scripts/principia.py route --platform <profile> --stage <1..6>`\n"
+        "- `python3 scripts/principia.py init --slug <slug> --strategy <strategy> --platform <profile>`\n"
+        "- `python3 scripts/principia.py probe` / `harvest` / `ideate` / `questions` / `screen` / `curate` / `packet`\n"
+        "- `python3 scripts/principia.py ingest-strategy` / `verify-refs` / `verify-compute` / `reverse-outline` / `preflight` / `disclosure`\n"
+        "- `python3 scripts/principia.py validate` / `check`\n\n"
+        f"{refs_block}\n"
+    )
+
+
+def _write_orchestrator_zip(root: Path, zip_path: Path, target: str) -> int:
+    zip_path.parent.mkdir(parents=True, exist_ok=True)
+    skill_md = _render_orchestrator_skill_md(target)
+    count = 0
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(f"{ORCHESTRATOR_SKILL}/SKILL.md", skill_md.encode("utf-8"))
+        count += 1
+        for src_rel, dest_name in ORCHESTRATOR_REFERENCES:
+            src_path = root / src_rel
+            if not src_path.is_file():
+                raise FileNotFoundError(f"Missing orchestrator reference file: {src_rel}")
+            if src_path.suffix.lower() not in ALLOWED_TEXT_EXTENSIONS:
+                raise ValueError(f"Disallowed extension in orchestrator reference: {src_rel}")
+            zf.write(src_path, arcname=f"{ORCHESTRATOR_SKILL}/references/{dest_name}")
+            count += 1
+    return count
+
+
+def _write_modular_skill_zip(root: Path, skill_name: str, zip_path: Path) -> int:
+    skill_dir = root / ".agents" / "skills" / skill_name
+    skill_md = skill_dir / "SKILL.md"
+    if not skill_md.is_file():
+        raise FileNotFoundError(f"Missing modular SKILL.md: {skill_md}")
+
+    zip_path.parent.mkdir(parents=True, exist_ok=True)
+    count = 0
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.write(skill_md, arcname=f"{skill_name}/SKILL.md")
+        count += 1
+        refs_dir = skill_dir / "references"
+        if refs_dir.is_dir():
+            for item in sorted(refs_dir.rglob("*")):
+                if not item.is_file():
+                    continue
+                if any(part.startswith(".") for part in item.relative_to(refs_dir).parts):
+                    continue
+                if item.suffix.lower() not in ALLOWED_TEXT_EXTENSIONS:
+                    continue
+                rel_ref = item.relative_to(skill_dir).as_posix()
+                zf.write(item, arcname=f"{skill_name}/{rel_ref}")
+                count += 1
+    return count
+
+
+def _write_chatgpt_plugin_manifest(manifest_path: Path) -> None:
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "schema_version": "0.1.0",
+        "bundle_version": BUNDLE_VERSION,
+        "canonical_skills_dir": ".agents/skills",
+        "orchestrator_skill": ORCHESTRATOR_SKILL,
+        "modular_skills": list(MODULAR_SKILLS),
+        "cli_entrypoint": "scripts/principia.py",
+        "supported_strategies": list(SUPPORTED_STRATEGIES),
+        "supported_platforms": list(SUPPORTED_PLATFORMS),
+        "planned_mcp_tools": list(PLANNED_MCP_TOOLS),
+    }
+    manifest_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+
 def collect_bundle_files(root: Path) -> list[Path]:
     files: list[Path] = []
     for rel in INCLUDE_PATHS:
@@ -115,16 +328,44 @@ def build_bundles(root: Path, output_dir: Path) -> list[tuple[Path, int]]:
     return generated
 
 
+def build_native_skill_bundles(root: Path, dist_root: Path) -> list[tuple[Path, int]]:
+    generated: list[tuple[Path, int]] = []
+
+    # A. Native Gemini Skills (strictly script-free)
+    gemini_dir = dist_root / "gemini-skills"
+    z_g = gemini_dir / f"{ORCHESTRATOR_SKILL}.zip"
+    generated.append((z_g, _write_orchestrator_zip(root, z_g, "gemini")))
+    for skill in MODULAR_SKILLS:
+        zp = gemini_dir / "modular" / f"{skill}.zip"
+        generated.append((zp, _write_modular_skill_zip(root, skill, zp)))
+
+    # B. Native Claude / Cowork Skills
+    claude_dir = dist_root / "claude-skills"
+    z_c = claude_dir / f"{ORCHESTRATOR_SKILL}.zip"
+    generated.append((z_c, _write_orchestrator_zip(root, z_c, "claude")))
+    for skill in MODULAR_SKILLS:
+        zp = claude_dir / "modular" / f"{skill}.zip"
+        generated.append((zp, _write_modular_skill_zip(root, skill, zp)))
+
+    # C. Native ChatGPT / Codex Skill & plugin-manifest.json
+    codex_dir = dist_root / "chatgpt-codex-skills"
+    z_o = codex_dir / f"{ORCHESTRATOR_SKILL}.zip"
+    generated.append((z_o, _write_orchestrator_zip(root, z_o, "chatgpt")))
+    _write_chatgpt_plugin_manifest(codex_dir / "plugin-manifest.json")
+
+    return generated
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="build_platform_bundles.py",
-        description="Verify cross-platform parity and build <40-file Gemini upload ZIP bundles.",
+        description="Verify cross-platform parity and build legacy shards + native Gemini, Claude/Cowork, and ChatGPT/Codex SKILL.md bundles.",
     )
     parser.add_argument(
         "--output-dir",
         type=Path,
         default=Path("dist/gemini-app-bundles"),
-        help="Destination directory for ZIP bundles (default: dist/gemini-app-bundles).",
+        help="Destination directory for legacy <40-file ZIP shards (default: dist/gemini-app-bundles).",
     )
     args = parser.parse_args(argv)
 
@@ -136,12 +377,19 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     out_dir = args.output_dir if args.output_dir.is_absolute() else (root / args.output_dir)
+    dist_root = out_dir.parent
+
     bundles = build_bundles(root, out_dir)
     for zip_path, count in bundles:
         if count >= 40:
             print(f"ERROR: Bundle {zip_path} has {count} files (>=40 limit).", file=sys.stderr)
             return 1
         print(f"BUNDLE: {zip_path.relative_to(root).as_posix()} ({count} files)")
+
+    native_bundles = build_native_skill_bundles(root, dist_root)
+    for zip_path, count in native_bundles:
+        print(f"SKILL_BUNDLE: {zip_path.relative_to(root).as_posix()} ({count} files)")
+    print(f"MANIFEST: {(dist_root / 'chatgpt-codex-skills' / 'plugin-manifest.json').relative_to(root).as_posix()}")
 
     return 0
 

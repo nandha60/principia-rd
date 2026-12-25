@@ -42,9 +42,9 @@ All three AI platforms execute the same canonical `SKILL.md` bundles under `.age
 | **Anthropic** | Claude Code + Cowork / apps | `.claude-plugin/plugin.json` & `marketplace.json` | [adapters/claude/cowork-and-hooks-guide.md](adapters/claude/cowork-and-hooks-guide.md) | `.agents/skills/*/SKILL.md` |
 
 ## Cross-Platform Install Paths
-- **Google Antigravity / Gemini**: Load root `plugin.json` (`principia-rd-kernel`) and `adapters/google/orchestration-guide.md`, or upload the `<40`-file ZIP bundle built in `dist/gemini-app-bundles/` via `scripts/build_platform_bundles.py`.
-- **OpenAI Codex / ChatGPT Business**: Register via `.agents/plugins/marketplace.json` and follow `adapters/openai/codex-cloud-and-projects.md` (with `scripts/corpus_search.py` for local PDF/text passage retrieval).
-- **Claude Code / Cowork**: Install via `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`; configure hooks in `hooks.json` and read-only Review Board profiles via `adapters/claude/cowork-and-hooks-guide.md`.
+- **Google Antigravity / Gemini**: Load root `plugin.json` (`principia-rd-kernel`) and `adapters/google/orchestration-guide.md`, upload `dist/gemini-skills/principia-rd-orchestrator.zip` (or `modular/` ZIPs, strictly script-free) via **Customize → Skills → Upload**, or use legacy `<40`-file shards in `dist/gemini-app-bundles/`.
+- **OpenAI Codex / ChatGPT Business**: Register via `.agents/plugins/marketplace.json`, upload `dist/chatgpt-codex-skills/principia-rd-orchestrator.zip` (paired with `plugin-manifest.json`) in **Plugins → Skills**, and follow `adapters/openai/codex-cloud-and-projects.md`.
+- **Claude Code / Cowork**: Install via `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`, or upload `dist/claude-skills/principia-rd-orchestrator.zip` (and `modular/` ZIPs) to `claude.ai/plugins` / Cowork; see `adapters/claude/cowork-and-hooks-guide.md`.
 
 ## Data Sovereignty & Private Workspaces
 - Workspaces are provisioned on demand under gitignored `workspace/<project_slug>/` via `python3 scripts/init_workspace.py`.

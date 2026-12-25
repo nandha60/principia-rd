@@ -1380,6 +1380,72 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
             cmd=(sys.executable, "scripts/build_platform_bundles.py"),
             expected_exit=0,
         ),
+        CheckSpec(
+            name="cross_platform_bundle_gate",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, re, sys, zipfile\n"
+                    "from pathlib import Path\n"
+                    "mods=['setup-principia','epistemic-perspective-engine','prisma-s-calibration','contradiction-and-reconciler','grounded-humanizer-and-linter']\n"
+                    "gemini_zips=[Path('dist/gemini-skills/principia-rd-orchestrator.zip')]+[Path(f'dist/gemini-skills/modular/{m}.zip') for m in mods]\n"
+                    "claude_zips=[Path('dist/claude-skills/principia-rd-orchestrator.zip')]+[Path(f'dist/claude-skills/modular/{m}.zip') for m in mods]\n"
+                    "codex_zips=[Path('dist/chatgpt-codex-skills/principia-rd-orchestrator.zip')]\n"
+                    "all_zips=gemini_zips+claude_zips+codex_zips\n"
+                    "assert len(all_zips)==13\n"
+                    "bad_gem={'.py','.js','.sh','.pyc','.zip','.doc','.xls','.ppt'}\n"
+                    "name_re=re.compile(r'^[a-z0-9]+(-[a-z0-9]+)*$')\n"
+                    "for zp in all_zips:\n"
+                    "    assert zp.is_file(), f'Missing {zp}'\n"
+                    "    assert zp.stat().st_size < 100*1024*1024, f'Too big {zp}'\n"
+                    "    with zipfile.ZipFile(zp) as zf:\n"
+                    "        assert zf.testzip() is None, f'Corrupt {zp}'\n"
+                    "        names=[n for n in zf.namelist() if not n.endswith('/')]\n"
+                    "        assert 1 <= len(names) <= 100, (zp, len(names))\n"
+                    "        tops={n.split('/',1)[0] for n in names}\n"
+                    "        assert len(tops)==1, (zp, tops)\n"
+                    "        top=next(iter(tops))\n"
+                    "        skill_entry=f'{top}/SKILL.md'\n"
+                    "        assert skill_entry in names, (zp, skill_entry)\n"
+                    "        for n in names:\n"
+                    "            parts=n.split('/')\n"
+                    "            assert not any(pt.startswith('.') for pt in parts), (zp, n)\n"
+                    "            ext=Path(n).suffix.lower()\n"
+                    "            assert ext!='.pyc', (zp, n)\n"
+                    "            if zp in gemini_zips:\n"
+                    "                assert ext not in bad_gem, (zp, n)\n"
+                    "        txt=zf.read(skill_entry).decode('utf-8')\n"
+                    "        assert txt.startswith('---\\n'), (zp, 'no fm')\n"
+                    "        fm_end=txt.index('\\n---\\n', 4)\n"
+                    "        fm_raw=txt[4:fm_end]\n"
+                    "        body=txt[fm_end+5:]\n"
+                    "        assert len(body)<500000, (zp, len(body))\n"
+                    "        fm={}\n"
+                    "        for ln in fm_raw.splitlines():\n"
+                    "            if ':' in ln:\n"
+                    "                k,v=ln.split(':',1); fm[k.strip()]=v.strip().strip('\"').strip(\"'\")\n"
+                    "        nm=fm.get('name',''); ds=fm.get('description','')\n"
+                    "        assert nm==top, (zp, nm, top)\n"
+                    "        assert name_re.match(nm) and 1<=len(nm)<=64, (zp, nm)\n"
+                    "        assert 'anthropic' not in nm and 'claude' not in nm, (zp, nm)\n"
+                    "        assert ds and len(ds)<=1024 and '\\\\$' not in ds, (zp, len(ds))\n"
+                    "        if top=='principia-rd-orchestrator':\n"
+                    "            refs=sorted(set(re.findall(r'references/[A-Za-z0-9._-]+', txt)))\n"
+                    "            assert refs, (zp, 'no refs listed')\n"
+                    "            for ref in refs:\n"
+                    "                assert f'{top}/{ref}' in names, (zp, ref)\n"
+                    "mp=Path('dist/chatgpt-codex-skills/plugin-manifest.json')\n"
+                    "assert mp.is_file(), 'Missing plugin-manifest.json'\n"
+                    "md=json.loads(mp.read_text(encoding='utf-8'))\n"
+                    "assert md['modular_skills']==mods, md\n"
+                    "assert set(md['supported_strategies'])=={'question-matrix-curated','figures-first-empirical','atomic-notes-zettelkasten','manuscript-rescue-revision'}, md\n"
+                    "assert md['orchestrator_skill']=='principia-rd-orchestrator'\n"
+                    "sys.exit(0)\n"
+                ),
+            ),
+            expected_exit=0,
+        ),
     ]
 
 

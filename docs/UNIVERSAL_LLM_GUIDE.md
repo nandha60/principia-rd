@@ -15,6 +15,12 @@ python3 scripts/principia.py init --slug my-study --platform claude-cowork-code
 ```
 Every provisioned workspace records `primary_platform` and `allow_cross_app_relay: true` in `manifest.yaml` and a `## Platform Relay State` block in `state/ACTIVE_RESUME.md` pointing to `discovery/packets/`.
 
+### Native `SKILL.md` Bundle Outputs (`python3 scripts/build_platform_bundles.py`)
+Running `python3 scripts/build_platform_bundles.py` builds 3 native upload folders (plus legacy `<40`-file `dist/gemini-app-bundles/` shards):
+- **Gemini Skills (`dist/gemini-skills/`)** — strictly script-free (`.md`/`.yaml`/`.json`/`.csv`/`.txt`/`.pdf` only). On `gemini.google.com` or `chrome://skills`, open **Customize → Skills → Upload** and upload `principia-rd-orchestrator.zip` (or individual ZIPs under `modular/`). Gems were replaced by Skills in Dec 2026.
+- **Claude / Cowork (`dist/claude-skills/`)** — upload `principia-rd-orchestrator.zip` (or individual ZIPs under `modular/`) via `claude.ai/plugins` or Cowork, keeping local verification via `scripts/principia.py` or `stdio` MCP.
+- **ChatGPT / Codex (`dist/chatgpt-codex-skills/`)** — upload `principia-rd-orchestrator.zip` via **Plugins → Skills** (`@`-mentionable) or discover native `.agents/skills/` directly in Codex (`$` / `/skills`). Companion metadata lives in `plugin-manifest.json`.
+
 ---
 
 ## 1. Runtime & Model Matrix
