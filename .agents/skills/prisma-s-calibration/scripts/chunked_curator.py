@@ -5,14 +5,43 @@ from __future__ import annotations
 
 import argparse
 import csv
+import html
 import json
 import re
 import sys
+import unicodedata
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
 DOI_PREFIX_RE = re.compile(r"^(?:https?://(?:dx\.)?doi\.org/|doi:)", re.IGNORECASE)
+HTML_TAG_RE = re.compile(r"<[^>]+>")
+TRAILING_INITIALS_RE = re.compile(r"^[A-Z]{1,4}\.?$")
+NOBILIARY_PARTICLES = {"de", "da", "del", "della", "der", "des", "di", "du", "la", "le", "dos", "das", "van", "von", "bin", "ibn", "al", "el"}
+PREPRINT_DOI_PREFIXES = (
+    "10.21203/rs.",
+    "10.20944/preprints",
+    "10.1101/",
+    "10.26434/",
+    "10.31219/",
+    "10.48550/arxiv",
+    "10.2139/ssrn",
+)
+BOUNDARY_STOPWORDS = {
+    "with", "from", "that", "this", "must", "only", "using", "under", "into",
+    "when", "where", "which", "while", "such", "also", "both", "than", "then",
+    "have", "been", "were", "will", "over", "each", "more", "most", "less",
+    "least", "other", "their", "there", "these", "those", "about", "after",
+    "before", "between", "without", "within", "across", "against", "among",
+    "through", "during", "including", "excluding", "excluded", "studies", "study",
+    "primary", "strict", "adjacent", "context", "explicit", "explicitly", "tested",
+    "evaluated", "reported", "retained", "claims", "claim", "evidence", "data",
+    "peer", "reviewed", "published", "records", "record", "trials", "trial",
+    "assay", "assays", "analysis", "analyses", "control", "controls", "lacking",
+    "unless", "specifically", "included", "evaluating", "superiority", "minimum",
+    "criteria", "criterion", "matching", "matched", "related", "general",
+    "domain", "domains", "non", "pure", "purely", "experimental",
+}
 REVIEW_TYPE_TOKENS = {
     "review", "systematic-review", "systematic_review", "scoping-review",
     "scoping_review", "narrative-review", "narrative_review", "critical-review",
@@ -37,12 +66,27 @@ PREDATORY_RE = re.compile(r"\b(predatory|hijacked|disbanded|delisted|beall)\b", 
 RETRACT_STATUS_TOKENS = {"retracted", "withdrawn", "disbanded", "excluded_retracted", "predatory_or_retracted_blocked"}
 
 
+def clean_html_text(raw: Any) -> str:
+    if raw is None:
+        return ""
+    out = str(raw)
+    for _ in range(3):
+        unescaped = html.unescape(out)
+        if unescaped == out:
+            break
+        out = unescaped
+    out = HTML_TAG_RE.sub("", out)
+    out = out.replace("\u00a0", " ")
+    return re.sub(r"\s+", " ", out).strip()
+
+
 def normalize_doi(raw: str) -> str:
     return DOI_PREFIX_RE.sub("", raw.strip()).strip().lower()
 
 
 def normalize_title(raw: str) -> str:
-    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9\s]", " ", raw.strip().lower())).strip()
+    cleaned = clean_html_text(raw)
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9\s]", " ", cleaned.strip().lower())).strip()
 
 
 def _safe_int(val: Any, default: int = 0) -> int:
@@ -54,41 +98,117 @@ def _safe_int(val: Any, default: int = 0) -> int:
         return default
 
 
-def _extract_first_surname(rec: dict[str, Any]) -> str:
-    raw = str(rec.get("first_author") or rec.get("author") or "").strip()
-    if not raw:
-        authors = rec.get("authors_list") or rec.get("authors") or []
-        if isinstance(authors, list) and authors:
-            first = authors[0]
-            raw = first.get("display_name") or first.get("name") or "" if isinstance(first, dict) else str(first)
-        elif isinstance(authors, str):
-            raw = authors
-    first_seg = re.split(r";|\band\b", raw.strip(), maxsplit=1)[0].strip()
-    if not first_seg:
+def _is_preprint(rec: dict[str, Any], doi: str | None = None) -> bool:
+    if rec.get("is_preprint") is True or str(rec.get("is_preprint") or "").lower() in {"true", "1", "yes"}:
+        return True
+    norm_doi = doi if doi is not None else normalize_doi(str(rec.get("doi") or ""))
+    if norm_doi and any(norm_doi.startswith(p) for p in PREPRINT_DOI_PREFIXES):
+        return True
+    st = str(rec.get("study_type") or rec.get("type") or rec.get("evidence_role") or "").lower()
+    if "preprint" in st:
+        return True
+    return False
+
+
+def _parse_surname_from_string(author_str: str) -> str:
+    cleaned = clean_html_text(author_str)
+    if not cleaned:
         return "Unknown"
-    if "," in first_seg:
-        return first_seg.split(",", 1)[0].strip()
-    parts = first_seg.split()
-    return parts[-1].strip() if parts else "Unknown"
+    if "," in cleaned:
+        return cleaned.split(",", 1)[0].strip() or "Unknown"
+    tokens = [t.strip(".,;") for t in cleaned.split() if t.strip(".,;")]
+    if not tokens:
+        return "Unknown"
+    if len(tokens) == 1:
+        return tokens[0]
+    if TRAILING_INITIALS_RE.match(tokens[-1]):
+        end = len(tokens)
+        while end > 1 and TRAILING_INITIALS_RE.match(tokens[end - 1]):
+            end -= 1
+        prefix = tokens[:end]
+        if prefix and any(any(ch.islower() for ch in tok) for tok in prefix):
+            return " ".join(prefix)
+    idx = len(tokens) - 1
+    while idx > 1 and tokens[idx - 1].lower() in NOBILIARY_PARTICLES:
+        idx -= 1
+    return " ".join(tokens[idx:])
+
+
+def _extract_authors_raw_list(rec: dict[str, Any]) -> list[str]:
+    authors = rec.get("authors_list") or rec.get("authors") or []
+    if isinstance(authors, list) and authors:
+        out: list[str] = []
+        for item in authors:
+            if isinstance(item, dict):
+                if isinstance(item.get("lastName"), str) and item["lastName"].strip():
+                    ln = clean_html_text(item["lastName"])
+                    ini = clean_html_text(item.get("initials") or item.get("firstName") or "")
+                    out.append(f"{ln}, {ini}" if ini else ln)
+                else:
+                    raw = item.get("fullName") or item.get("display_name") or item.get("name") or ""
+                    if clean_html_text(raw):
+                        out.append(clean_html_text(raw))
+            elif clean_html_text(item):
+                out.append(clean_html_text(item))
+        if out:
+            return out
+    elif isinstance(authors, str) and authors.strip():
+        return [clean_html_text(a) for a in re.split(r";|\band\b", authors) if clean_html_text(a)]
+    fa = str(rec.get("first_author") or rec.get("author") or "").strip()
+    if fa:
+        return [clean_html_text(a) for a in re.split(r";|\band\b", fa) if clean_html_text(a)]
+    return []
+
+
+def _extract_first_surname(rec: dict[str, Any]) -> str:
+    authors = _extract_authors_raw_list(rec)
+    if authors:
+        return _parse_surname_from_string(authors[0])
+    return "Unknown"
 
 
 def _make_author_year_tag(rec: dict[str, Any]) -> str:
     explicit = str(rec.get("author_year_tag") or "").strip()
     if explicit:
         return explicit if explicit.startswith("(") else f"({explicit})"
-    surname = _extract_first_surname(rec)
+    authors = _extract_authors_raw_list(rec)
     year = _safe_int(rec.get("year"), 0)
     yr_str = str(year) if year > 0 else "n.d."
-    authors = rec.get("authors_list") or rec.get("authors") or ""
-    if isinstance(authors, list):
-        n_auth = len(authors)
-    elif isinstance(authors, str) and authors.strip():
-        n_auth = len([a for a in re.split(r";|\band\b", authors) if a.strip()])
-    else:
-        n_auth = 1
-    if n_auth >= 3:
-        return f"({surname} et al., {yr_str})"
-    return f"({surname}, {yr_str})"
+    if not authors:
+        return f"(Unknown, {yr_str})"
+    s1 = _parse_surname_from_string(authors[0])
+    if len(authors) == 1:
+        return f"({s1}, {yr_str})"
+    if len(authors) == 2:
+        s2 = _parse_surname_from_string(authors[1])
+        return f"({s1} & {s2}, {yr_str})"
+    return f"({s1} et al., {yr_str})"
+
+
+def _disambiguate_author_year_tags(records: list[dict[str, Any]]) -> None:
+    """Append deterministic a/b/c suffixes when distinct records share an identical (author_year_tag)."""
+    groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for rec in records:
+        tag = str(rec.get("author_year_tag") or "").strip()
+        if tag:
+            groups[tag].append(rec)
+    for tag, items in groups.items():
+        if len(items) < 2:
+            continue
+        m = re.match(r"^\((.+?,\s*(?:19|20)\d{2})\)$", tag)
+        if not m:
+            continue
+        base = m.group(1)
+        items.sort(key=lambda r: (str(r.get("doi") or ""), str(r.get("citekey") or "")))
+        for idx, rec in enumerate(items):
+            suffix = chr(ord("a") + idx) if idx < 26 else f"_{idx + 1}"
+            rec["author_year_tag"] = f"({base}{suffix})"
+
+
+def _surname_slug(raw: str) -> str:
+    folded = raw.replace("ı", "i").replace("İ", "I")
+    folded = "".join(ch for ch in unicodedata.normalize("NFKD", folded) if not unicodedata.combining(ch))
+    return re.sub(r"[^a-z0-9]", "", folded.lower()) or "anon"
 
 
 def _make_citekey(rec: dict[str, Any], used: set[str]) -> str:
@@ -96,10 +216,10 @@ def _make_citekey(rec: dict[str, Any], used: set[str]) -> str:
     if explicit and explicit.lower() not in used:
         used.add(explicit.lower())
         return explicit
-    surname_slug = re.sub(r"[^a-z0-9]", "", _extract_first_surname(rec).lower()) or "anon"
+    surname_slug = _surname_slug(_extract_first_surname(rec))
     year = _safe_int(rec.get("year"), 0)
     yr_str = str(year) if year > 0 else "nd"
-    words = [w for w in re.findall(r"[a-z0-9]+", str(rec.get("title") or "").lower()) if w not in {"the", "a", "an", "of", "in", "on", "for", "and", "to", "with"}]
+    words = [w for w in re.findall(r"[a-z0-9]+", clean_html_text(rec.get("title") or "").lower()) if w not in {"the", "a", "an", "of", "in", "on", "for", "and", "to", "with"}]
     kw = words[0][:12] if words else "study"
     base = f"{surname_slug}{yr_str}{kw}"
     key = base
@@ -109,6 +229,22 @@ def _make_citekey(rec: dict[str, Any], used: set[str]) -> str:
         key = f"{base}_{n}"
     used.add(key.lower())
     return key
+
+
+def _infer_mechanism_group(text_low: str) -> str:
+    if any(k in text_low for k in ("chitosan", "alginate", "cellulose nanocrystal", "biopolymer", "pectin", "gelatin", "cyclodextrin", "beads", "hydrogel")):
+        return "Biopolymer / encapsulated carrier"
+    if any(k in text_low for k in ("spodoptera", "aphid", "aphis", "bemisia", "tuta absoluta", "dysdercus", "schizaphis", "liriomyza", "plutella", "tetranychus")):
+        return "Foliar / crop arthropod bioefficacy"
+    if any(k in text_low for k in ("aedes", "culex", "anopheles", "mosquito")):
+        return "Mosquito / vector larvicidal context"
+    if any(k in text_low for k in ("tribolium", "sitophilus", "stored grain", "stored-product", "weevil")):
+        return "Stored-product pest context"
+    if any(k in text_low for k in ("phytotox", "honeybee", "apis mellifera", "pollinator", "trichogramma", "non-target", "ecotox", "varroa")):
+        return "Non-target / phytotoxicity & biosafety"
+    if any(k in text_low for k in ("ultrasoni", "high-shear", "phase inversion", "zeta potential", "polydispersity", "ostwald", "droplet size")):
+        return "Nanoemulsion formulation & stability"
+    return ""
 
 
 def _is_retracted_or_predatory(rec: dict[str, Any]) -> tuple[bool, str]:
@@ -216,27 +352,61 @@ def load_boundary(path: Path | None) -> dict[str, Any]:
     return data
 
 
+def _content_tokens(text: str) -> set[str]:
+    return {
+        t
+        for t in re.findall(r"[a-z0-9]{4,}", clean_html_text(text).lower())
+        if t not in BOUNDARY_STOPWORDS
+    }
+
+
 def _criteria_match(text_low: str, criteria: list[str]) -> bool:
     for crit in criteria:
-        c = str(crit).strip().lower()
+        c = clean_html_text(crit).lower()
         if not c:
             continue
-        if c in text_low:
+        if len(c.split()) <= 6 and c in text_low:
             return True
-        tokens = [t for t in re.findall(r"[a-z0-9]{4,}", c) if t not in {"with", "from", "that", "this", "must", "only", "using", "under"}]
+        tokens = sorted(_content_tokens(c))
         if len(tokens) >= 2 and sum(1 for t in tokens if t in text_low) >= min(2, len(tokens)):
             return True
     return False
 
 
+def _exclusion_match(text_low: str, exclusions: list[str], positive_tokens: set[str]) -> bool:
+    """Match opposite-question exclusions using ONLY short phrases or tokens disjoint from positive criteria."""
+    for crit in exclusions:
+        c = clean_html_text(crit).lower()
+        if not c:
+            continue
+        words = c.split()
+        # Short explicit exclusion label (e.g., "perovskite solar cell", "tumor chemotherapy nanocarrier")
+        if len(words) <= 6 and c in text_low:
+            return True
+        # Check hyphenated compound phrases inside long prose sentences (e.g., "food-packaging", "shelf-life")
+        for comp in re.findall(r"[a-z]{3,}-[a-z]{3,}", c):
+            parts = set(comp.split("-"))
+            if parts.isdisjoint(positive_tokens) and (comp in text_low or comp.replace("-", " ") in text_low):
+                return True
+        # Disjoint exclusion-only tokens (exclude every domain noun shared with strict/adjacent criteria)
+        disjoint = {t for t in _content_tokens(c) if t not in positive_tokens}
+        if len(disjoint) >= 2:
+            hits = sum(1 for t in disjoint if re.search(rf"\b{re.escape(t)}\b", text_low))
+            if hits >= 2:
+                return True
+    return False
+
+
 def _classify_evidence_role(rec: dict[str, Any]) -> str:
+    if _is_preprint(rec):
+        return "preprint_monitoring_only"
     explicit = str(rec.get("evidence_role") or "").strip().lower()
-    if explicit in {"primary_evidence", "narrative_review"}:
+    if explicit in {"primary_evidence", "narrative_review", "preprint_monitoring_only"}:
         return explicit
     st = str(rec.get("study_type") or rec.get("type") or "").strip().lower().replace(" ", "-")
     if st in REVIEW_TYPE_TOKENS or "review" in st or "meta-analysis" in st:
         return "narrative_review"
-    if REVIEW_TITLE_RE.search(str(rec.get("title") or "")):
+    if REVIEW_TITLE_RE.search(clean_html_text(rec.get("title") or "")):
         return "narrative_review"
     return "primary_evidence"
 
@@ -245,6 +415,8 @@ def _classify_quality_tier(rec: dict[str, Any]) -> str:
     is_bad, _ = _is_retracted_or_predatory(rec)
     if is_bad:
         return "predatory_or_retracted_blocked"
+    if _is_preprint(rec):
+        return "Q3_Q4_flagged"
     explicit = str(rec.get("quality_tier") or "").strip()
     if explicit in {"Q1_Q2_verified", "Q3_Q4_flagged", "predatory_or_retracted_blocked"}:
         return explicit
@@ -263,7 +435,10 @@ def _classify_boundary(rec: dict[str, Any], text_low: str, boundary: dict[str, A
     opp = [str(x) for x in (boundary.get("opposite_question_exclusions") or [])]
     strict = [str(x) for x in (boundary.get("strict_confirmed_criteria") or [])]
     adj = [str(x) for x in (boundary.get("adjacent_context_criteria") or [])]
-    if opp and _criteria_match(text_low, opp):
+    positive_tokens: set[str] = set()
+    for crit in strict + adj:
+        positive_tokens.update(_content_tokens(crit))
+    if opp and _exclusion_match(text_low, opp, positive_tokens):
         return "opposite_question_exclude"
     if strict and _criteria_match(text_low, strict):
         return "strict_confirmed"
@@ -279,7 +454,7 @@ def _split_terms(raw: str) -> list[str]:
 def _write_csv(path: Path, rows: list[dict[str, Any]], fieldnames: list[str]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="") as fh:
-        writer = csv.DictWriter(fh, fieldnames=fieldnames, extrasaction="ignore")
+        writer = csv.DictWriter(fh, fieldnames=fieldnames, extrasaction="ignore", lineterminator="\n")
         writer.writeheader()
         for row in rows:
             flat = {}
@@ -299,6 +474,7 @@ MASTER_FIELDS = [
     "title",
     "journal",
     "year",
+    "is_preprint",
     "evidence_role",
     "evidence_boundary",
     "quality_tier",
@@ -310,12 +486,16 @@ MASTER_FIELDS = [
     "is_retracted",
     "primary_section",
     "cross_section_tags",
+    "principle_of_action",
+    "mechanism_group",
     "exclusion_code",
 ]
 
 
 def _write_master_outputs(out_master: Path, records: list[dict[str, Any]], summary: dict[str, Any]) -> tuple[Path, Path]:
-    if out_master.suffix.lower() in {".json", ".csv"}:
+    if out_master.suffix.lower() in {".json", ".csv"} or (
+        out_master.name == "master_reference_pool" and not out_master.is_dir()
+    ):
         json_path = out_master.with_suffix(".json")
         csv_path = out_master.with_suffix(".csv")
     else:
@@ -365,6 +545,7 @@ def run_scopus_chunks(
     exclude_terms: list[str],
     out_sections_dir: Path | None,
     out_master: Path | None,
+    allow_empty: bool = False,
 ) -> tuple[dict[str, Any], list[str]]:
     if not (100 <= chunk_size <= 200):
         raise ValueError(f"chunk_size must be between 100 and 200 (got {chunk_size}).")
@@ -378,7 +559,6 @@ def run_scopus_chunks(
     duplicates = 0
     chunk_logs: list[dict[str, Any]] = []
     archive_breakdown: Counter[str] = Counter()
-    opp_terms = [str(x) for x in (boundary.get("opposite_question_exclusions") or [])]
 
     for c_idx, start in enumerate(range(0, total, chunk_size), start=1):
         chunk = records[start : start + chunk_size]
@@ -387,7 +567,8 @@ def run_scopus_chunks(
         c_dup = 0
         for rec in chunk:
             doi = normalize_doi(str(rec.get("doi") or ""))
-            tnorm = normalize_title(str(rec.get("title") or ""))
+            clean_title = clean_html_text(rec.get("title") or "")
+            tnorm = normalize_title(clean_title)
             yr = _safe_int(rec.get("year"), 0)
             ty_key = f"{tnorm}:{yr}" if tnorm else ""
 
@@ -400,9 +581,10 @@ def run_scopus_chunks(
             if ty_key:
                 seen_titles.add(ty_key)
 
-            text = _record_text(rec)
+            text = clean_html_text(_record_text(rec))
             text_low = text.lower()
             is_bad, bad_reason = _is_retracted_or_predatory(rec)
+            is_prep = _is_preprint(rec, doi)
             qual = _classify_quality_tier(rec)
             role = _classify_evidence_role(rec)
             eb = _classify_boundary(rec, text_low, boundary)
@@ -410,9 +592,10 @@ def run_scopus_chunks(
             excl_code = ""
             if is_bad:
                 excl_code = f"EXCL_{bad_reason.upper()}"
-            elif opp_terms and _criteria_match(text_low, opp_terms):
+            elif is_prep:
+                excl_code = "EXCL_PREPRINT"
+            elif eb == "opposite_question_exclude":
                 excl_code = "EXCL_OPPOSITE_QUESTION"
-                eb = "opposite_question_exclude"
             elif exclude_terms and any(et in text_low for et in exclude_terms):
                 excl_code = "EXCL_TERM_FILTER"
             elif include_terms and not any(it in text_low for it in include_terms):
@@ -420,13 +603,15 @@ def run_scopus_chunks(
 
             has_contra = bool(CONTRADICTION_RE.search(text) or _correction_flag(rec))
             ctrl_gap = (role == "primary_evidence") and not bool(CONTROL_PRESENT_RE.search(text))
+            poa = str(rec.get("principle_of_action") or rec.get("mechanism_group") or "").strip() or _infer_mechanism_group(text_low)
             entry = {
                 "citekey": _make_citekey(rec, used_keys),
                 "author_year_tag": _make_author_year_tag(rec),
                 "doi": doi,
-                "title": str(rec.get("title") or "").strip(),
-                "journal": str(rec.get("journal") or rec.get("venue") or "").strip(),
+                "title": clean_title,
+                "journal": clean_html_text(rec.get("journal") or rec.get("venue") or ""),
                 "year": yr,
+                "is_preprint": is_prep,
                 "evidence_role": role,
                 "evidence_boundary": eb,
                 "quality_tier": qual,
@@ -438,6 +623,8 @@ def run_scopus_chunks(
                 "is_retracted": is_bad,
                 "primary_section": str(rec.get("section_id") or f"chunk_{c_idx:02d}"),
                 "cross_section_tags": [],
+                "principle_of_action": poa,
+                "mechanism_group": poa,
                 "exclusion_code": excl_code,
             }
             if excl_code:
@@ -458,12 +645,19 @@ def run_scopus_chunks(
             }
         )
 
+    _disambiguate_author_year_tags(useful + archived)
     errors: list[str] = []
     if total != len(useful) + len(archived) + duplicates:
         errors.append(
             f"PRISMA_CONSERVATION_DRIFT: total={total} != useful({len(useful)}) + archived({len(archived)}) + duplicates({duplicates})."
         )
+    if total > 0 and len(useful) == 0 and not allow_empty:
+        errors.append(
+            f"FAIL_ZERO_YIELD: 0 of {total} records remained useful after boundary/exclusion filtering. "
+            "Review opposite_question_exclusions or pass --allow-empty explicitly."
+        )
 
+    verdict = "PASS" if not errors else ("FAIL_ZERO_YIELD" if any("FAIL_ZERO_YIELD" in e for e in errors) else "FAIL")
     summary = {
         "mode": "scopus-chunks",
         "chunk_size": chunk_size,
@@ -475,7 +669,7 @@ def run_scopus_chunks(
         "conservation_check": f"{total} == ({len(useful)} + {len(archived)} + {duplicates})",
         "archive_breakdown": dict(sorted(archive_breakdown.items())),
         "chunk_logs": chunk_logs,
-        "verdict": "PASS" if not errors else "FAIL",
+        "verdict": verdict,
         "errors": errors,
     }
 
@@ -497,6 +691,7 @@ def run_section_batches(
     boundary: dict[str, Any],
     out_sections_dir: Path | None,
     out_master: Path | None,
+    allow_empty: bool = False,
 ) -> tuple[dict[str, Any], list[str]]:
     if batch_size < 1:
         raise ValueError("batch_size must be >= 1.")
@@ -507,7 +702,8 @@ def run_section_batches(
 
     for rec in records:
         doi = normalize_doi(str(rec.get("doi") or ""))
-        tnorm = normalize_title(str(rec.get("title") or ""))
+        clean_title = clean_html_text(rec.get("title") or "")
+        tnorm = normalize_title(clean_title)
         yr = _safe_int(rec.get("year"), 0)
         dedupe_key = f"doi:{doi}" if doi else f"ty:{tnorm}:{yr}"
         sec = str(rec.get("primary_section") or rec.get("section_id") or "general").strip()
@@ -526,9 +722,10 @@ def run_section_batches(
                     existing["cross_section_tags"].append(tag)
             continue
 
-        text = _record_text(rec)
+        text = clean_html_text(_record_text(rec))
         text_low = text.lower()
         is_bad, bad_reason = _is_retracted_or_predatory(rec)
+        is_prep = _is_preprint(rec, doi)
         role = _classify_evidence_role(rec)
         eb = _classify_boundary(rec, text_low, boundary)
         qual = _classify_quality_tier(rec)
@@ -549,16 +746,25 @@ def run_section_batches(
             ctrl_gap = (role == "primary_evidence") and not bool(CONTROL_PRESENT_RE.search(text))
         ctrl_note = str(rec.get("control_equivalence_note") or ("missing explicit vehicle/bulk/comparator control" if ctrl_gap else "")).strip()
 
-        excl_code = f"EXCL_{bad_reason.upper()}" if is_bad else ("EXCL_OPPOSITE_QUESTION" if eb == "opposite_question_exclude" else "")
+        if is_bad:
+            excl_code = f"EXCL_{bad_reason.upper()}"
+        elif is_prep:
+            excl_code = "EXCL_PREPRINT"
+        elif eb == "opposite_question_exclude":
+            excl_code = "EXCL_OPPOSITE_QUESTION"
+        else:
+            excl_code = ""
 
+        poa = clean_html_text(rec.get("principle_of_action") or rec.get("mechanism_group") or "") or _infer_mechanism_group(text_low)
         cross_dedup = [t for t in dict.fromkeys(cross_list) if t != sec]
         by_dedupe[dedupe_key] = {
             "citekey": _make_citekey(rec, used_keys),
             "author_year_tag": _make_author_year_tag(rec),
             "doi": doi,
-            "title": str(rec.get("title") or "").strip(),
-            "journal": str(rec.get("journal") or rec.get("venue") or "").strip(),
+            "title": clean_title,
+            "journal": clean_html_text(rec.get("journal") or rec.get("venue") or ""),
             "year": yr,
+            "is_preprint": is_prep,
             "evidence_role": role,
             "evidence_boundary": eb,
             "quality_tier": qual,
@@ -570,20 +776,32 @@ def run_section_batches(
             "is_retracted": is_bad,
             "primary_section": sec,
             "cross_section_tags": cross_dedup,
-            "principle_of_action": str(rec.get("principle_of_action") or "").strip(),
-            "mechanism_group": str(rec.get("mechanism_group") or "").strip(),
+            "principle_of_action": poa,
+            "mechanism_group": poa,
             "exclusion_code": excl_code,
         }
 
     master_records = list(by_dedupe.values())
+    _disambiguate_author_year_tags(master_records)
+
+    # Emit every section present in EITHER primary_section OR cross_section_tags[]
     sections_map: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for r in master_records:
-        sections_map[r["primary_section"]].append(r)
+        all_secs = list(dict.fromkeys([r["primary_section"], *r["cross_section_tags"]]))
+        for sec in all_secs:
+            if sec:
+                sections_map[sec].append(r)
 
     boundary_counts = Counter(r["evidence_boundary"] for r in master_records)
     quality_counts = Counter(r["quality_tier"] for r in master_records)
     role_counts = Counter(r["evidence_role"] for r in master_records)
+    eligible_n = boundary_counts.get("strict_confirmed", 0) + boundary_counts.get("adjacent_context", 0)
     errors: list[str] = []
+    if len(records) > 0 and eligible_n == 0 and not allow_empty:
+        errors.append(
+            f"FAIL_ZERO_YIELD: 0 of {len(master_records)} unique records classified as strict_confirmed or adjacent_context. "
+            "Review opposite_question_exclusions in evidence_boundary.json or pass --allow-empty explicitly."
+        )
 
     if out_sections_dir is not None:
         out_sections_dir.mkdir(parents=True, exist_ok=True)
@@ -608,6 +826,7 @@ def run_section_batches(
             (out_sections_dir / f"section_{slug}.md").write_text("\n".join(md_lines), encoding="utf-8")
         _write_figure_blueprints(out_sections_dir, sections_map)
 
+    verdict = "PASS" if not errors else ("FAIL_ZERO_YIELD" if any("FAIL_ZERO_YIELD" in e for e in errors) else "FAIL")
     summary = {
         "mode": "section-batches",
         "batch_size": batch_size,
@@ -618,9 +837,10 @@ def run_section_batches(
         "evidence_boundary_counts": dict(sorted(boundary_counts.items())),
         "quality_tier_counts": dict(sorted(quality_counts.items())),
         "evidence_role_counts": dict(sorted(role_counts.items())),
+        "preprints_flagged": sum(1 for r in master_records if r.get("is_preprint")),
         "contradictions_flagged": sum(1 for r in master_records if r["internal_contradiction_flag"]),
         "control_gaps_flagged": sum(1 for r in master_records if r["control_equivalence_gap"]),
-        "verdict": "PASS" if not errors else "FAIL",
+        "verdict": verdict,
         "errors": errors,
     }
 
@@ -636,6 +856,7 @@ def build_section_packet(
     out_packet: Path,
     prior_continuity: Path | None = None,
     max_continuity_lines: int = 10,
+    allow_empty: bool = False,
 ) -> tuple[dict[str, Any], list[str]]:
     """Build an anti-context-rot stateless drafting packet for one isolated section."""
     sec_target = section_id.strip()
@@ -644,6 +865,7 @@ def build_section_packet(
     pool_records = _load_records_from_file(master_pool_path)
 
     active: list[dict[str, Any]] = []
+    quarantined: list[dict[str, Any]] = []
     excluded_count = 0
     for rec in pool_records:
         primary = str(rec.get("primary_section") or rec.get("section_id") or "").strip()
@@ -656,11 +878,22 @@ def build_section_packet(
             continue
         eb = str(rec.get("evidence_boundary") or "").strip().lower()
         qt = str(rec.get("quality_tier") or "").strip()
+        doi = normalize_doi(str(rec.get("doi") or ""))
         is_bad, _ = _is_retracted_or_predatory(rec)
         if eb == "opposite_question_exclude" or qt == "predatory_or_retracted_blocked" or is_bad:
             excluded_count += 1
             continue
+        if _is_preprint(rec, doi) or not doi:
+            quarantined.append(rec)
+            continue
         active.append(rec)
+
+    errors: list[str] = []
+    if len(pool_records) > 0 and len(active) == 0 and not allow_empty:
+        errors.append(
+            f"FAIL_ZERO_YIELD: section '{sec_target}' has 0 eligible DOI-verified non-preprint records "
+            f"(excluded={excluded_count}, quarantined={len(quarantined)}). Pass --allow-empty to override."
+        )
 
     # Group by principle_of_action / mechanism_group (falling back to evidence_role)
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -668,6 +901,7 @@ def build_section_packet(
         grp = (
             str(rec.get("principle_of_action") or "").strip()
             or str(rec.get("mechanism_group") or "").strip()
+            or _infer_mechanism_group(str(rec.get("title") or "").lower())
             or str(rec.get("evidence_role") or "primary_evidence").strip()
         )
         grouped[grp].append(rec)
@@ -700,7 +934,7 @@ def build_section_packet(
     lines = [
         f"# Isolated Section Drafting Packet — Section `{sec_target}`",
         "",
-        f"- **Active Eligible Records**: `{len(active)}` (excluded `opposite_question_exclude` / retracted / predatory: `{excluded_count}`)",
+        f"- **Active Eligible Records**: `{len(active)}` (quarantined preprint/missing-DOI: `{len(quarantined)}`; excluded `opposite_question_exclude`/retracted/predatory: `{excluded_count}`)",
         f"- **Mechanism Groups**: `{len(grouped)}`",
         "",
         "## Prior Continuity Summary (<=10 Lines Cap)",
@@ -733,6 +967,16 @@ def build_section_packet(
                 f"`{r.get('evidence_boundary', '')}` | `{r.get('quality_tier', '')}` |"
             )
 
+    if quarantined:
+        lines.extend(["", "## Quarantined (Preprint / Missing-DOI — Do Not Cite as Primary Evidence)"])
+        lines.append("| Author-Year | DOI | Reason | Title |")
+        lines.append("| --- | --- | --- | --- |")
+        for r in quarantined:
+            tag = str(r.get("author_year_tag") or _make_author_year_tag(r))
+            doi = normalize_doi(str(r.get("doi") or ""))
+            reason = "preprint" if _is_preprint(r, doi) else "missing_doi"
+            lines.append(f"| {tag} | `{doi}` | `{reason}` | {clean_html_text(r.get('title') or '')[:90]} |")
+
     lines.extend(["", "## Contradiction & Control-Equivalence Warnings"])
     if warnings:
         lines.extend(warnings)
@@ -747,6 +991,7 @@ def build_section_packet(
         "mode": "section-packet",
         "section_id": sec_target,
         "active_records": len(active),
+        "quarantined_preprint_or_no_doi": len(quarantined),
         "excluded_blocked_or_opposite": excluded_count,
         "mechanism_groups": sorted(grouped.keys()),
         "allow_list_count": len(allow_list),
@@ -754,10 +999,10 @@ def build_section_packet(
         "continuity_truncated": continuity_truncated,
         "warnings_count": len(warnings),
         "out_packet": out_packet.as_posix(),
-        "verdict": "PASS",
-        "errors": [],
+        "verdict": "PASS" if not errors else "FAIL_ZERO_YIELD",
+        "errors": errors,
     }
-    return summary, []
+    return summary, errors
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -787,6 +1032,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--master-pool", type=Path, default=None, help="Master reference pool JSON/CSV for section-packet mode.")
     parser.add_argument("--prior-continuity", type=Path, default=None, help="Optional prior section continuity Markdown (capped at 10 lines).")
     parser.add_argument("--out-packet", type=Path, default=None, help="Output Markdown path for section-packet mode.")
+    parser.add_argument("--allow-empty", action="store_true", help="Allow zero active/useful records without failing closed (FAIL_ZERO_YIELD).")
     args = parser.parse_args(argv)
 
     try:
@@ -802,6 +1048,7 @@ def main(argv: list[str] | None = None) -> int:
                 master_pool_path=args.master_pool,
                 out_packet=args.out_packet,
                 prior_continuity=args.prior_continuity,
+                allow_empty=args.allow_empty,
             )
         else:
             if args.input is None:
@@ -817,6 +1064,7 @@ def main(argv: list[str] | None = None) -> int:
                     exclude_terms=_split_terms(args.exclude_terms),
                     out_sections_dir=args.out_sections_dir,
                     out_master=args.out_master,
+                    allow_empty=args.allow_empty,
                 )
             else:
                 summary, errors = run_section_batches(
@@ -825,6 +1073,7 @@ def main(argv: list[str] | None = None) -> int:
                     boundary=boundary,
                     out_sections_dir=args.out_sections_dir,
                     out_master=args.out_master,
+                    allow_empty=args.allow_empty,
                 )
     except Exception as exc:  # noqa: BLE001
         print(f"ERROR: {exc}", file=sys.stderr)

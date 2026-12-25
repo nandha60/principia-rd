@@ -135,8 +135,28 @@ def _shorten_to_limit(text: str, max_chars: int) -> str:
         return cleaned
     if max_chars <= 4:
         return cleaned[:max_chars]
-    cut = cleaned[: max_chars - 1].rsplit(" ", 1)[0].rstrip(",;:")
+    cut = cleaned[: max_chars - 1].rsplit(" ", 1)[0].rstrip(",;:-")
+    # Balance any unclosed parenthesis introduced by trimming
+    if cut.count("(") > cut.count(")"):
+        cut = cut.rsplit("(", 1)[0].rstrip(",;:- ")
     return (cut if cut else cleaned[: max_chars - 1]) + "?"
+
+
+def _distill_criterion_phrase(raw: str, max_len: int = 64) -> str:
+    """Extract a clean short clause from a prose boundary criterion without mid-word cuts."""
+    # Drop parenthetical examples first to keep generated questions crisp
+    text = re.sub(r"\([^)]*\)", "", str(raw)).strip()
+    text = re.sub(r"\s+", " ", text).rstrip(".")
+    # Take first clause before semicolon, colon, em-dash, or comma
+    clause = re.split(r"[;:\u2014]|,\s+", text, maxsplit=1)[0].strip()
+    if not clause:
+        clause = text
+    if len(clause) <= max_len:
+        return clause
+    cut = clause[:max_len].rsplit(" ", 1)[0].rstrip(",;:-")
+    if cut.count("(") > cut.count(")"):
+        cut = cut.rsplit("(", 1)[0].rstrip(",;:- ")
+    return cut or clause[:max_len]
 
 
 def _validate_boundary_phrase(boundary: dict[str, Any] | None) -> tuple[str, str]:
@@ -144,8 +164,8 @@ def _validate_boundary_phrase(boundary: dict[str, Any] | None) -> tuple[str, str
         return "verified primary criteria", "matched vehicle/comparator controls"
     strict_list = [str(x).strip() for x in (boundary.get("strict_confirmed_criteria") or []) if str(x).strip()]
     ctrl_list = [str(x).strip() for x in (boundary.get("control_equivalence_checks") or []) if str(x).strip()]
-    strict_phrase = strict_list[0][:90] if strict_list else "verified primary criteria"
-    ctrl_phrase = ctrl_list[0][:90] if ctrl_list else "matched vehicle/comparator controls"
+    strict_phrase = _distill_criterion_phrase(strict_list[0]) if strict_list else "verified primary criteria"
+    ctrl_phrase = _distill_criterion_phrase(ctrl_list[0]) if ctrl_list else "matched vehicle/comparator controls"
     return strict_phrase, ctrl_phrase
 
 
@@ -352,6 +372,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--prune-duplicates", action="store_true", help="Drop redundant questions >= max-similarity instead of failing.")
     parser.add_argument("--out-json", type=Path, default=None, help="Output JSON path (e.g., discovery/01_question_matrix.json).")
     parser.add_argument("--out-csv", type=Path, default=None, help="Output LeapSpace-ready CSV batch path.")
+    parser.add_argument("--stdout-json", action="store_true", help="Emit full JSON to stdout even when --out-json is written.")
     args = parser.parse_args(argv)
 
     try:
@@ -379,7 +400,20 @@ def main(argv: list[str] | None = None) -> int:
 
     for err in errors:
         print(f"ERROR: {err}", file=sys.stderr)
-    print(text_out)
+    if args.out_json is not None and not args.stdout_json:
+        summary = {
+            "schema_version": matrix["schema_version"],
+            "mode": matrix["mode"],
+            "counts": matrix["counts"],
+            "verdict": matrix["verdict"],
+            "out_json": args.out_json.as_posix(),
+            "errors_count": len(errors),
+        }
+        if args.out_csv is not None:
+            summary["out_csv"] = args.out_csv.as_posix()
+        print(json.dumps(summary, indent=2))
+    else:
+        print(text_out)
     return 0 if not errors else 1
 
 

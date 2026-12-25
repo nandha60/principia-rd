@@ -139,6 +139,37 @@ def load_corpus(input_path: Path) -> list[dict[str, Any]]:
     return validated
 
 
+GENERIC_CONCEPT_NOISE = {
+    "emulsion", "emulsions", "nanoemulsion", "nanoemulsions", "nanotechnology",
+    "nanoparticle", "nanoparticles", "nanostructures", "nanomaterial", "nanosystems",
+    "plant extract", "plant extracts", "essential oil", "essential oils",
+    "male", "female", "human", "humans", "animal", "animals", "mice", "mouse",
+    "rat", "rats", "rats, wistar", "cattle", "chemistry", "drug delivery systems",
+    "dosage forms", "biology", "science", "medicine", "oil", "oils", "water",
+    "plant", "plants", "product", "natural products", "insect", "insects", "insecta",
+    "non-human", "controlled study", "article", "priority journal", "procedures",
+    "review", "evaluation", "activity", "effect", "effects",
+}
+
+
+def _are_synonym_or_hypernym(ca: str, cb: str) -> bool:
+    a, b = ca.strip().lower(), cb.strip().lower()
+    if a == b or a in b or b in a:
+        return True
+    stem_a = a.rstrip("s")
+    stem_b = b.rstrip("s")
+    if stem_a == stem_b or stem_a in stem_b or stem_b in stem_a:
+        return True
+    # Common root overlap (e.g., "nanoemulsion" vs "nanotechnology")
+    if len(stem_a) >= 5 and len(stem_b) >= 5 and stem_a[:5] == stem_b[:5] == "nanot":
+        return True
+    if ("nano" in a and "nano" in b) and (
+        ("emuls" in a and "technol" in b) or ("technol" in a and "emuls" in b)
+    ):
+        return True
+    return False
+
+
 def _recommend_article_type(
     evidence_density: int,
     anchor_oa_ratio: float,
@@ -147,6 +178,7 @@ def _recommend_article_type(
     primary_anchor_count: int,
     corpus_primary_count: int,
     review_saturation_ratio: float,
+    requested_article_type: str | None = None,
 ) -> tuple[str, list[str], str | None]:
     sr_blocked_reason: str | None = None
     if corpus_primary_count < 3 or primary_anchor_count < 3:
@@ -161,6 +193,13 @@ def _recommend_article_type(
         )
 
     sr_allowed = sr_blocked_reason is None
+    if requested_article_type in {"critical-review", "narrative-review"}:
+        alts = ["scoping-review", "narrative-review" if requested_article_type == "critical-review" else "critical-review"]
+        if sr_allowed:
+            alts.append("systematic-review")
+        return requested_article_type, alts, sr_blocked_reason
+    if requested_article_type in {"original-research-empirical", "original-research-computational", "original-research"}:
+        return requested_article_type, ["critical-review", "scoping-review"], sr_blocked_reason
     if sr_allowed and evidence_density >= 6 and anchor_oa_ratio >= 0.6:
         return "systematic-review", ["scoping-review", "critical-review"], None
     if has_hole and evidence_density <= 3 and anchor_oa_ratio < 0.5:
@@ -410,9 +449,13 @@ def analyze_gaps(
     allow_small_seed: bool = False,
     article_type: str | None = None,
     discipline: str | None = None,
+    run_id: str | None = None,
 ) -> dict[str, Any]:
     if not raw_records:
         raise ValueError("Corpus contains zero records.")
+
+    from datetime import datetime, timezone
+    run_id = run_id or f"gap-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
 
     resolved_type, effective_min_seeds, retrieval_mode = _resolve_track_and_floor(
         article_type, min_seeds
@@ -566,10 +609,13 @@ def analyze_gaps(
                 ref_bridges.add(db)
         return sorted(shared | ref_bridges)
 
-    top_concepts = [c for c, _ in concept_freq.most_common(12)]
+    filtered_pool = [c for c, _ in concept_freq.most_common() if c not in GENERIC_CONCEPT_NOISE]
+    top_concepts = filtered_pool[:16] if len(filtered_pool) >= 4 else [c for c, _ in concept_freq.most_common(12)]
     structural_holes: list[dict[str, Any]] = []
     blocked_non_sequitur_pairs: list[dict[str, Any]] = []
     for c1, c2 in combinations(sorted(top_concepts), 2):
+        if _are_synonym_or_hypernym(c1, c2):
+            continue
         pair_count = cooc.get((c1, c2), 0)
         freq_sum = concept_freq[c1] + concept_freq[c2]
         if pair_count <= 1 and freq_sum >= 2:
@@ -617,26 +663,38 @@ def analyze_gaps(
                 "checks_total": 0,
                 "checks_present": 0,
                 "check_coverage": {},
+                "check_coverage_pct": {},
                 "missing_checks": [],
+                "missing_or_deficient_checks": [],
                 "deficit_ratio": 0.0,
             }
         cov: dict[str, int] = {}
+        cov_pct: dict[str, float] = {}
         missing: list[str] = []
+        missing_or_deficient: list[str] = []
+        denom = max(1, len(recs))
         for check_name, pat in discipline_probes:
             hit_count = sum(1 for r in recs if pat.search(r["text"]))
+            pct = round(hit_count / denom, 3)
             cov[check_name] = hit_count
+            cov_pct[check_name] = round(pct * 100.0, 1)
             if hit_count == 0:
                 missing.append(check_name)
+            if pct < 0.25:
+                missing_or_deficient.append(check_name)
         total = len(discipline_probes)
-        present = total - len(missing)
+        present = total - len(missing_or_deficient)
         return {
             "discipline": resolved_discipline,
             "evaluated": True,
+            "threshold_pct": 25.0,
             "checks_total": total,
             "checks_present": present,
             "check_coverage": cov,
+            "check_coverage_pct": cov_pct,
             "missing_checks": missing,
-            "deficit_ratio": round(len(missing) / max(1, total), 3),
+            "missing_or_deficient_checks": missing_or_deficient,
+            "deficit_ratio": round(len(missing_or_deficient) / max(1, total), 3),
         }
 
     def _eval_cluster_signals(recs: list[dict[str, Any]], rev_years: list[int], pri_years: list[int]) -> dict[str, Any]:
@@ -746,7 +804,7 @@ def analyze_gaps(
             vectors.append("zero_bridge_non_sequitur")
         ctrl = _eval_control_deficit(anchor_recs)
         if ctrl["evaluated"] and ctrl["deficit_ratio"] >= 0.5:
-            vectors.append(f"missing_discipline_controls ({len(ctrl['missing_checks'])}/{ctrl['checks_total']})")
+            vectors.append(f"missing_discipline_controls ({len(ctrl['missing_or_deficient_checks'])}/{ctrl['checks_total']})")
         if len(vectors) >= 2:
             level = "high"
         elif len(vectors) == 1:
@@ -789,6 +847,7 @@ def analyze_gaps(
             primary_anchor_count=primary_anchor_count,
             corpus_primary_count=primary_study_count,
             review_saturation_ratio=max(local_sat, review_saturation_ratio if primary_anchor_count < 5 else local_sat),
+            requested_article_type=resolved_type,
         )
         shortages = list(extra_shortages or [])
         if sr_blocked_reason:
@@ -943,11 +1002,12 @@ def analyze_gaps(
     low_oa_concepts = [
         {"concept": c, "oa_ratio": m["oa_ratio"], "frequency": m["frequency"]}
         for c, m in temporal_momentum.items()
-        if m["oa_ratio"] < 0.5
-    ]
+        if m["oa_ratio"] < 0.5 and m["frequency"] >= 3 and c not in GENERIC_CONCEPT_NOISE
+    ][:20]
 
     return {
         "schema_version": "0.4.0",
+        "run_id": run_id,
         "article_type": resolved_type,
         "discipline": resolved_discipline,
         "retrieval_mode": retrieval_mode,
@@ -992,9 +1052,10 @@ def render_author_brief_md(gap_map: dict[str, Any]) -> str:
     counts = gap_map["counts"]
     audit = gap_map["critical_shortage_audit"]
     fg = gap_map.get("five_signal_gaps") or {}
+    run_id = str(gap_map.get("run_id") or "gap-run")
     lines = [
         "---",
-        'run_id: "gap-sim-001"',
+        f'run_id: "{run_id}"',
         'stage: "problem-options"',
         'provenance_floor: "T4"',
         'author_selected_scope: "pending"',
@@ -1044,7 +1105,7 @@ def render_author_brief_md(gap_map: dict[str, Any]) -> str:
                 f"- **Scale Translation Cliff**: lab=`{stc.get('lab_count', 0)}`, translational=`{stc.get('translational_count', 0)}`, cliff_detected=`{stc.get('cliff_detected', False)}`",
                 f"- **Contradiction / Null Density**: `{cnd.get('signal_count', 0)}/{cnd.get('total_records', 0)}` (`{cnd.get('density_ratio', 0.0)}`)",
                 f"- **Review Staleness Velocity**: newest_review=`{rsv.get('newest_review_year')}`, recent_24m_primary=`{rsv.get('recent_24m_primary_count', 0)}`, is_stale=`{rsv.get('is_stale', False)}`",
-                f"- **Control & Characterization Deficit**: evaluated=`{ccd.get('evaluated', False)}`, missing=`{ccd.get('missing_checks', [])}`",
+                f"- **Control & Characterization Deficit (<25% coverage)**: evaluated=`{ccd.get('evaluated', False)}`, deficient=`{ccd.get('missing_or_deficient_checks', [])}`, deficit_ratio=`{ccd.get('deficit_ratio', 0.0)}`",
                 f"- **Cross-Silo Transferability**: bridged_holes=`{cst.get('bridged_holes', 0)}`, blocked_non_sequitur_pairs=`{cst.get('blocked_non_sequitur_pairs', 0)}`",
             ]
         )
@@ -1060,18 +1121,18 @@ def render_author_brief_md(gap_map: dict[str, Any]) -> str:
         ]
     )
     if audit["low_oa_concepts"]:
-        lines.append("- **Low-OA Concepts (<50% open)**:")
+        lines.append("- **Low-OA Concepts (<50% open, freq>=3, top 20)**:")
         for item in audit["low_oa_concepts"]:
             lines.append(
                 f"  - `{item['concept']}`: `{round(item['oa_ratio']*100, 1)}%` OA (`n={item['frequency']}`)"
             )
     else:
-        lines.append("- **Low-OA Concepts (<50% open)**: None detected.")
+        lines.append("- **Low-OA Concepts (<50% open, freq>=3)**: None detected.")
     lines.extend(
         [
             "",
             "## Author Lock Instruction",
-            "Set `selected_idea_id` and `author_approved: true` in `protocol_spec.json` before advancing to Stage 4+.",
+            "Set `selected_idea_id` and `author_approved: true` in `discovery/protocol_spec.json` before advancing to Stage 4+.",
             "",
         ]
     )
@@ -1107,6 +1168,7 @@ def main(argv: list[str] | None = None) -> int:
         help="Optional discipline profile slug from discipline-profiles.yaml for mandatory control/characterization deficit checks.",
     )
     parser.add_argument("--seed-idea", default="", help="Optional initial user seed idea.")
+    parser.add_argument("--run-id", default="", help="Optional explicit run_id for the generated Markdown handoff frontmatter.")
     parser.add_argument(
         "--min-seeds",
         type=int,
@@ -1125,6 +1187,11 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Optional output path for author-selection Markdown brief.",
     )
+    parser.add_argument(
+        "--stdout-json",
+        action="store_true",
+        help="Emit full gap_map JSON to stdout even when --out-json is written.",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -1136,6 +1203,7 @@ def main(argv: list[str] | None = None) -> int:
             allow_small_seed=args.allow_small_seed,
             article_type=args.article_type,
             discipline=args.discipline,
+            run_id=args.run_id.strip() or None,
         )
     except Exception as exc:  # noqa: BLE001
         print(f"ERROR: {exc}", file=sys.stderr)
@@ -1150,7 +1218,25 @@ def main(argv: list[str] | None = None) -> int:
         args.out_md.parent.mkdir(parents=True, exist_ok=True)
         args.out_md.write_text(render_author_brief_md(gap_map), encoding="utf-8")
 
-    print(out_json_text)
+    if args.out_json is not None and not args.stdout_json:
+        ccd = gap_map["five_signal_gaps"]["control_characterization_deficit"]
+        summary = {
+            "schema_version": gap_map["schema_version"],
+            "run_id": gap_map["run_id"],
+            "article_type": gap_map["article_type"],
+            "discipline": gap_map["discipline"],
+            "min_seeds": gap_map["min_seeds"],
+            "counts": gap_map["counts"],
+            "top_idea_types": [i["recommended_article_type"] for i in gap_map["simulated_ideas"]],
+            "control_deficit_ratio": ccd["deficit_ratio"],
+            "deficient_checks": ccd.get("missing_or_deficient_checks", []),
+            "out_json": args.out_json.as_posix(),
+        }
+        if args.out_md is not None:
+            summary["out_md"] = args.out_md.as_posix()
+        print(json.dumps(summary, indent=2))
+    else:
+        print(out_json_text)
     return 0
 
 

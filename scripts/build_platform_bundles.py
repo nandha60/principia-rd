@@ -12,7 +12,7 @@ from typing import Any
 
 CANONICAL_PLUGIN_NAME = "episteme-rd-kernel"
 ORCHESTRATOR_SKILL = "episteme-rd-orchestrator"
-BUNDLE_VERSION = "2.3.0"
+BUNDLE_VERSION = "2.3.1"
 MAX_BUNDLE_FILES = 39
 
 INCLUDE_PATHS = (

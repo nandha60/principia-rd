@@ -69,46 +69,46 @@ stage_fallbacks:
     stage_number: 1
     label: "Theme & 70-100 Paper Landscape"
     primary_route: "Native discovery connector (Deep Research / Consensus / Elicit / PubMed MCP)"
-    secondary_fallback: "Institutional LeapSpace or Scopus/WoS export placed in data/raw/"
-    open_fallback: "Free OpenAlex / Europe PMC harvest via scripts/episteme.py harvest"
-    invariant_cli: "python3 scripts/episteme.py ideate --input discovery/02_corpus_unified.jsonl --out-json discovery/03_landscape_ideation.json"
+    secondary_fallback: "Institutional LeapSpace or Scopus/WoS export placed in workspace/<slug>/data/raw/"
+    open_fallback: "Free OpenAlex (auto Europe PMC fallback) via scripts/episteme.py harvest --live --source auto"
+    invariant_cli: "python3 scripts/episteme.py ideate --input workspace/<slug>/discovery/02_corpus_unified.jsonl --article-type critical-review --discipline <profile> --out-json workspace/<slug>/discovery/03_landscape_ideation.json --out-md workspace/<slug>/handoffs/02_problem-options_<slug>.md"
 
   stage_2_boundary:
     stage_number: 2
     label: "Writability Gate & 3-Way Evidence Boundary"
-    primary_route: "Author decision in primary chat/app locking schemas/evidence-boundary.schema.json"
-    secondary_fallback: "LeapSpace / Scopus review-saturation check recorded into evidence_boundary.json"
-    open_fallback: "Local protocol lock via scripts/episteme.py init and manual evidence_boundary.json"
+    primary_route: "Author decision locking workspace/<slug>/discovery/evidence_boundary.json (schemas/evidence-boundary.schema.json)"
+    secondary_fallback: "LeapSpace / Scopus review-saturation check recorded into workspace/<slug>/discovery/evidence_boundary.json"
+    open_fallback: "Local protocol lock editing starter workspace/<slug>/discovery/protocol_spec.json"
     invariant_cli: "python3 scripts/episteme.py validate"
 
   stage_3_collection:
     stage_number: 3
     label: "Unique Question Matrix / Chunked Scopus + DOI Audit"
     primary_route: "Native connector batch queries (<=500-char questions for LeapSpace / plugin search)"
-    secondary_fallback: "Scopus/WoS CSV export streamed in 100-200 row chunks into discovery/"
-    open_fallback: "Free OpenAlex / Europe PMC question-batch runner via scripts/episteme.py harvest --from-question-matrix"
-    invariant_cli: "python3 scripts/episteme.py questions --outline outline.json --max-chars 500 --out-json discovery/01_question_matrix.json"
+    secondary_fallback: "Scopus/WoS CSV export streamed in 100-200 row chunks via scripts/episteme.py curate --mode scopus-chunks"
+    open_fallback: "Open-API question-batch runner via scripts/episteme.py harvest --from-question-matrix --source auto"
+    invariant_cli: "python3 scripts/episteme.py questions --outline workspace/<slug>/discovery/outline.json --evidence-boundary workspace/<slug>/discovery/evidence_boundary.json --max-chars 500 --prune-duplicates --out-json workspace/<slug>/discovery/01_question_matrix.json --out-csv workspace/<slug>/discovery/01_leapspace_batches.csv"
 
   stage_4_curation:
     stage_number: 4
     label: "Isolated Section Curation & Drafting Packets"
-    primary_route: "Section-batch table import from native connector or spreadsheet export"
-    secondary_fallback: "Scopus/LeapSpace exported CSV/JSONL curated via chunked_curator.py"
-    open_fallback: "Open-API section_batches.json curated locally into master_reference_pool.json/.csv"
-    invariant_cli: "python3 scripts/episteme.py packet --section-id 3.1 --master-pool synthesis/master_reference_pool.json --out-packet discovery/packets/packet_3.1.md"
+    primary_route: "Section-batch table import curated via scripts/episteme.py curate --mode section-batches"
+    secondary_fallback: "Scopus/LeapSpace CSV/JSONL curated via scripts/episteme.py curate --mode scopus-chunks"
+    open_fallback: "Open-API section_batches.json curated locally into workspace/<slug>/synthesis/master_reference_pool.json/.csv"
+    invariant_cli: "python3 scripts/episteme.py curate --mode section-batches --input workspace/<slug>/discovery/section_batches.json --evidence-boundary workspace/<slug>/discovery/evidence_boundary.json --out-sections-dir workspace/<slug>/discovery/sections --out-master workspace/<slug>/synthesis/master_reference_pool && python3 scripts/episteme.py packet --section-id 1 --master-pool workspace/<slug>/synthesis/master_reference_pool.json --out-packet workspace/<slug>/discovery/packets/packet_1.md"
 
   stage_5_drafting:
     stage_number: 5
     label: "Isolated Section Drafting & Live Output Check"
-    primary_route: "Stateless fresh chat/subtask per discovery/packets/packet_<id>.md"
-    secondary_fallback: "Relay packet across another LLM via state/ACTIVE_RESUME.md when hitting quota"
+    primary_route: "Stateless fresh chat/subtask per workspace/<slug>/discovery/packets/packet_<id>.md"
+    secondary_fallback: "Relay packet across another LLM via workspace/<slug>/state/ACTIVE_RESUME.md when hitting quota"
     open_fallback: "Local model (Ollama/Aider/Cursor) drafting from the identical packet + local checks"
-    invariant_cli: "python3 scripts/episteme.py verify-refs --input manuscript/section_3.1.md --master-pool synthesis/master_reference_pool.json --out-mendeley-csv references/mendeley_binding_checklist.csv"
+    invariant_cli: "python3 scripts/episteme.py verify-refs --input workspace/<slug>/manuscript/section_1.md --master-pool workspace/<slug>/synthesis/master_reference_pool.json --out-mendeley-csv workspace/<slug>/references/mendeley_binding_checklist.csv"
 
   stage_6_audit:
     stage_number: 6
     label: "Two-Tier Audit & Manual Mendeley/Zotero Handoff"
     primary_route: "Cross-model read-only Review Board + manual Word/Mendeley or LaTeX/Zotero binding"
-    secondary_fallback: "Non-destructive reverse-outline audit for co-authored or revised drafts"
+    secondary_fallback: "Non-destructive reverse-outline audit via scripts/episteme.py reverse-outline --strict"
     open_fallback: "Full local deterministic suite via scripts/episteme.py preflight and check"
-    invariant_cli: "python3 scripts/episteme.py preflight --input manuscript/manuscript.qmd --profile elsevier --bib references/library.bib"
+    invariant_cli: "python3 scripts/episteme.py preflight --input workspace/<slug>/manuscript/manuscript.qmd --profile elsevier --article-type critical-review --bib workspace/<slug>/references/library.bib"

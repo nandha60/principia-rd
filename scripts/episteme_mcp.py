@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 SERVER_NAME = "episteme-rd"
-SERVER_VERSION = "2.3.0"
+SERVER_VERSION = "2.3.1"
 DEFAULT_PROTOCOL_VERSION = "2025-03-26"
 SUBPROCESS_TIMEOUT_SEC = 120
 

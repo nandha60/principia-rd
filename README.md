@@ -6,10 +6,10 @@ An open-source, cross-platform scientific and R&D agent kernel enforcing epistem
 
 ---
 
-## Core Architecture (`Main -> Sub -> Nano` · 4 Layers · 4 Strategies · `v2.1.0`)
+## Core Architecture (`Main -> Sub -> Nano` · 4 Layers · 4 Strategies · `v2.3.1`)
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the complete 4-layer file tree, 15-skill ownership map, canonical `workspace/<slug>/` path contract, and 5 context-adaptive article-type tracks, and [docs/UNIVERSAL_LLM_GUIDE.md](docs/UNIVERSAL_LLM_GUIDE.md) for drop-in usage across Claude Code, Codex/ChatGPT, Gemini, DeepSeek, Ollama, Cursor, Aider, and OpenClaw.
 
-**Unified CLI Facade & Local `stdio` MCP Server**: Every workflow command runs through `python3 scripts/episteme.py <subcommand>` (`init`, `probe`, `harvest`, `ideate`, `questions`, `screen`, `curate`, `packet`, `ingest-strategy`, `verify-refs`, `verify-compute`, `reverse-outline`, `preflight`, `disclosure`, `route`, `mcp`, `validate`, `check`). MCP-capable clients (Claude Desktop/Cowork, Claude Code, Cursor, Codex CLI) can launch `scripts/episteme_mcp.py` directly using the snippets in [adapters/mcp/mcp-config-examples.json](adapters/mcp/mcp-config-examples.json).
+**Unified CLI Facade & Local `stdio` MCP Server**: Every workflow command runs through `python3 scripts/episteme.py <subcommand>` (`init`, `probe`, `harvest`, `ideate`, `questions`, `screen`, `curate`, `packet`, `ingest-strategy`, `verify-refs`, `verify-compute`, `reverse-outline`, `preflight`, `disclosure`, `validate`, `check`, `route`, `mcp`). MCP-capable clients (Claude Desktop/Cowork, Claude Code, Cursor, Codex CLI) can launch `scripts/episteme_mcp.py` directly using the snippets in [adapters/mcp/mcp-config-examples.json](adapters/mcp/mcp-config-examples.json).
 
 **Four Author Workflow Strategies** (`schemas/workflow-strategies.yaml`, all converging on the same Scientific Truth Core):
 - `question-matrix-curated` — default review/SR lane ([docs/WORKFLOW_V2_LEAN.md](docs/WORKFLOW_V2_LEAN.md)): 70–100 landscape → 3-way boundary → `<=500`-char question matrix / Scopus chunks → isolated section packets → manual Mendeley binding.
@@ -55,15 +55,15 @@ All three AI platforms execute the same canonical `SKILL.md` bundles under `.age
 ## Quickstart
 ```bash
 # 1. Validate the kernel and all skill registrations
-python3 scripts/validate_kernel.py
+python3 scripts/episteme.py validate
 
 # 2. Run the full deterministic check suite
-python3 scripts/run_all_checks.py
+python3 scripts/episteme.py check
 
 # 3. Provision an isolated private workspace
-python3 scripts/init_workspace.py --slug my-study-slug
+python3 scripts/episteme.py init --slug my-study-slug --article-type critical-review --discipline agricultural-nanobiotechnology
 
-# 4. Build <40-file Gemini upload bundles
+# 4. Build cross-platform skill bundles (Gemini, Claude/Cowork, ChatGPT/Codex, legacy shards)
 python3 scripts/build_platform_bundles.py
 ```
 

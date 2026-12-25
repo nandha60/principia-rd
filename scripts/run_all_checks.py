@@ -1504,6 +1504,191 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
             ),
             expected_exit=0,
         ),
+        CheckSpec(
+            name="v231_epmc_raw_html_surname",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys, tempfile\n"
+                    "from pathlib import Path\n"
+                    "with tempfile.TemporaryDirectory() as td:\n"
+                    "    tp=Path(td)\n"
+                    "    raw={\n"
+                    "        'resultList': {'result': [\n"
+                    "            {'doi':'10.1016/j.indcrop.2024.1','title':'&lt;i&gt;Azadirachta indica&lt;/i&gt; nanoemulsion foliar control','abstractText':'&lt;b&gt;Test&lt;/b&gt; &amp;amp; efficacy 50%.','pubYear':'2024','authorString':'Kumari S, Hashem AS','journalInfo':{'journal':{'title':'Industrial &lt;i&gt;Crops&lt;/i&gt;'}},'citedByCount':12,'isOpenAccess':'Y','pmcid':'PMC1111111'},\n"
+                    "            {'doi':'10.1007/s12345-022-0001-x','title':'Lemus foliar biopolymer essential oil nanoemulsion','abstractText':'Foliar spray against pests.','pubYear':'2022','authorString':'Lemus de la Cruz M, Silva R','journalInfo':{'journal':{'title':'Pest Science'}},'citedByCount':8,'isOpenAccess':'N'},\n"
+                    "            {'doi':'10.1016/j.old.2010.1','title':'Legacy 2010 paper','abstractText':'Old record.','pubYear':'2010','authorString':'Oldman A','journalInfo':{'journal':{'title':'Old J'}},'citedByCount':2,'isOpenAccess':'N'}\n"
+                    "        ]}\n"
+                    "    }\n"
+                    "    inp=tp/'epmc.json'; out=tp/'meta.json'; qcsv=tp/'queue.csv'\n"
+                    "    inp.write_text(json.dumps(raw), encoding='utf-8')\n"
+                    "    r=subprocess.run([sys.executable,'.agents/skills/source-acquisition-and-doi-gate/scripts/fetch_open_metadata.py','--input-records',str(inp),'--year-min','2015','--year-max','2026','--out-json',str(out),'--queue-csv',str(qcsv)],capture_output=True,text=True,check=False)\n"
+                    "    assert r.returncode==0, r.stderr\n"
+                    "    summary=json.loads(r.stdout)\n"
+                    "    assert 'records' not in summary, summary.keys()\n"
+                    "    data=json.loads(out.read_text(encoding='utf-8'))\n"
+                    "    assert data['counts']['filtered_out_by_year']==1, data['counts']\n"
+                    "    recs=data['records']; assert len(recs)==2, recs\n"
+                    "    for rec in recs:\n"
+                    "        assert '<i' not in rec['title'] and '&lt;' not in rec['title'], rec['title']\n"
+                    "        assert '<b' not in rec['abstract'] and '&lt;' not in rec['abstract'], rec['abstract']\n"
+                    "        assert '<i' not in rec.get('journal',''), rec.get('journal','')\n"
+                    "    cites={r['doi']:r.get('citekey','') for r in recs}\n"
+                    "    firsts={r['doi']:r.get('first_author','') for r in recs}\n"
+                    "    assert cites['10.1016/j.indcrop.2024.1']=='kumari2024azadirachta', cites\n"
+                    "    assert cites['10.1007/s12345-022-0001-x']=='lemusdelacruz2022lemus', cites\n"
+                    "    assert firsts['10.1016/j.indcrop.2024.1']=='Kumari S', firsts\n"
+                    "    assert firsts['10.1007/s12345-022-0001-x']=='Lemus de la Cruz M', firsts\n"
+                    "    assert b'\\r\\n' not in qcsv.read_bytes(), 'CRLF in queue.csv'\n"
+                    "sys.exit(0)\n"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="v231_preprint_gate_and_verify",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys, tempfile\n"
+                    "from pathlib import Path\n"
+                    "with tempfile.TemporaryDirectory() as td:\n"
+                    "    tp=Path(td)\n"
+                    "    batches={'records':[\n"
+                    "        {'section_id':'1','question_id':'Q1','doi':'10.1016/j.indcrop.2025.1','title':'Foliar chitosan essential oil nanoemulsion','abstract':'Controlled pest assay on tomato leaf.','year':2025,'authors':['Smith A','Jones B'],'journal':'Ind Crops','is_oa':True,'evidence_role':'primary_experimental'},\n"
+                    "        {'section_id':'1','question_id':'Q1','doi':'10.21203/rs.3.rs-99999/v1','title':'Preprint foliar essential oil nanoemulsion','abstract':'Preliminary preprint result.','year':2025,'authors':['Pre P'],'journal':'Research Square','is_oa':True,'evidence_role':'primary_experimental'}\n"
+                    "    ]}\n"
+                    "    eb={'schema_version':'1.0.0','strict_confirmed_criteria':['foliar essential oil nanoemulsion'],'adjacent_context_criteria':['chitosan'],'opposite_question_exclusions':['human cancer cytotoxicity'],'writability_verdict':'critical_narrative_ready','control_equivalence_checks':['blank_vehicle']}\n"
+                    "    bp=tp/'batches.json'; ep=tp/'eb.json'; sdir=tp/'secs'; mstem=tp/'master_reference_pool'; pkt=tp/'pkt1.md'\n"
+                    "    bp.write_text(json.dumps(batches),encoding='utf-8'); ep.write_text(json.dumps(eb),encoding='utf-8')\n"
+                    "    r1=subprocess.run([sys.executable,'.agents/skills/prisma-s-calibration/scripts/chunked_curator.py','--mode','section-batches','--input',str(bp),'--evidence-boundary',str(ep),'--out-sections-dir',str(sdir),'--out-master',str(mstem)],capture_output=True,text=True,check=False)\n"
+                    "    assert r1.returncode==0, r1.stderr\n"
+                    "    mpath=tp/'master_reference_pool.json'; assert mpath.is_file(), list(tp.iterdir())\n"
+                    "    pool=json.loads(mpath.read_text(encoding='utf-8'))['records']\n"
+                    "    pre=[x for x in pool if 'rs.3.' in x['doi']]; assert len(pre)==1\n"
+                    "    assert pre[0]['is_preprint'] is True and pre[0]['quality_tier']=='Q3_Q4_flagged', pre[0]\n"
+                    "    assert pre[0]['evidence_role']=='preprint_monitoring_only', pre[0]\n"
+                    "    r2=subprocess.run([sys.executable,'.agents/skills/prisma-s-calibration/scripts/chunked_curator.py','--mode','section-packet','--section-id','1','--master-pool',str(mpath),'--out-packet',str(pkt)],capture_output=True,text=True,check=False)\n"
+                    "    assert r2.returncode==0, r2.stderr\n"
+                    "    ptxt=pkt.read_text(encoding='utf-8')\n"
+                    "    assert '## Quarantined (Preprint / Missing-DOI' in ptxt and '10.21203/rs.3.rs-99999/v1' in ptxt.split('## Quarantined')[1], ptxt\n"
+                    "    assert '10.21203/rs.3.rs-99999/v1' not in ptxt.split('## Quarantined')[0], ptxt\n"
+                    "    draft=tp/'draft.md'; draft.write_text('Efficacy was reported (Pre, 2025).\\n',encoding='utf-8')\n"
+                    "    r3=subprocess.run([sys.executable,'.agents/skills/grounded-humanizer-and-linter/scripts/verify_author_year_refs.py','--input',str(draft),'--master-pool',str(mpath)],capture_output=True,text=True,check=False)\n"
+                    "    assert r3.returncode==1 and 'PREPRINT_CITED_POSITIVE' in r3.stdout, (r3.returncode, r3.stdout, r3.stderr)\n"
+                    "sys.exit(0)\n"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="v231_boundary_zero_yield_disambig",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys, tempfile\n"
+                    "from pathlib import Path\n"
+                    "with tempfile.TemporaryDirectory() as td:\n"
+                    "    tp=Path(td)\n"
+                    "    batches={'records':[\n"
+                    "        {'section_id':'1','question_id':'Q1','doi':'10.1016/a.2026.1','title':'Foliar chitosan essential oil nanoemulsion droplet stability','abstract':'Foliar spray on crop pest leaves with essential oil nanoemulsion droplet stability.','year':2026,'authors':['Gunesdogdu M'],'journal':'J1','is_oa':True},\n"
+                    "        {'section_id':'1','question_id':'Q1','doi':'10.1016/a.2026.2','title':'Foliar essential oil nanoemulsion UV persistence','abstract':'Foliar essential oil nanoemulsion UV protection on crop leaves.','year':2026,'authors':['Gunesdogdu M'],'journal':'J2','is_oa':True},\n"
+                    "        {'section_id':'2','question_id':'Q2','doi':'10.1016/a.2026.1','title':'Foliar chitosan essential oil nanoemulsion droplet stability','abstract':'Foliar spray on crop pest leaves.','year':2026,'authors':['Gunesdogdu M'],'journal':'J1','is_oa':True},\n"
+                    "        {'section_id':'3','question_id':'Q3','doi':'10.1016/a.2026.2','title':'Foliar essential oil nanoemulsion UV persistence','abstract':'Foliar essential oil nanoemulsion UV protection.','year':2026,'authors':['Gunesdogdu M'],'journal':'J2','is_oa':True}\n"
+                    "    ]}\n"
+                    "    eb={'schema_version':'1.0.0','strict_confirmed_criteria':['foliar essential oil nanoemulsion'],'adjacent_context_criteria':['chitosan droplet stability'],'opposite_question_exclusions':['in vitro human tumor therapy only'],'writability_verdict':'critical_narrative_ready','control_equivalence_checks':['blank_vehicle']}\n"
+                    "    bp=tp/'b.json'; ep=tp/'eb.json'; sdir=tp/'secs'; mstem=tp/'master_reference_pool'\n"
+                    "    bp.write_text(json.dumps(batches),encoding='utf-8'); ep.write_text(json.dumps(eb),encoding='utf-8')\n"
+                    "    r1=subprocess.run([sys.executable,'.agents/skills/prisma-s-calibration/scripts/chunked_curator.py','--mode','section-batches','--input',str(bp),'--evidence-boundary',str(ep),'--out-sections-dir',str(sdir),'--out-master',str(mstem)],capture_output=True,text=True,check=False)\n"
+                    "    assert r1.returncode==0, r1.stderr\n"
+                    "    assert (tp/'master_reference_pool.json').is_file() and (tp/'master_reference_pool.csv').is_file()\n"
+                    "    for sid in ('1','2','3'): assert (sdir/f'section_{sid}.csv').is_file() and (sdir/f'section_{sid}.md').is_file(), sid\n"
+                    "    pool=json.loads((tp/'master_reference_pool.json').read_text(encoding='utf-8'))['records']\n"
+                    "    assert all(x['evidence_boundary']!='opposite_question_exclude' for x in pool), pool\n"
+                    "    tags=sorted(x['author_year_tag'] for x in pool)\n"
+                    "    assert tags==['(Gunesdogdu, 2026a)','(Gunesdogdu, 2026b)'], tags\n"
+                    "    eb_empty={'records':[{'section_id':'1','question_id':'Q1','doi':'10.1/opp','title':'In vitro human tumor therapy only','abstract':'Human cancer cell line only.','year':2024,'authors':['X Y']}]}\n"
+                    "    bp2=tp/'b_empty.json'; bp2.write_text(json.dumps(eb_empty),encoding='utf-8')\n"
+                    "    r2=subprocess.run([sys.executable,'.agents/skills/prisma-s-calibration/scripts/chunked_curator.py','--mode','section-batches','--input',str(bp2),'--evidence-boundary',str(ep),'--out-sections-dir',str(tp/'s2'),'--out-master',str(tp/'m2')],capture_output=True,text=True,check=False)\n"
+                    "    assert r2.returncode==1 and 'FAIL_ZERO_YIELD' in r2.stdout, (r2.returncode, r2.stdout, r2.stderr)\n"
+                    "sys.exit(0)\n"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="v231_unicode_citations_lf_preflight",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys, tempfile\n"
+                    "from pathlib import Path\n"
+                    "with tempfile.TemporaryDirectory() as td:\n"
+                    "    tp=Path(td)\n"
+                    "    pool={'records':[\n"
+                    "        {'doi':'10.1016/u.2022.1','author_year_tag':'(Lemus de la Cruz et al., 2022)','title':'T1','journal':'J1','year':2022,'evidence_boundary':'strict_confirmed','is_preprint':False},\n"
+                    "        {'doi':'10.1016/u.2026.1','author_year_tag':'(Güneşdoğdu, 2026)','title':'T2','journal':'J2','year':2026,'evidence_boundary':'strict_confirmed','is_preprint':False},\n"
+                    "        {'doi':'10.1016/u.2026.2','author_year_tag':'(Güneşdoğdu & Abacı, 2026)','title':'T3','journal':'J3','year':2026,'evidence_boundary':'adjacent_context','is_preprint':False},\n"
+                    "    ]}\n"
+                    "    mp=tp/'pool.json'; mp.write_text(json.dumps(pool),encoding='utf-8')\n"
+                    "    draft=tp/'draft.md'; csvp=tp/'mendeley.csv'\n"
+                    "    draft.write_text(\n"
+                    "        '# Title\\n\\n## Abstract\\nNon-exhaustive critical narrative review of nanoemulsions (65% efficacy).\\n\\n'\n"
+                    "        '## 1. Efficacy\\nStability reached 72% across trials (Lemus de la Cruz et al., 2022; Güneşdoğdu, 2026; Güneşdoğdu & Abacı, 2026).\\n\\n'\n"
+                    "        '## Limitations\\nScope is purposive and non-exhaustive; contrasting evidence and negative outcomes are discussed.\\n\\n'\n"
+                    "        '| Study | Metric |\\n| --- | --- |\\n| A | 72% |\\n',\n"
+                    "        encoding='utf-8'\n"
+                    "    )\n"
+                    "    r1=subprocess.run([sys.executable,'.agents/skills/grounded-humanizer-and-linter/scripts/verify_author_year_refs.py','--input',str(draft),'--master-pool',str(mp),'--out-mendeley-csv',str(csvp)],capture_output=True,text=True,check=False)\n"
+                    "    assert r1.returncode==0, (r1.stdout, r1.stderr)\n"
+                    "    rep=json.loads(r1.stdout); assert rep['unique_matched_records']==3, rep\n"
+                    "    assert b'\\r\\n' not in csvp.read_bytes(), 'CRLF in mendeley csv'\n"
+                    "    r2=subprocess.run([sys.executable,'.agents/skills/grounded-humanizer-and-linter/scripts/reverse_outline_audit.py','--input',str(draft),'--strict'],capture_output=True,text=True,check=False)\n"
+                    "    assert r2.returncode==0, (r2.stdout, r2.stderr)\n"
+                    "    r3=subprocess.run([sys.executable,'.agents/skills/publisher-compiler/scripts/preflight_check.py','--input',str(draft),'--profile','elsevier','--article-type','critical-review','--allow-draft'],capture_output=True,text=True,check=False)\n"
+                    "    assert r3.returncode==0, (r3.stdout, r3.stderr)\n"
+                    "    pr=json.loads(r3.stdout); assert pr['metrics']['cited_keys']>=3, pr['metrics']\n"
+                    "    bad=tp/'bad.md'; bad.write_text('Unparsed ref (xWeird, 2025) claim.\\n',encoding='utf-8')\n"
+                    "    r4=subprocess.run([sys.executable,'.agents/skills/grounded-humanizer-and-linter/scripts/verify_author_year_refs.py','--input',str(bad),'--master-pool',str(mp)],capture_output=True,text=True,check=False)\n"
+                    "    assert r4.returncode==1 and 'UNPARSED_CITATION_SUSPECT' in r4.stdout, (r4.returncode, r4.stdout)\n"
+                    "sys.exit(0)\n"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="v231_litmap_deficit_and_track",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys, tempfile\n"
+                    "from pathlib import Path\n"
+                    "with tempfile.TemporaryDirectory() as td:\n"
+                    "    tp=Path(td)\n"
+                    "    recs=[]\n"
+                    "    for i in range(18):\n"
+                    "        has_bv=(i==0)\n"
+                    "        recs.append({'doi':f'10.1000/lm.{i}','title':f'Biopolymer essential oil nanoemulsion foliar {i}','abstract':('blank vehicle control tested' if has_bv else 'foliar droplet efficacy without comparator'),'year':2022+(i%4),'concepts':['essential oil','nanoemulsion','foliar' if i%2==0 else 'chitosan'],'cited_by_count':5+i,'is_oa':(i%2==0),'oa_status':'gold' if i%2==0 else 'closed','study_type':'primary'})\n"
+                    "    inp=tp/'corp.json'; outj=tp/'gap.json'; outm=tp/'brief.md'\n"
+                    "    inp.write_text(json.dumps({'records':recs}),encoding='utf-8')\n"
+                    "    r=subprocess.run([sys.executable,'.agents/skills/epistemic-perspective-engine/scripts/litmap_gap_analyzer.py','--input',str(inp),'--article-type','critical-review','--discipline','agricultural-nanobiotechnology','--out-json',str(outj),'--out-md',str(outm)],capture_output=True,text=True,check=False)\n"
+                    "    assert r.returncode==0, r.stderr\n"
+                    "    summary=json.loads(r.stdout); assert 'structural_holes' not in summary, summary.keys()\n"
+                    "    gap=json.loads(outj.read_text(encoding='utf-8'))\n"
+                    "    ctrl=gap['five_signal_gaps']['control_characterization_deficit']\n"
+                    "    assert ctrl['threshold_pct']==25.0 and len(ctrl['missing_or_deficient_checks'])>=1, ctrl\n"
+                    "    assert any(idea['recommended_article_type']=='critical-review' for idea in gap['simulated_ideas']), gap['simulated_ideas']\n"
+                    "    assert 'discovery/protocol_spec.json' in outm.read_text(encoding='utf-8')\n"
+                    "sys.exit(0)\n"
+                ),
+            ),
+            expected_exit=0,
+        ),
     ]
 
 

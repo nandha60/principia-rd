@@ -26,7 +26,6 @@ SCAFFOLD_DIRS = (
     "manuscript/figures",
     "manuscript/tables",
     "state",
-    "memory/working",
     "reviews",
     "dist",
 )
@@ -178,13 +177,11 @@ def render_manifest(
     )
 
     extra_fields = (
-        f'  project_id: "{slug}"\n'
         f'  repo_commit_sha: "{kernel_sha}"\n'
         f'  workflow_strategy: "{workflow_strategy}"\n'
         f'  primary_platform: "{primary_platform}"\n'
         f'  allow_cross_app_relay: true\n'
         f'  article_type: "{article_type}"\n'
-        f'  discipline: "{discipline}"\n'
         f'  discipline_profile: "{discipline_profile}"\n'
     )
     text = re.sub(
@@ -273,6 +270,32 @@ def provision_workspace(
         "doi,title,triage_bucket,reason_code,reviewer_a,reviewer_b,final_decision\n",
         encoding="utf-8",
     )
+    (target_dir / "discovery/protocol_spec.json").write_text(
+        '{\n'
+        '  "schema_version": "0.1.0",\n'
+        '  "status": "draft_template",\n'
+        f'  "article_type": "{article_type}",\n'
+        '  "selected_idea_id": "",\n'
+        '  "author_approved": false,\n'
+        '  "access_mode": "open_access_only",\n'
+        '  "max_candidates": 100,\n'
+        '  "require_fulltext_for_synthesis": true\n'
+        '}\n',
+        encoding="utf-8",
+    )
+    (target_dir / "discovery/evidence_boundary.json").write_text(
+        '{\n'
+        '  "schema_version": "1.0.0",\n'
+        f'  "study_id": "{slug}",\n'
+        '  "strict_confirmed_criteria": ["Replace with required architecture/method inclusion criteria"],\n'
+        '  "adjacent_context_criteria": ["Replace with adjacent contextual comparator criteria"],\n'
+        '  "opposite_question_exclusions": ["Replace with keyword-collision exclusions"],\n'
+        '  "writability_verdict": "critical_narrative_ready",\n'
+        '  "control_equivalence_checks": ["Replace with mandatory comparator/control checks"],\n'
+        '  "notes": "status: draft_template — customize and approve at HCP 2 before Stage 3."\n'
+        '}\n',
+        encoding="utf-8",
+    )
     (target_dir / "synthesis/evidence_ledger.jsonl").write_text("", encoding="utf-8")
     (target_dir / "synthesis/extraction_matrix.json").write_text(
         '{\n  "screening_records": [],\n  "extracted_rows": []\n}\n',
@@ -297,7 +320,7 @@ def provision_workspace(
         "---\n\n"
         f"# {slug}\n\n"
         "## Abstract\n"
-        "Draft pending Stage 2 author scope lock (`protocol_spec.json`).\n",
+        "Draft pending Stage 2 author scope lock (`discovery/protocol_spec.json`).\n",
         encoding="utf-8",
     )
     (target_dir / "state/handoff_queue.jsonl").write_text("", encoding="utf-8")
@@ -315,7 +338,6 @@ def provision_workspace(
         "- `canonical_packet_path`: `discovery/packets/`\n"
     )
     (target_dir / "state/ACTIVE_RESUME.md").write_text(active_resume_text, encoding="utf-8")
-    (target_dir / "memory/working/ACTIVE_RESUME.md").write_text(active_resume_text, encoding="utf-8")
 
     if git_branch is not None:
         branch_name = git_branch if git_branch else f"sprint/{slug}"
@@ -331,7 +353,21 @@ def provision_workspace(
     return target_dir
 
 
+VALID_ARTICLE_TYPES = (
+    "critical-review",
+    "narrative-review",
+    "systematic-review",
+    "scoping-review",
+    "original-research-empirical",
+    "original-research-computational",
+    "original-research",
+)
+
+
 def main(argv: list[str] | None = None) -> int:
+    root = repo_root()
+    strat_choices = sorted(load_known_strategies(root))
+    plat_choices = sorted(load_known_platforms(root))
     parser = argparse.ArgumentParser(
         prog="init_workspace.py",
         description="Provision an isolated Episteme R&D project workspace from kernel templates.",
@@ -349,21 +385,24 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--article-type",
-        default="research-article",
-        help="Article or deliverable type (default: research-article).",
+        choices=VALID_ARTICLE_TYPES,
+        default="original-research-empirical",
+        help="Article or deliverable track (default: original-research-empirical).",
     )
     parser.add_argument(
         "--discipline",
-        default="general-rd",
-        help="Discipline profile (default: general-rd).",
+        default="interdisciplinary-bridging",
+        help="Discipline profile slug or alias from discipline-profiles.yaml (default: interdisciplinary-bridging).",
     )
     parser.add_argument(
         "--strategy",
+        choices=strat_choices,
         default="question-matrix-curated",
         help="Author workflow strategy from schemas/workflow-strategies.yaml (default: question-matrix-curated).",
     )
     parser.add_argument(
         "--platform",
+        choices=plat_choices,
         default="hybrid-relay",
         help="Primary platform profile from schemas/platform-routing.yaml (default: hybrid-relay).",
     )
@@ -383,7 +422,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         target = provision_workspace(
-            root=repo_root(),
+            root=root,
             slug=args.slug,
             base_dir=args.base_dir,
             article_type=args.article_type,

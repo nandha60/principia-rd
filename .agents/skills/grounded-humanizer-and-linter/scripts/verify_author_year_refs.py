@@ -18,20 +18,28 @@ DOI_FORMAT_RE = re.compile(r"^10\.\d{4,9}/[-._;()/:A-Z0-9]+$", re.IGNORECASE)
 PANDOC_BLOCK_RE = re.compile(r"\[([^\]]*@[A-Za-z0-9_.:-]+[^\]]*)\]")
 PANDOC_KEY_RE = re.compile(r"@([A-Za-z0-9_.:-]+)")
 
-# Author surname token allowing hyphenated names (e.g., Raiesi-Ardali) and accented letters
-SURNAME_PAT = r"[A-Z][A-Za-zÀ-ÖØ-öø-ÿ'-]+"
+# Unicode Latin letters covering ASCII, Latin-1, Extended-A/B (e.g., Güneşdoğdu, Abacı), and Extended Additional
+LATIN_UPPER = r"A-ZÀ-ÖØ-ÞĀ-İŒ-ŜŠ-ŬŮ-ŶŸ-ŹŻŽ"
+LATIN_WORD = r"A-Za-zÀ-ÖØ-öø-ÿĀ-ɏḀ-ỿ"
+PARTICLE_PAT = r"(?:(?:de\s+la|van\s+der|van\s+den|de|da|del|della|der|des|di|du|la|le|dos|das|van|von|bin|ibn|al|el)\s+)"
+SURNAME_TOKEN_PAT = rf"[{LATIN_UPPER}][{LATIN_WORD}'-]+(?:\s+(?:{PARTICLE_PAT}[{LATIN_UPPER}][{LATIN_WORD}'-]+|[{LATIN_UPPER}][{LATIN_WORD}'-]+))*"
+SURNAME_PAT = SURNAME_TOKEN_PAT
+# Allow optional lowercase-leading nobiliary surname like "da Silva Gündel" or "van der Waals"
+FULL_SURNAME_PAT = rf"(?:{PARTICLE_PAT})?{SURNAME_TOKEN_PAT}"
+YEAR_PAT = r"(?:19|20)\d{2}[a-z]?"
 SINGLE_AY_PAT = (
-    rf"(?P<surname>{SURNAME_PAT})"
-    rf"(?:\s+(?:et\s+al\.|(?:&|and)\s+{SURNAME_PAT}))?"
-    rf",?\s+(?P<year>(?:19|20)\d{{2}}[a-z]?)"
+    rf"(?P<surname>{FULL_SURNAME_PAT})"
+    rf"(?:\s+(?:et\s+al\.|(?:&|and)\s+{FULL_SURNAME_PAT}))?"
+    rf",?\s+(?P<year>{YEAR_PAT})"
 )
 SINGLE_AY_RE = re.compile(rf"^{SINGLE_AY_PAT}$")
-PAREN_GROUP_RE = re.compile(r"\(([^()\n]{5,240})\)")
+PAREN_GROUP_RE = re.compile(r"\(([^()\n]{5,320})\)")
 NARRATIVE_AY_RE = re.compile(
-    rf"\b(?P<surname>{SURNAME_PAT})"
-    rf"(?:\s+(?:et\s+al\.|(?:&|and)\s+{SURNAME_PAT}))?"
-    rf"\s+\((?P<year>(?:19|20)\d{{2}}[a-z]?)\)"
+    rf"(?<!\w)(?P<surname>{FULL_SURNAME_PAT})"
+    rf"(?:\s+(?:et\s+al\.|(?:&|and)\s+{FULL_SURNAME_PAT}))?"
+    rf"\s+\((?P<year>{YEAR_PAT})\)"
 )
+SUSPECT_AY_RE = re.compile(rf"^[{LATIN_WORD}][{LATIN_WORD}\s&.,'-]+,\s*(?:19|20)\d{{2}}[a-z]?$")
 EXCLUSION_CONTEXT_RE = re.compile(
     r"\b(exclud\w*|unrelated|opposite[\s_-]question|keyword[\s_-]collision|not included|outside scope|out of scope|distinct from)\b",
     re.IGNORECASE,
@@ -40,8 +48,20 @@ NON_AUTHOR_WORDS = {
     "fig", "figure", "table", "section", "sec", "equation", "eq", "appendix",
     "march", "april", "june", "july", "august", "september", "october", "november", "december",
     "january", "february", "may", "since", "after", "before", "from", "circa", "model", "version",
+    "europe", "pmc", "openalex", "pubmed", "scopus", "prisma", "consort", "data", "records", "trial",
+    "trials", "mean", "median", "range", "total", "note", "source", "see", "e.g", "i.e", "cf",
+    "peer-reviewed", "unique", "non-retracted", "preprints", "missing", "draft",
 }
 RETRACT_STATUS_TOKENS = {"retracted", "withdrawn", "disbanded", "excluded_retracted", "predatory_or_retracted_blocked"}
+PREPRINT_DOI_PREFIXES = (
+    "10.21203/rs.",
+    "10.20944/preprints",
+    "10.1101/",
+    "10.26434/",
+    "10.31219/",
+    "10.48550/arxiv",
+    "10.2139/ssrn",
+)
 
 
 def normalize_doi(raw: str) -> str:
@@ -49,18 +69,41 @@ def normalize_doi(raw: str) -> str:
 
 
 def _norm_surname(raw: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", raw.strip().lower())
+    import unicodedata
+    folded = raw.strip().replace("ı", "i").replace("İ", "I")
+    folded = "".join(ch for ch in unicodedata.normalize("NFKD", folded) if not unicodedata.combining(ch))
+    return re.sub(r"[^a-z0-9]", "", folded.lower())
+
+
+def _norm_full_tag(raw: str) -> str:
+    """Normalize a full author-year tag (e.g., '(Güneşdoğdu & Abacı, 2026)' or 'Güneşdoğdu & Abacı (2026)')."""
+    import unicodedata
+    s = raw.strip()
+    if s.startswith("(") and s.endswith(")"):
+        s = s[1:-1].strip()
+    # Narrative form: "Author (2026a)" -> "Author, 2026a"
+    s = re.sub(r"\s*\(\s*((?:19|20)\d{2}[a-z]?)\s*\)$", r", \1", s)
+    s = s.replace("ı", "i").replace("İ", "I")
+    s = "".join(ch for ch in unicodedata.normalize("NFKD", s) if not unicodedata.combining(ch))
+    s = s.lower()
+    s = re.sub(r"\band\b", "&", s)
+    s = re.sub(r"\s+", " ", s)
+    s = re.sub(r"\s*,\s*", ", ", s)
+    return s.strip()
 
 
 def _extract_first_surname(rec: dict[str, Any]) -> str:
     tag = str(rec.get("author_year_tag") or "").strip().strip("()")
     if tag:
-        m = re.match(rf"^({SURNAME_PAT})", tag)
-        if m:
-            return m.group(1)
-    for k in ("first_author", "author"):
+        head = tag.split(",", 1)[0].strip()
+        head = re.sub(r"\s+(?:et\s+al\.|(?:&|and)\s+.+)$", "", head, flags=re.IGNORECASE).strip()
+        if head:
+            return head
+    for k in ("first_author_surname", "first_author", "author"):
         val = str(rec.get(k) or "").strip()
         if val:
+            if k == "first_author_surname":
+                return val
             seg = re.split(r";|\band\b", val, maxsplit=1)[0].strip()
             if "," in seg:
                 return seg.split(",", 1)[0].strip()
@@ -75,8 +118,9 @@ def _extract_first_surname(rec: dict[str, Any]) -> str:
     return ""
 
 
-def _norm_year(raw: Any) -> str:
-    m = re.search(r"((?:19|20)\d{2})", str(raw or ""))
+def _norm_year(raw: Any, keep_suffix: bool = False) -> str:
+    pat = r"((?:19|20)\d{2}[a-z]?)" if keep_suffix else r"((?:19|20)\d{2})"
+    m = re.search(pat, str(raw or ""))
     return m.group(1) if m else ""
 
 
@@ -110,7 +154,16 @@ def _is_blocked_source(rec: dict[str, Any]) -> tuple[bool, str]:
     return False, ""
 
 
-def extract_citations(text: str) -> list[dict[str, Any]]:
+def _is_preprint_source(rec: dict[str, Any], doi: str) -> bool:
+    if rec.get("is_preprint") is True or str(rec.get("is_preprint") or "").lower() in {"true", "1", "yes"}:
+        return True
+    if doi and any(doi.startswith(p) for p in PREPRINT_DOI_PREFIXES):
+        return True
+    role = str(rec.get("evidence_role") or rec.get("study_type") or "").lower()
+    return "preprint" in role
+
+
+def extract_citations(text: str, suspects_out: list[str] | None = None) -> list[dict[str, Any]]:
     found: list[dict[str, Any]] = []
     seen_spans: list[tuple[int, int]] = []
 
@@ -134,17 +187,18 @@ def extract_citations(text: str) -> list[dict[str, Any]]:
                     "citekey": km.group(1),
                     "surname": "",
                     "year": "",
+                    "year_full": "",
                     "pos": m.start(),
                     "context": ctx,
                 }
             )
 
-    # 2. Narrative citations: Smith et al. (2016)
+    # 2. Narrative citations: Smith et al. (2016), Lemus de la Cruz et al. (2022), Güneşdoğdu (2026)
     for m in NARRATIVE_AY_RE.finditer(text):
         if _overlaps(m.start(), m.end()):
             continue
-        surname = m.group("surname")
-        if surname.lower() in NON_AUTHOR_WORDS:
+        surname = m.group("surname").strip()
+        if surname.split()[0].lower() in NON_AUTHOR_WORDS:
             continue
         seen_spans.append((m.start(), m.end()))
         found.append(
@@ -153,13 +207,14 @@ def extract_citations(text: str) -> list[dict[str, Any]]:
                 "raw": m.group(0),
                 "citekey": "",
                 "surname": surname,
-                "year": _norm_year(m.group("year")),
+                "year": _norm_year(m.group("year"), keep_suffix=False),
+                "year_full": _norm_year(m.group("year"), keep_suffix=True),
                 "pos": m.start(),
                 "context": _context(m.start(), m.end()),
             }
         )
 
-    # 3. Parenthetical citations: (Yoon et al., 2020; Raiesi-Ardali et al., 2022)
+    # 3. Parenthetical citations: (Yoon et al., 2020; Lemus de la Cruz et al., 2022; Güneşdoğdu & Abacı, 2026)
     for m in PAREN_GROUP_RE.finditer(text):
         if _overlaps(m.start(), m.end()):
             continue
@@ -172,9 +227,14 @@ def extract_citations(text: str) -> list[dict[str, Any]]:
             cleaned = re.sub(r"^(?:e\.g\.|see|cf\.|i\.e\.)\s*,?\s*", "", part, flags=re.IGNORECASE).strip()
             sm = SINGLE_AY_RE.match(cleaned)
             if not sm:
+                # Guard against silently dropping citation-shaped parentheticals
+                if suspects_out is not None and SUSPECT_AY_RE.match(cleaned):
+                    first_tok = cleaned.split()[0].rstrip(",.").lower()
+                    if first_tok not in NON_AUTHOR_WORDS and not cleaned.startswith("`"):
+                        suspects_out.append(f"({cleaned})")
                 continue
-            surname = sm.group("surname")
-            if surname.lower() in NON_AUTHOR_WORDS:
+            surname = sm.group("surname").strip()
+            if surname.split()[0].lower() in NON_AUTHOR_WORDS:
                 continue
             found.append(
                 {
@@ -182,7 +242,8 @@ def extract_citations(text: str) -> list[dict[str, Any]]:
                     "raw": f"({cleaned})",
                     "citekey": "",
                     "surname": surname,
-                    "year": _norm_year(sm.group("year")),
+                    "year": _norm_year(sm.group("year"), keep_suffix=False),
+                    "year_full": _norm_year(sm.group("year"), keep_suffix=True),
                     "pos": m.start(),
                     "context": ctx,
                 }
@@ -198,22 +259,35 @@ def verify_citations(
     allow_no_doi: bool = False,
 ) -> tuple[dict[str, Any], list[dict[str, Any]], list[str]]:
     by_key: dict[str, dict[str, Any]] = {}
+    by_tag_norm: dict[str, dict[str, Any]] = {}
+    by_sy_full: dict[tuple[str, str], dict[str, Any]] = {}
     by_sy: dict[tuple[str, str], dict[str, Any]] = {}
     for rec in pool_records:
         ck = str(rec.get("citekey") or rec.get("record_id") or "").strip().lower()
         if ck:
             by_key[ck] = rec
+        raw_tag = str(rec.get("author_year_tag") or "").strip()
+        if raw_tag:
+            by_tag_norm.setdefault(_norm_full_tag(raw_tag), rec)
         sy_name = _norm_surname(_extract_first_surname(rec))
-        sy_year = _norm_year(rec.get("year"))
+        sy_year = _norm_year(rec.get("year"), keep_suffix=False)
+        tag_year_full = _norm_year(raw_tag or rec.get("year"), keep_suffix=True)
+        if sy_name and tag_year_full:
+            by_sy_full.setdefault((sy_name, tag_year_full), rec)
         if sy_name and sy_year:
             by_sy.setdefault((sy_name, sy_year), rec)
 
-    citations = extract_citations(text)
+    suspects: list[str] = []
+    citations = extract_citations(text, suspects_out=suspects)
     errors: list[str] = []
+    for sp in suspects:
+        errors.append(f"UNPARSED_CITATION_SUSPECT: '{sp}' looks like an author-year citation but could not be parsed.")
+
     matched_checklist: list[dict[str, Any]] = []
     seen_checklist_keys: set[str] = set()
     unmatched: list[str] = []
     blocked_hits: list[str] = []
+    preprint_hits: list[str] = []
     opposite_hits: list[str] = []
     no_doi_hits: list[str] = []
 
@@ -222,7 +296,13 @@ def verify_citations(
         if cit["kind"] == "citekey":
             rec = by_key.get(cit["citekey"].lower())
         else:
-            rec = by_sy.get((_norm_surname(cit["surname"]), cit["year"]))
+            ns = _norm_surname(cit["surname"])
+            nt = _norm_full_tag(cit["raw"])
+            rec = (
+                by_tag_norm.get(nt)
+                or by_sy_full.get((ns, cit["year_full"]))
+                or by_sy.get((ns, cit["year"]))
+            )
 
         if rec is None:
             unmatched.append(cit["raw"])
@@ -239,6 +319,12 @@ def verify_citations(
         if is_blocked:
             blocked_hits.append(cit["raw"])
             errors.append(f"BLOCKED_SOURCE: {cit['raw']} maps to {bad_reason} record (doi='{doi}').")
+
+        if _is_preprint_source(rec, doi) and not EXCLUSION_CONTEXT_RE.search(cit["context"]):
+            preprint_hits.append(cit["raw"])
+            errors.append(
+                f"PREPRINT_CITED_POSITIVE: {cit['raw']} maps to preprint record (doi='{doi}') and cannot be cited as primary efficacy evidence."
+            )
 
         eb = str(rec.get("evidence_boundary") or "").strip().lower()
         if eb == "opposite_question_exclude":
@@ -273,10 +359,12 @@ def verify_citations(
     report = {
         "schema_version": "0.1.0",
         "citations_extracted": len(citations),
+        "unparsed_suspect_count": len(suspects),
         "unique_matched_records": len(matched_checklist),
         "unmatched_count": len(unmatched),
         "missing_doi_count": len(no_doi_hits),
         "blocked_source_count": len(blocked_hits),
+        "preprint_violations": len(preprint_hits),
         "opposite_question_violations": len(opposite_hits),
         "allow_no_doi": allow_no_doi,
         "verdict": "PASS" if not errors else "FAIL",
@@ -299,7 +387,7 @@ def write_mendeley_csv(out_csv: Path, rows: list[dict[str, Any]]) -> None:
         "correction_flag",
     ]
     with out_csv.open("w", encoding="utf-8", newline="") as fh:
-        writer = csv.DictWriter(fh, fieldnames=fieldnames)
+        writer = csv.DictWriter(fh, fieldnames=fieldnames, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
 

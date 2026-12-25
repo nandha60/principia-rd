@@ -4,7 +4,7 @@ A low-ceremony, high-rigor 6-stage linear workflow that preserves **15 canonical
 
 > Related docs: [ARCHITECTURE.md](ARCHITECTURE.md) · [UNIVERSAL_LLM_GUIDE.md](UNIVERSAL_LLM_GUIDE.md) · [DATA_SOVEREIGNTY.md](DATA_SOVEREIGNTY.md) · [MD_HANDOFF_PROTOCOL.md](MD_HANDOFF_PROTOCOL.md) · [AGENTS.md](../AGENTS.md)
 
-> **Entrypoint & Alternative Strategies (`v2.1.0`)**: Invoke any step via `python3 scripts/episteme.py <subcommand>`. This 6-stage document covers the default `question-matrix-curated` lane; researchers may also select `figures-first-empirical`, `atomic-notes-zettelkasten`, or `manuscript-rescue-revision` (`schemas/workflow-strategies.yaml`) using `ingest_strategy_inputs.py`, `reverse_outline_audit.py`, and the optional non-blocking `optional_disclosure_note.py`.
+> **Entrypoint & Alternative Strategies (`v2.3.1`)**: Invoke any step via `python3 scripts/episteme.py <subcommand>` (`init`, `probe`, `harvest`, `ideate`, `questions`, `screen`, `curate`, `packet`, `ingest-strategy`, `verify-refs`, `verify-compute`, `reverse-outline`, `preflight`, `disclosure`, `validate`, `check`, `route`, `mcp`). This 6-stage document covers the default `question-matrix-curated` lane; researchers may also select `figures-first-empirical`, `atomic-notes-zettelkasten`, or `manuscript-rescue-revision` (`schemas/workflow-strategies.yaml`) using `ingest_strategy_inputs.py`, `reverse_outline_audit.py`, and the optional non-blocking `optional_disclosure_note.py`.
 
 ## Stage Flow Overview
 

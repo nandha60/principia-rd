@@ -19,10 +19,14 @@ STOPWORDS = {
     "than", "can", "may", "will", "all", "our", "its", "they", "which", "when",
 }
 TOKEN_RE = re.compile(r"[a-z0-9]{2,}")
+_LATIN_UPPER = r"A-ZÀ-ÖØ-ÞĀ-İŒ-ŜŠ-ŬŮ-ŶŸ-ŹŻŽ"
+_LATIN_WORD = r"A-Za-zÀ-ÖØ-öø-ÿĀ-ɏḀ-ỿ"
+_PARTICLE = r"(?:(?:de\s+la|van\s+der|van\s+den|de|da|del|della|der|des|di|du|la|le|dos|das|van|von|bin|ibn|al|el)\s+)"
+_SURNAME = rf"(?:{_PARTICLE})?[{_LATIN_UPPER}][{_LATIN_WORD}'-]+(?:\s+(?:{_PARTICLE}[{_LATIN_UPPER}][{_LATIN_WORD}'-]+|[{_LATIN_UPPER}][{_LATIN_WORD}'-]+))*"
 CITATION_RE = re.compile(
     r"\[[^\]]*@[A-Za-z0-9_.:-]+[^\]]*\]"
-    r"|\([A-Z][A-Za-zÀ-ÖØ-öø-ÿ'-]+(?:\s+(?:et\s+al\.|(?:&|and)\s+[A-Z][A-Za-zÀ-ÖØ-öø-ÿ'-]+))?,?\s+(?:19|20)\d{2}[a-z]?(?:;\s*[^()]+)?\)"
-    r"|\b[A-Z][A-Za-zÀ-ÖØ-öø-ÿ'-]+(?:\s+(?:et\s+al\.|(?:&|and)\s+[A-Z][A-Za-zÀ-ÖØ-öø-ÿ'-]+))?\s+\((?:19|20)\d{2}[a-z]?\)"
+    rf"|\({_SURNAME}(?:\s+(?:et\s+al\.|(?:&|and)\s+{_SURNAME}))?,?\s+(?:19|20)\d{{2}}[a-z]?(?:;\s*[^()]+)?\)"
+    rf"|(?<!\w){_SURNAME}(?:\s+(?:et\s+al\.|(?:&|and)\s+{_SURNAME}))?\s+\((?:19|20)\d{{2}}[a-z]?\)"
 )
 QUANT_CLAIM_RE = re.compile(
     r"(?:\d+(?:\.\d+)?\s*%|\bp\s*[<=>]\s*0?\.\d+|\b\d+(?:\.\d+)?\s*(?:nm|mg|μg|ug|kg|mL|L)\b|\bDT50\b|±)",

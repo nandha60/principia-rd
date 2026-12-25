@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import html
 import json
 import os
 import re
@@ -16,21 +17,51 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+USER_AGENT = "episteme-rd/2.3.1"
 DOI_PREFIX_RE = re.compile(r"^(?:https?://(?:dx\.)?doi\.org/|doi:)", re.IGNORECASE)
 DEPRECATED_UNPAYWALL_SEARCH_RE = re.compile(r"/v2/search(?:\b|/|\?|$)", re.IGNORECASE)
 OA_OPEN_VALUES = {"open", "gold", "green", "hybrid", "bronze", "oa", "true"}
 BLOCKING_RETRACT_STATUSES = {"retracted", "withdrawn"}
+PREPRINT_DOI_PREFIXES = (
+    "10.21203/rs.",
+    "10.20944/preprints",
+    "10.1101/",
+    "10.26434/",
+    "10.31219/",
+    "10.48550/arxiv",
+    "10.2139/ssrn",
+)
 RIS_LINE_RE = re.compile(r"^([A-Z0-9]{2})\s{1,2}-\s?(.*)$")
+HTML_TAG_RE = re.compile(r"<[^>]+>")
+TRAILING_INITIALS_RE = re.compile(r"^[A-Z]{1,4}\.?$")
+NOBILIARY_PARTICLES = {"de", "da", "del", "della", "der", "des", "di", "du", "la", "le", "dos", "das", "van", "von", "bin", "ibn", "al", "el"}
 VALID_SOURCE_PROVENANCE = {"db_search", "backward_snowball", "forward_snowball", "author_seed"}
+VALID_LIVE_SOURCES = ("auto", "openalex", "europepmc")
 REVIEW_TYPE_TOKENS = {
     "review", "systematic-review", "systematic_review", "scoping-review",
     "scoping_review", "narrative-review", "narrative_review", "critical-review",
     "critical_review", "meta-analysis", "meta_analysis", "bibliometric", "overview",
 }
 REVIEW_TITLE_RE = re.compile(
-    r"\b(systematic review|scoping review|narrative review|critical review|meta[\s-]analysis|bibliometric|review of|overview of)\b",
+    r"\b(systematic review|scoping review|narrative review|critical review|"
+    r"meta[\s-]analysis|bibliometric|review of|overview of)\b",
     re.IGNORECASE,
 )
+
+
+def clean_html_text(raw: Any) -> str:
+    """Iteratively unescape HTML entities (handles double-escaped &lt;i&gt;) and strip markup tags."""
+    if raw is None:
+        return ""
+    out = str(raw)
+    for _ in range(3):
+        unescaped = html.unescape(out)
+        if unescaped == out:
+            break
+        out = unescaped
+    out = HTML_TAG_RE.sub("", out)
+    out = out.replace("\u00a0", " ")
+    return re.sub(r"\s+", " ", out).strip()
 
 
 def normalize_doi(raw: str) -> str:
@@ -38,40 +69,92 @@ def normalize_doi(raw: str) -> str:
 
 
 def normalize_title(raw: str) -> str:
-    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9\s]", " ", raw.strip().lower())).strip()
+    cleaned = clean_html_text(raw)
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9\s]", " ", cleaned.lower())).strip()
+
+
+def _is_preprint_rec(rec: dict[str, Any], doi: str) -> bool:
+    if rec.get("is_preprint") is True or str(rec.get("is_preprint") or "").lower() in {"true", "1", "yes"}:
+        return True
+    if doi and any(doi.startswith(p) for p in PREPRINT_DOI_PREFIXES):
+        return True
+    st = str(rec.get("study_type") or rec.get("type") or "").lower()
+    if "preprint" in st:
+        return True
+    pub_types = (rec.get("pubTypeList") or {}).get("pubType") or []
+    if isinstance(pub_types, list) and any("preprint" in str(pt).lower() for pt in pub_types):
+        return True
+    return False
+
+
+def _author_display_from_dict(item: dict[str, Any]) -> str:
+    if isinstance(item.get("lastName"), str) and item["lastName"].strip():
+        ln = clean_html_text(item["lastName"])
+        initials = clean_html_text(item.get("initials") or item.get("firstName") or "")
+        return f"{ln}, {initials}" if initials else ln
+    nested = item.get("author")
+    if isinstance(nested, dict) and isinstance(nested.get("display_name"), str):
+        return clean_html_text(nested["display_name"])
+    for k in ("fullName", "display_name", "name", "family"):
+        if isinstance(item.get(k), str) and item[k].strip():
+            return clean_html_text(item[k])
+    return ""
 
 
 def _extract_first_author(rec: dict[str, Any]) -> str:
     for key in ("first_author", "author"):
         val = rec.get(key)
         if isinstance(val, str) and val.strip():
-            # Take first author segment before ';' or ' and '
-            first = re.split(r";|\band\b", val.strip(), maxsplit=1)[0].strip()
+            first = re.split(r";|\band\b", clean_html_text(val), maxsplit=1)[0].strip()
             return first
-    authors = rec.get("authors") or rec.get("authorships") or []
+    authors = rec.get("authors") or rec.get("authors_list") or rec.get("authorships") or []
     if isinstance(authors, list) and authors:
         item = authors[0]
         if isinstance(item, str) and item.strip():
-            return item.strip()
+            return clean_html_text(item)
         if isinstance(item, dict):
-            nested = item.get("author")
-            if isinstance(nested, dict) and isinstance(nested.get("display_name"), str):
-                return nested["display_name"].strip()
-            for k in ("display_name", "name", "family"):
-                if isinstance(item.get(k), str) and item[k].strip():
-                    return item[k].strip()
+            return _author_display_from_dict(item)
     return ""
 
 
-def _extract_surname(author_str: str) -> str:
-    cleaned = author_str.strip()
+def extract_surname_display(author_str: str) -> str:
+    """Extract readable surname from 'Surname, First', 'Kumari S', 'Hashem AS', or 'First de la Last'."""
+    cleaned = clean_html_text(author_str)
     if not cleaned:
-        return "anon"
+        return ""
     if "," in cleaned:
-        surname = cleaned.split(",", 1)[0].strip()
-    else:
-        surname = cleaned.split()[-1].strip()
-    slug = re.sub(r"[^a-z0-9]", "", surname.lower())
+        return cleaned.split(",", 1)[0].strip()
+    tokens = [t.strip(".,;") for t in cleaned.split() if t.strip(".,;")]
+    if not tokens:
+        return ""
+    if len(tokens) == 1:
+        return tokens[0]
+    # Europe PMC surname-first style: "Kumari S", "Hashem AS", "Lemus de la Cruz M"
+    if TRAILING_INITIALS_RE.match(tokens[-1]):
+        # Walk backwards skipping trailing 1-4 uppercase initial tokens
+        end = len(tokens)
+        while end > 1 and TRAILING_INITIALS_RE.match(tokens[end - 1]):
+            end -= 1
+        prefix = tokens[:end]
+        if prefix and any(any(ch.islower() for ch in tok) for tok in prefix):
+            return " ".join(prefix)
+    # Western style: "First [de/da/van/von/...] Last"
+    idx = len(tokens) - 1
+    while idx > 1 and tokens[idx - 1].lower() in NOBILIARY_PARTICLES:
+        idx -= 1
+    return " ".join(tokens[idx:])
+
+
+def _extract_surname(author_str: str) -> str:
+    import unicodedata
+    surname = extract_surname_display(author_str)
+    if not surname:
+        return "anon"
+    folded = surname.replace("ı", "i").replace("İ", "I")
+    folded = "".join(
+        ch for ch in unicodedata.normalize("NFKD", folded) if not unicodedata.combining(ch)
+    )
+    slug = re.sub(r"[^a-z0-9]", "", folded.lower())
     return slug or "anon"
 
 
@@ -84,21 +167,17 @@ def _extract_pmid(rec: dict[str, Any]) -> str:
 
 def _extract_authors_list(rec: dict[str, Any]) -> list[str]:
     out: list[str] = []
-    authors = rec.get("authors") or rec.get("authorships") or []
+    authors = rec.get("authors_list") or rec.get("authors") or rec.get("authorships") or []
     if isinstance(authors, str) and authors.strip():
-        return [a.strip() for a in re.split(r";|\band\b", authors) if a.strip()]
+        return [clean_html_text(a) for a in re.split(r";|\band\b", authors) if clean_html_text(a)]
     if isinstance(authors, list):
         for item in authors:
             if isinstance(item, str) and item.strip():
-                out.append(item.strip())
+                out.append(clean_html_text(item))
             elif isinstance(item, dict):
-                nested = item.get("author")
-                if isinstance(nested, dict) and isinstance(nested.get("display_name"), str):
-                    out.append(nested["display_name"].strip())
-                elif isinstance(item.get("display_name"), str):
-                    out.append(item["display_name"].strip())
-                elif isinstance(item.get("name"), str):
-                    out.append(item["name"].strip())
+                disp = _author_display_from_dict(item)
+                if disp:
+                    out.append(disp)
     if not out:
         fa = _extract_first_author(rec)
         if fa:
@@ -109,7 +188,7 @@ def _extract_authors_list(rec: dict[str, Any]) -> list[str]:
 def _make_citekey(first_author: str, year: int, title: str, used: set[str]) -> str:
     surname = _extract_surname(first_author)
     yr = str(year) if year > 0 else "nd"
-    words = [w for w in re.findall(r"[a-z0-9]+", title.lower()) if w not in {"the", "a", "an", "of", "in", "on", "for", "and", "to", "with"}]
+    words = [w for w in re.findall(r"[a-z0-9]+", clean_html_text(title).lower()) if w not in {"the", "a", "an", "of", "in", "on", "for", "and", "to", "with"}]
     kw = words[0][:14] if words else "study"
     base = f"{surname}{yr}{kw}"
     key = base
@@ -377,12 +456,154 @@ def _normalize_content_urls(rec: dict[str, Any], xml_url: str, pdf_url: str) -> 
 
 
 def _fetch_json(url: str, mailto: str, timeout: int = 15, api_key: str = "") -> dict[str, Any]:
-    headers = {"User-Agent": f"episteme-rd/1.7.0 (mailto:{mailto})"}
+    headers = {"User-Agent": f"{USER_AGENT} (mailto:{mailto})"}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
     req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
-        return json.loads(resp.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        body = ""
+        try:
+            body = exc.read().decode("utf-8", errors="replace").strip()
+        except Exception:  # noqa: BLE001
+            body = ""
+        snippet = re.sub(r"\s+", " ", body)[:400]
+        hint = ""
+        if exc.code == 429 and "openalex.org" in url:
+            hint = (
+                " Hint: set OPENALEX_API_KEY (or pass --api-key) for an independent free budget, "
+                "or use --source europepmc / --source auto."
+            )
+        detail = f" | body: {snippet}" if snippet else ""
+        raise RuntimeError(f"HTTP Error {exc.code}: {exc.reason} ({url}){detail}{hint}") from exc
+
+
+def _normalize_europepmc_item(r: dict[str, Any]) -> dict[str, Any]:
+    doi = str(r.get("doi") or "").strip()
+    pmcid = str(r.get("pmcid") or "").strip()
+    pmid = str(r.get("pmid") or "").strip()
+    title = clean_html_text(r.get("title") or "")
+    abstract = clean_html_text(r.get("abstractText") or r.get("abstract") or "")
+    year = _safe_int(r.get("pubYear") or r.get("year"), 0)
+    cited = _safe_int(r.get("citedByCount") or r.get("cited_by_count"), 0)
+    is_oa = str(r.get("isOpenAccess") or "").upper() == "Y" or bool(r.get("is_oa"))
+    journal = clean_html_text(
+        ((r.get("journalInfo") or {}).get("journal") or {}).get("title")
+        or r.get("journalTitle")
+        or r.get("journal")
+        or ""
+    )
+    author_list = ((r.get("authorList") or {}).get("author") or [])
+    authors: list[str] = []
+    for a in author_list:
+        if isinstance(a, dict):
+            disp = _author_display_from_dict(a)
+            if disp:
+                authors.append(disp)
+        elif isinstance(a, str) and a.strip():
+            authors.append(clean_html_text(a))
+    if not authors and isinstance(r.get("authorString"), str) and r["authorString"].strip():
+        authors = [clean_html_text(x) for x in r["authorString"].rstrip(".").split(",") if clean_html_text(x)]
+    kw_list = ((r.get("keywordList") or {}).get("keyword") or [])
+    keywords = [clean_html_text(k) for k in kw_list if clean_html_text(k)]
+    mesh_list = ((r.get("meshHeadingList") or {}).get("meshHeading") or [])
+    concepts = [
+        clean_html_text(m.get("descriptorName"))
+        for m in mesh_list
+        if isinstance(m, dict) and clean_html_text(m.get("descriptorName"))
+    ]
+    pub_types = ((r.get("pubTypeList") or {}).get("pubType") or [])
+    if not isinstance(pub_types, list):
+        pub_types = []
+    study_type = str(pub_types[0]).strip() if pub_types else str(r.get("study_type") or "")
+    xml_url = (
+        f"https://www.ebi.ac.uk/europepmc/webservices/rest/{pmcid}/fullTextXML"
+        if pmcid
+        else str(r.get("xml_url") or "")
+    )
+    is_retracted = (
+        bool(r.get("is_retracted"))
+        or any("retract" in str(pt).lower() for pt in pub_types)
+        or title.lower().startswith("retracted:")
+    )
+    is_preprint = _is_preprint_rec({**r, "study_type": study_type}, normalize_doi(doi))
+    return {
+        "doi": doi,
+        "pmid": pmid,
+        "pmcid": pmcid,
+        "title": title,
+        "abstract": abstract,
+        "year": year,
+        "authors": authors,
+        "authors_list": authors,
+        "first_author": authors[0] if authors else "",
+        "journal": journal,
+        "concepts": concepts,
+        "keywords": keywords,
+        "cited_by_count": cited,
+        "oa_status": "open" if is_oa else "closed",
+        "is_oa": is_oa,
+        "study_type": study_type,
+        "is_preprint": is_preprint,
+        "is_retracted": is_retracted,
+        "xml_url": xml_url,
+        "pdf_url": str(r.get("pdf_url") or ""),
+        "content_urls": [xml_url] if xml_url else [],
+        "source_api": "europepmc",
+        "source_provenance": str(r.get("source_provenance") or "db_search"),
+    }
+
+
+def _live_fetch_europepmc(
+    query: str,
+    mailto: str,
+    max_candidates: int,
+    year_min: int | None = None,
+    year_max: int | None = None,
+    per_page: int = 100,
+    checkpoint_path: Path | None = None,
+    probe: bool = False,
+) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
+    page_size = max(1, min(100, per_page))
+    q_parts = [query.strip()]
+    if year_min is not None or year_max is not None:
+        lo = year_min if year_min is not None else 1900
+        hi = year_max if year_max is not None else 2100
+        q_parts.append(f"(PUB_YEAR:[{lo} TO {hi}])")
+    epmc_query = " AND ".join(q_parts)
+    cursor = "*"
+    pages_fetched = 0
+    while cursor and len(records) < max_candidates:
+        params = {
+            "query": epmc_query,
+            "format": "json",
+            "resultType": "core",
+            "pageSize": min(page_size, max_candidates - len(records)),
+            "cursorMark": cursor,
+        }
+        url = "https://www.ebi.ac.uk/europepmc/webservices/rest/search?" + urllib.parse.urlencode(params)
+        data = _fetch_json(url, mailto, timeout=25)
+        batch = ((data.get("resultList") or {}).get("result") or [])
+        pages_fetched += 1
+        if not batch:
+            break
+        for raw_item in batch:
+            if len(records) >= max_candidates:
+                break
+            if isinstance(raw_item, dict):
+                records.append(_normalize_europepmc_item(raw_item))
+        next_cursor = data.get("nextCursorMark")
+        cursor = str(next_cursor) if (next_cursor and next_cursor != cursor) else ""
+        _save_checkpoint(
+            checkpoint_path,
+            {"source": "europepmc", "cursor": cursor or "DONE", "pages_fetched": pages_fetched, "records_fetched": len(records)},
+        )
+        if probe and pages_fetched >= 1:
+            break
+    return records
 
 
 def _live_fetch_records(
@@ -395,91 +616,141 @@ def _live_fetch_records(
     per_page: int = 100,
     checkpoint_path: Path | None = None,
     probe: bool = False,
+    source: str = "auto",
+    year_min: int | None = None,
+    year_max: int | None = None,
 ) -> list[dict[str, Any]]:
     assert_unpaywall_url_allowed(unpaywall_base)
+    if source == "europepmc":
+        return _live_fetch_europepmc(
+            query=query,
+            mailto=mailto,
+            max_candidates=max_candidates,
+            year_min=year_min,
+            year_max=year_max,
+            per_page=per_page,
+            checkpoint_path=checkpoint_path,
+            probe=probe,
+        )
+
     records: list[dict[str, Any]] = []
     page_size = max(1, min(200, per_page))
 
     cp_state = _load_checkpoint(checkpoint_path)
     cursor = str(cp_state.get("cursor") or "*")
+    if cursor == "DONE":
+        cursor = "*"
     pages_fetched = int(cp_state.get("pages_fetched") or 0)
 
-    while cursor and len(records) < max_candidates:
-        params: dict[str, Any] = {
-            "search": query,
-            "per-page": min(page_size, max_candidates - len(records)),
-            "cursor": cursor,
-            "mailto": mailto,
-        }
-        if api_key:
-            params["api_key"] = api_key
-        oa_url = "https://api.openalex.org/works?" + urllib.parse.urlencode(params)
-        oa_data = _fetch_json(oa_url, mailto, api_key=api_key)
-        batch = oa_data.get("results") or []
-        pages_fetched += 1
-        if not batch:
-            cursor = ""
-            break
-        for work in batch:
-            if len(records) >= max_candidates:
+    filters: list[str] = []
+    if year_min is not None:
+        filters.append(f"from_publication_date:{year_min}-01-01")
+    if year_max is not None:
+        filters.append(f"to_publication_date:{year_max}-12-31")
+
+    try:
+        while cursor and len(records) < max_candidates:
+            params: dict[str, Any] = {
+                "search": query,
+                "per-page": min(page_size, max_candidates - len(records)),
+                "cursor": cursor,
+                "mailto": mailto,
+            }
+            if filters:
+                params["filter"] = ",".join(filters)
+            if api_key:
+                params["api_key"] = api_key
+            oa_url = "https://api.openalex.org/works?" + urllib.parse.urlencode(params)
+            oa_data = _fetch_json(oa_url, mailto, api_key=api_key)
+            batch = oa_data.get("results") or []
+            pages_fetched += 1
+            if not batch:
+                cursor = ""
                 break
-            raw_doi = work.get("doi") or ""
-            if not raw_doi:
-                continue
-            oa_obj = work.get("open_access") or {}
-            best_loc = work.get("best_oa_location") or {}
-            pdf_url = str(best_loc.get("pdf_url") or "").strip()
-            ids = work.get("ids") or {}
-            pmcid_raw = str(ids.get("pmcid") or "").strip()
-            pmcid = pmcid_raw.rsplit("/", 1)[-1] if pmcid_raw else ""
-            pmid_raw = str(ids.get("pmid") or "").strip()
-            xml_url = (
-                f"https://www.ebi.ac.uk/europepmc/webservices/rest/{pmcid}/fullTextXML"
-                if pmcid
-                else ""
+            for work in batch:
+                if len(records) >= max_candidates:
+                    break
+                raw_doi = work.get("doi") or ""
+                if not raw_doi:
+                    continue
+                oa_obj = work.get("open_access") or {}
+                best_loc = work.get("best_oa_location") or {}
+                prim_loc = work.get("primary_location") or {}
+                prim_src = prim_loc.get("source") or {}
+                host_venue = work.get("host_venue") or {}
+                journal_name = clean_html_text(
+                    prim_src.get("display_name") or host_venue.get("display_name") or ""
+                )
+                pdf_url = str(best_loc.get("pdf_url") or "").strip()
+                ids = work.get("ids") or {}
+                pmcid_raw = str(ids.get("pmcid") or "").strip()
+                pmcid = pmcid_raw.rsplit("/", 1)[-1] if pmcid_raw else ""
+                pmid_raw = str(ids.get("pmid") or "").strip()
+                xml_url = (
+                    f"https://www.ebi.ac.uk/europepmc/webservices/rest/{pmcid}/fullTextXML"
+                    if pmcid
+                    else ""
+                )
+                abstract = clean_html_text(_reconstruct_abstract(work.get("abstract_inverted_index")))
+                concepts = [
+                    clean_html_text(c.get("display_name"))
+                    for c in (work.get("concepts") or [])
+                    if isinstance(c, dict) and clean_html_text(c.get("display_name"))
+                ]
+                keywords = [
+                    clean_html_text(k.get("display_name") if isinstance(k, dict) else str(k))
+                    for k in (work.get("keywords") or [])
+                ]
+                records.append(
+                    {
+                        "doi": raw_doi,
+                        "pmid": pmid_raw,
+                        "title": clean_html_text(work.get("title") or ""),
+                        "journal": journal_name,
+                        "abstract": abstract,
+                        "year": work.get("publication_year") or 0,
+                        "concepts": concepts,
+                        "keywords": keywords,
+                        "cited_by_count": work.get("cited_by_count") or 0,
+                        "references": work.get("referenced_works") or [],
+                        "oa_status": oa_obj.get("oa_status") or ("open" if oa_obj.get("is_oa") else "closed"),
+                        "is_oa": bool(oa_obj.get("is_oa")),
+                        "study_type": work.get("type") or "",
+                        "is_retracted": bool(work.get("is_retracted")),
+                        "pmcid": pmcid,
+                        "xml_url": xml_url,
+                        "pdf_url": pdf_url,
+                        "content_urls": [u for u in (xml_url, pdf_url) if u],
+                        "source_api": "openalex",
+                        "source_provenance": "db_search",
+                        "authorships": work.get("authorships") or [],
+                    }
+                )
+            next_cursor = (oa_data.get("meta") or {}).get("next_cursor")
+            cursor = str(next_cursor) if (next_cursor and next_cursor != cursor) else ""
+            _save_checkpoint(
+                checkpoint_path,
+                {"source": "openalex", "cursor": cursor or "DONE", "pages_fetched": pages_fetched, "records_fetched": len(records)},
             )
-            abstract = _reconstruct_abstract(work.get("abstract_inverted_index"))
-            concepts = [
-                c.get("display_name")
-                for c in (work.get("concepts") or [])
-                if isinstance(c, dict) and c.get("display_name")
-            ]
-            keywords = [
-                k.get("display_name") if isinstance(k, dict) else str(k)
-                for k in (work.get("keywords") or [])
-            ]
-            records.append(
-                {
-                    "doi": raw_doi,
-                    "pmid": pmid_raw,
-                    "title": work.get("title") or "",
-                    "abstract": abstract,
-                    "year": work.get("publication_year") or 0,
-                    "concepts": concepts,
-                    "keywords": keywords,
-                    "cited_by_count": work.get("cited_by_count") or 0,
-                    "references": work.get("referenced_works") or [],
-                    "oa_status": oa_obj.get("oa_status") or ("open" if oa_obj.get("is_oa") else "closed"),
-                    "is_oa": bool(oa_obj.get("is_oa")),
-                    "study_type": work.get("type") or "",
-                    "is_retracted": bool(work.get("is_retracted")),
-                    "pmcid": pmcid,
-                    "xml_url": xml_url,
-                    "pdf_url": pdf_url,
-                    "content_urls": [u for u in (xml_url, pdf_url) if u],
-                    "source_api": "openalex",
-                    "source_provenance": "db_search",
-                    "authorships": work.get("authorships") or [],
-                }
-            )
-        next_cursor = (oa_data.get("meta") or {}).get("next_cursor")
-        cursor = str(next_cursor) if (next_cursor and next_cursor != cursor) else ""
-        _save_checkpoint(
-            checkpoint_path,
-            {"cursor": cursor or "DONE", "pages_fetched": pages_fetched, "records_fetched": len(records)},
+            if probe and pages_fetched >= 1:
+                break
+    except (RuntimeError, urllib.error.URLError, TimeoutError) as exc:
+        if source != "auto":
+            raise
+        print(
+            f"WARNING: OpenAlex live harvest failed ({exc}). Falling back automatically to Europe PMC REST search.",
+            file=sys.stderr,
         )
-        if probe and pages_fetched >= 1:
-            break
+        return _live_fetch_europepmc(
+            query=query,
+            mailto=mailto,
+            max_candidates=max_candidates,
+            year_min=year_min,
+            year_max=year_max,
+            per_page=per_page,
+            checkpoint_path=checkpoint_path,
+            probe=probe,
+        )
 
     if probe:
         return records
@@ -508,10 +779,12 @@ def _live_fetch_records(
                 rec["is_oa"] = bool(up.get("is_oa", rec.get("is_oa")))
                 if up.get("oa_status"):
                     rec["oa_status"] = up["oa_status"]
+                if not rec.get("journal") and up.get("journal_name"):
+                    rec["journal"] = clean_html_text(up["journal_name"])
                 best = up.get("best_oa_location") or {}
                 if best.get("url_for_pdf") and not rec.get("pdf_url"):
                     rec["pdf_url"] = best["url_for_pdf"]
-            except (urllib.error.URLError, TimeoutError, ValueError):
+            except (RuntimeError, urllib.error.URLError, TimeoutError, ValueError):
                 pass
 
         if rec.get("pmcid"):
@@ -534,7 +807,7 @@ def _live_fetch_records(
                     rec["xml_url"] = (
                         f"https://www.ebi.ac.uk/europepmc/webservices/rest/{pmcid}/fullTextXML"
                     )
-            except (urllib.error.URLError, TimeoutError, ValueError):
+            except (RuntimeError, urllib.error.URLError, TimeoutError, ValueError):
                 pass
 
     return deduped
@@ -547,10 +820,10 @@ def _load_csv_records(input_path: Path) -> list[dict[str, Any]]:
         for row in reader:
             lower_map = {str(k).strip().lower(): (v or "").strip() for k, v in row.items() if k is not None}
             doi = lower_map.get("doi") or lower_map.get("normalized_doi") or ""
-            title = lower_map.get("title") or lower_map.get("article title") or ""
-            abstract = lower_map.get("abstract") or ""
+            title = clean_html_text(lower_map.get("title") or lower_map.get("article title") or "")
+            abstract = clean_html_text(lower_map.get("abstract") or "")
             year = lower_map.get("year") or lower_map.get("publication year") or ""
-            authors = lower_map.get("authors") or lower_map.get("first_author") or ""
+            authors = clean_html_text(lower_map.get("authors") or lower_map.get("first_author") or "")
             kw_parts = [
                 lower_map.get("concepts", ""),
                 lower_map.get("keywords", ""),
@@ -594,7 +867,7 @@ def _load_csv_records(input_path: Path) -> list[dict[str, Any]]:
                     "pmcid": pmcid,
                     "xml_url": xml_url,
                     "pdf_url": pdf_url,
-                    "journal": lower_map.get("source title") or lower_map.get("journal") or "",
+                    "journal": clean_html_text(lower_map.get("source title") or lower_map.get("journal") or ""),
                     "source_api": lower_map.get("source_api") or "csv_import",
                 }
             )
@@ -631,9 +904,9 @@ def _load_ris_records(input_path: Path) -> list[dict[str, Any]]:
         elif tag == "TY":
             cur["study_type"] = val
         elif tag in {"TI", "T1"}:
-            cur["title"] = val
+            cur["title"] = clean_html_text(val)
         elif tag in {"AB", "N2"}:
-            cur["abstract"] = (cur.get("abstract", "") + " " + val).strip()
+            cur["abstract"] = clean_html_text((cur.get("abstract", "") + " " + val).strip())
         elif tag in {"PY", "Y1"}:
             ym = re.search(r"\d{4}", val)
             if ym:
@@ -642,12 +915,12 @@ def _load_ris_records(input_path: Path) -> list[dict[str, Any]]:
             cur["doi"] = val
         elif tag in {"AU", "A1"}:
             if val:
-                authors.append(val)
+                authors.append(clean_html_text(val))
         elif tag in {"JO", "JF", "T2"}:
-            cur["journal"] = val
+            cur["journal"] = clean_html_text(val)
         elif tag == "KW":
             if val:
-                keywords.append(val)
+                keywords.append(clean_html_text(val))
         elif tag == "UR":
             cur.setdefault("content_urls", []).append(val)
     _flush()
@@ -668,9 +941,13 @@ def load_fixture_records(input_path: Path) -> list[dict[str, Any]]:
     data = json.loads(text)
     if isinstance(data, list):
         return data
-    if isinstance(data, dict) and isinstance(data.get("records"), list):
-        return data["records"]
-    raise ValueError("Input JSON must be a list or an object containing a 'records' list.")
+    if isinstance(data, dict):
+        if isinstance(data.get("records"), list):
+            return data["records"]
+        res_list = data.get("resultList")
+        if isinstance(res_list, dict) and isinstance(res_list.get("result"), list):
+            return [_normalize_europepmc_item(item) for item in res_list["result"] if isinstance(item, dict)]
+    raise ValueError("Input JSON must be a list, an object with 'records', or Europe PMC 'resultList.result'.")
 
 
 def process_metadata(
@@ -680,6 +957,8 @@ def process_metadata(
     default_source_provenance: str = "db_search",
     query_matrix_meta: dict[str, Any] | None = None,
     probe: bool = False,
+    year_min: int | None = None,
+    year_max: int | None = None,
 ) -> dict[str, Any]:
     if max_candidates < 1:
         raise ValueError("max_candidates must be >= 1.")
@@ -693,6 +972,7 @@ def process_metadata(
     duplicates_dropped: list[str] = []
     dedupe_breakdown = {"by_doi": 0, "by_pmid_pmcid": 0, "by_title_year_author": 0}
     truncated_count = 0
+    filtered_out_by_year = 0
 
     for rec in raw_records:
         if not isinstance(rec, dict):
@@ -702,6 +982,12 @@ def process_metadata(
         pmcid = str(rec.get("pmcid") or (rec.get("ids") or {}).get("pmcid") or "").strip().lower()
         title_norm = normalize_title(str(rec.get("title") or ""))
         year = _safe_int(rec.get("year"), 0)
+        if year_min is not None and year > 0 and year < year_min:
+            filtered_out_by_year += 1
+            continue
+        if year_max is not None and year > 0 and year > year_max:
+            filtered_out_by_year += 1
+            continue
         first_author_surname = _extract_surname(_extract_first_author(rec))
 
         # Preserve backward-compatible skip if record has no DOI, no PMID/PMCID, and no title
@@ -744,14 +1030,15 @@ def process_metadata(
     author_overmerge_flags: list[dict[str, Any]] = []
     used_citekeys: set[str] = set()
     retracted_count = 0
+    preprint_count = 0
     review_count = 0
     missing_abstract_count = 0
 
     for rec in deduped_items:
         doi = normalize_doi(str(rec.get("doi") or ""))
         pmid = _extract_pmid(rec)
-        title = str(rec.get("title") or "").strip()
-        abstract = str(rec.get("abstract") or "").strip()
+        title = clean_html_text(rec.get("title") or "")
+        abstract = clean_html_text(rec.get("abstract") or "")
         year = _safe_int(rec.get("year"), 0)
         first_author = _extract_first_author(rec)
         authors_list = _extract_authors_list(rec)
@@ -785,6 +1072,9 @@ def process_metadata(
         has_fulltext = bool(xml_url) or bool(pdf_url) or bool(rec.get("local_fulltext"))
         oa_status, is_oa = _normalize_oa_status(rec, has_fulltext_url=bool(xml_url or pdf_url))
         retracted = _is_retracted(rec)
+        is_preprint = _is_preprint_rec(rec, doi)
+        if is_preprint:
+            preprint_count += 1
 
         raw_prov = str(rec.get("source_provenance") or "").strip().lower()
         source_provenance = raw_prov if raw_prov in VALID_SOURCE_PROVENANCE else default_source_provenance
@@ -802,7 +1092,7 @@ def process_metadata(
             "title": title,
             "first_author": first_author,
             "authors_list": authors_list,
-            "journal": str(rec.get("journal") or rec.get("venue") or "").strip(),
+            "journal": clean_html_text(rec.get("journal") or rec.get("venue") or ""),
             "abstract": abstract,
             "year": year,
             "concepts": concepts,
@@ -812,6 +1102,7 @@ def process_metadata(
             "oa_status": oa_status,
             "is_oa": is_oa,
             "study_type": study_type,
+            "is_preprint": is_preprint,
             "pmcid": pmcid,
             "xml_url": xml_url,
             "pdf_url": pdf_url,
@@ -899,6 +1190,7 @@ def process_metadata(
         "query_matrix": query_matrix_meta,
         "counts": {
             "input_records": len(raw_records),
+            "filtered_out_by_year": filtered_out_by_year,
             "unique_candidates": unique_n,
             "duplicates_dropped": len(duplicates_dropped),
             "dedupe_breakdown": dedupe_breakdown,
@@ -908,6 +1200,7 @@ def process_metadata(
             "stratum_a_fulltext": stratum_a_n,
             "stratum_b_mapping_only": len(quarantined_t4),
             "excluded_retracted": retracted_count,
+            "preprints_flagged": preprint_count,
             "quarantined_t4_abstract_only": len(quarantined_t4),
             "author_overmerge_flags": len(author_overmerge_flags),
         },
@@ -929,6 +1222,10 @@ _QM_STOPWORDS = {
     "what", "which", "how", "does", "when", "where", "who", "why", "under", "over",
     "across", "between", "within", "about", "against", "than", "more", "most",
     "primary", "studies", "study", "compare", "competing", "reported", "section",
+    "outcomes", "outcome", "include", "report", "designs", "classes", "formulation",
+    "conditions", "performance", "reproducibility", "mechanistic", "pathways",
+    "govern", "inconsistent", "conflicting", "null", "quantitatively", "translate",
+    "real", "world", "bench", "lab", "field", "pilot",
 }
 
 
@@ -982,6 +1279,9 @@ def run_question_batch_mapping(
     api_key: str = "",
     per_page: int = 25,
     xml_first: bool = True,
+    source: str = "auto",
+    year_min: int | None = None,
+    year_max: int | None = None,
 ) -> dict[str, Any]:
     """Map offline records (or live OpenAlex/Europe PMC queries) to question-matrix batches."""
     mapped_records: list[dict[str, Any]] = []
@@ -1005,8 +1305,17 @@ def run_question_batch_mapping(
                 enrich_limit=per_q_cap,
                 per_page=min(per_page, per_q_cap),
                 probe=False,
+                source=source,
+                year_min=year_min,
+                year_max=year_max,
             )
-            sub_report = process_metadata(live_recs, max_candidates=per_q_cap, xml_first=xml_first)
+            sub_report = process_metadata(
+                live_recs,
+                max_candidates=per_q_cap,
+                xml_first=xml_first,
+                year_min=year_min,
+                year_max=year_max,
+            )
             for rec in sub_report["records"]:
                 dk = normalize_doi(str(rec.get("doi") or "")) or str(rec.get("title") or "").strip().lower()
                 if not dk or dk in seen_batch["seen_dois"]:
@@ -1034,18 +1343,31 @@ def run_question_batch_mapping(
             )
             for r in unified_records
         ]
+        # Exclude corpus-wide generic tokens appearing in >75% of records (large corpora >= 10)
+        generic_tokens: set[str] = set()
+        n_corpus = len(unified_records)
+        if n_corpus >= 10:
+            doc_freq: dict[str, int] = {}
+            for rtoks in rec_tokens:
+                for tok in rtoks:
+                    doc_freq[tok] = doc_freq.get(tok, 0) + 1
+            threshold = 0.75 * n_corpus
+            generic_tokens = {tok for tok, cnt in doc_freq.items() if cnt > threshold}
+        min_overlap = 2 if n_corpus >= 10 else 1
+
         for q in questions:
             bid = q["batch_id"]
             seen_batch = batch_stats.setdefault(bid, {"batch_id": bid, "questions": 0, "matched_records": 0, "seen_dois": set()})
             seen_batch["questions"] += 1
-            qtoks = _qm_tokens(q["question"])
+            qtoks = _qm_tokens(q["question"]) - generic_tokens
             if not qtoks:
                 continue
             scored: list[tuple[int, float, dict[str, Any]]] = []
             for r, rtoks in zip(unified_records, rec_tokens):
-                overlap = len(qtoks & rtoks)
-                if overlap >= 1:
-                    score = round(overlap / max(1, len(qtoks)), 4)
+                distinctive = rtoks - generic_tokens
+                overlap = len(qtoks & distinctive)
+                score = round(overlap / max(1, len(qtoks)), 4)
+                if overlap >= min_overlap or (n_corpus >= 10 and score >= 0.15):
                     scored.append((overlap, score, r))
             scored.sort(key=lambda t: (-t[0], -t[1], str(t[2].get("doi") or "")))
             for overlap, score, rec in scored:
@@ -1087,21 +1409,24 @@ def main(argv: list[str] | None = None) -> int:
         prog="fetch_open_metadata.py",
         description=(
             "Unified high-scale open-metadata harvester with PRISMA-S query-matrix compilation, "
-            "question-matrix batch execution, probe yield diagnostics, 3-tier deduplication, "
-            "resumable checkpoints, JSONL export, and BibTeX generation keyed to citekey/record_id."
+            "question-matrix batch execution, live OpenAlex->Europe PMC auto-fallback, year filters, "
+            "3-tier deduplication, resumable checkpoints, JSONL export, and BibTeX generation."
         ),
     )
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument(
         "--input-records",
         type=Path,
-        help="Offline JSON/JSONL/CSV/RIS file containing candidate metadata records.",
+        help="Offline JSON/JSONL/CSV/RIS (incl. raw Europe PMC resultList.result) file.",
     )
     mode.add_argument(
         "--live",
         action="store_true",
-        help="Enable polite-pool live API harvesting (OpenAlex cursor pagination + Europe PMC/Unpaywall).",
+        help="Enable polite-pool live API harvesting (OpenAlex with auto Europe PMC fallback).",
     )
+    parser.add_argument("--source", choices=VALID_LIVE_SOURCES, default="auto", help="Live search API source (default: auto = OpenAlex with Europe PMC fallback).")
+    parser.add_argument("--year-min", type=int, default=None, help="Optional inclusive minimum publication year filter.")
+    parser.add_argument("--year-max", type=int, default=None, help="Optional inclusive maximum publication year filter.")
     parser.add_argument("--query", default="", help="Search query string (optional when --query-matrix or --from-question-matrix is given).")
     parser.add_argument(
         "--query-matrix",
@@ -1157,7 +1482,7 @@ def main(argv: list[str] | None = None) -> int:
         "--per-page",
         type=int,
         default=100,
-        help="OpenAlex cursor pagination page size (default: 100, max: 200).",
+        help="Cursor pagination page size (default: 100, max: 200 OpenAlex / 100 Europe PMC).",
     )
     parser.add_argument(
         "--enrich-limit",
@@ -1205,12 +1530,19 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Optional output BibTeX path (e.g., references/library.bib) keyed to citekey/record_id.",
     )
+    parser.add_argument(
+        "--stdout-json",
+        action="store_true",
+        help="Emit full JSON report to stdout even when --out-json or --out-section-batches is written.",
+    )
     args = parser.parse_args(argv)
 
     try:
         assert_unpaywall_url_allowed(args.unpaywall_url)
         if args.max_candidates < 1:
             raise ValueError("--max-candidates must be >= 1.")
+        if args.year_min is not None and args.year_max is not None and args.year_min > args.year_max:
+            raise ValueError("--year-min must be <= --year-max.")
 
         query_matrix_meta = compile_query_matrix(args.query_matrix) if args.query_matrix else None
         qm_questions = (
@@ -1234,6 +1566,9 @@ def main(argv: list[str] | None = None) -> int:
                     api_key=api_key,
                     per_page=args.per_page,
                     xml_first=not args.no_xml_first,
+                    source=args.source,
+                    year_min=args.year_min,
+                    year_max=args.year_max,
                 )
                 report = process_metadata(
                     raw_records=section_batches["records"],
@@ -1242,6 +1577,8 @@ def main(argv: list[str] | None = None) -> int:
                     default_source_provenance=args.source_provenance,
                     query_matrix_meta=query_matrix_meta,
                     probe=args.probe,
+                    year_min=args.year_min,
+                    year_max=args.year_max,
                 )
                 report["question_batches"] = {
                     "questions_processed": section_batches["questions_processed"],
@@ -1267,6 +1604,9 @@ def main(argv: list[str] | None = None) -> int:
                     per_page=args.per_page,
                     checkpoint_path=args.checkpoint,
                     probe=args.probe,
+                    source=args.source,
+                    year_min=args.year_min,
+                    year_max=args.year_max,
                 )
                 report = process_metadata(
                     raw_records=raw_records,
@@ -1275,6 +1615,8 @@ def main(argv: list[str] | None = None) -> int:
                     default_source_provenance=args.source_provenance,
                     query_matrix_meta=query_matrix_meta,
                     probe=args.probe,
+                    year_min=args.year_min,
+                    year_max=args.year_max,
                 )
         else:
             raw_records = load_fixture_records(args.input_records)
@@ -1285,6 +1627,8 @@ def main(argv: list[str] | None = None) -> int:
                 default_source_provenance=args.source_provenance,
                 query_matrix_meta=query_matrix_meta,
                 probe=args.probe,
+                year_min=args.year_min,
+                year_max=args.year_max,
             )
             if qm_questions is not None:
                 section_batches = run_question_batch_mapping(
@@ -1320,6 +1664,7 @@ def main(argv: list[str] | None = None) -> int:
             writer = csv.DictWriter(
                 fh,
                 fieldnames=["normalized_doi", "title", "access", "provenance_candidate"],
+                lineterminator="\n",
             )
             writer.writeheader()
             writer.writerows(report["paywall_queue"])
@@ -1347,7 +1692,24 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
 
-    print(output_text)
+    if (args.out_json is not None or args.out_section_batches is not None) and not args.stdout_json:
+        summary: dict[str, Any] = {
+            "schema_version": report["schema_version"],
+            "probe_mode": report["probe_mode"],
+            "counts": report["counts"],
+            "probe_diagnostics": report["probe_diagnostics"],
+        }
+        if "question_batches" in report:
+            summary["question_batches"] = report["question_batches"]
+        if args.out_json is not None:
+            summary["out_json"] = args.out_json.as_posix()
+        if args.out_jsonl is not None:
+            summary["out_jsonl"] = args.out_jsonl.as_posix()
+        if args.out_section_batches is not None:
+            summary["out_section_batches"] = args.out_section_batches.as_posix()
+        print(json.dumps(summary, indent=2))
+    else:
+        print(output_text)
     return 0
 
 

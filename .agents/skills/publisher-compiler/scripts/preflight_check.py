@@ -177,6 +177,24 @@ def _extract_abstract_words(frontmatter: str, body_no_code: str) -> int:
     return 0
 
 
+_PF_LATIN_UPPER = r"A-ZÀ-ÖØ-ÞĀ-İŒ-ŜŠ-ŬŮ-ŶŸ-ŹŻŽ"
+_PF_LATIN_WORD = r"A-Za-zÀ-ÖØ-öø-ÿĀ-ɏḀ-ỿ"
+_PF_PARTICLE = r"(?:(?:de\s+la|van\s+der|van\s+den|de|da|del|della|der|des|di|du|la|le|dos|das|van|von|bin|ibn|al|el)\s+)"
+_PF_SURNAME = rf"(?:{_PF_PARTICLE})?[{_PF_LATIN_UPPER}][{_PF_LATIN_WORD}'-]+(?:\s+(?:{_PF_PARTICLE}[{_PF_LATIN_UPPER}][{_PF_LATIN_WORD}'-]+|[{_PF_LATIN_UPPER}][{_PF_LATIN_WORD}'-]+))*"
+_PF_SINGLE_AY_RE = re.compile(
+    rf"^(?P<surname>{_PF_SURNAME})(?:\s+(?:et\s+al\.|(?:&|and)\s+{_PF_SURNAME}))?,?\s+(?P<year>(?:19|20)\d{{2}}[a-z]?)$"
+)
+_PF_PAREN_RE = re.compile(r"\(([^()\n]{5,320})\)")
+_PF_NARRATIVE_AY_RE = re.compile(
+    rf"(?<!\w)(?P<surname>{_PF_SURNAME})(?:\s+(?:et\s+al\.|(?:&|and)\s+{_PF_SURNAME}))?\s+\((?P<year>(?:19|20)\d{{2}}[a-z]?)\)"
+)
+_PF_NON_AUTHORS = {
+    "fig", "figure", "table", "section", "sec", "equation", "eq", "appendix",
+    "march", "april", "june", "july", "august", "september", "october", "november", "december",
+    "january", "february", "may", "since", "after", "before", "from", "circa", "model", "version",
+}
+
+
 def _extract_citekeys(body_no_code: str) -> list[str]:
     seen: list[str] = []
     seen_set: set[str] = set()
@@ -186,6 +204,51 @@ def _extract_citekeys(body_no_code: str) -> list[str]:
             if key and key.lower() not in seen_set:
                 seen_set.add(key.lower())
                 seen.append(key)
+    return seen
+
+
+def _norm_ay_tag_key(raw: str) -> str:
+    import unicodedata
+    s = raw.strip()
+    if s.startswith("(") and s.endswith(")"):
+        s = s[1:-1].strip()
+    s = re.sub(r"\s*\(\s*((?:19|20)\d{2}[a-z]?)\s*\)$", r", \1", s)
+    s = s.replace("ı", "i").replace("İ", "I")
+    s = "".join(ch for ch in unicodedata.normalize("NFKD", s) if not unicodedata.combining(ch))
+    s = s.lower()
+    s = re.sub(r"\band\b", "&", s)
+    s = re.sub(r"\s+", " ", s)
+    s = re.sub(r"\s*,\s*", ", ", s)
+    return s.strip()
+
+
+def _extract_inline_author_year_tags(body_no_code: str) -> list[str]:
+    seen: list[str] = []
+    seen_set: set[str] = set()
+    for m in _PF_NARRATIVE_AY_RE.finditer(body_no_code):
+        sn = m.group("surname").strip()
+        if sn.split()[0].lower() in _PF_NON_AUTHORS:
+            continue
+        key = _norm_ay_tag_key(m.group(0))
+        if key not in seen_set:
+            seen_set.add(key)
+            seen.append(m.group(0))
+    for m in _PF_PAREN_RE.finditer(body_no_code):
+        inner = m.group(1).strip()
+        if not re.search(r"(?:19|20)\d{2}", inner):
+            continue
+        for part in inner.split(";"):
+            cleaned = re.sub(r"^(?:e\.g\.|see|cf\.|i\.e\.)\s*,?\s*", "", part.strip(), flags=re.IGNORECASE).strip()
+            sm = _PF_SINGLE_AY_RE.match(cleaned)
+            if not sm:
+                continue
+            sn = sm.group("surname").strip()
+            if sn.split()[0].lower() in _PF_NON_AUTHORS:
+                continue
+            key = _norm_ay_tag_key(cleaned)
+            if key not in seen_set:
+                seen_set.add(key)
+                seen.append(f"({cleaned})")
     return seen
 
 
@@ -544,8 +607,10 @@ def run_preflight(
 
     # 3. Reference count cap
     cited_keys = _extract_citekeys(body_no_code)
+    inline_ay_tags = _extract_inline_author_year_tags(body_no_code)
     explicit_refs = _count_explicit_references(body_no_code)
-    ref_count = max(len(cited_keys), explicit_refs)
+    total_cited_count = len(cited_keys) + len(inline_ay_tags)
+    ref_count = max(total_cited_count, explicit_refs)
     if ref_count > limits["max_references"]:
         violations.append(
             f"Reference count {ref_count} exceeds max_references={limits['max_references']} ({profile_name})."
@@ -637,7 +702,9 @@ def run_preflight(
             "references": ref_count,
             "figures": figure_count,
             "tables": table_count,
-            "cited_keys": len(cited_keys),
+            "cited_keys": total_cited_count,
+            "pandoc_citekeys": len(cited_keys),
+            "inline_author_year_citations": len(inline_ay_tags),
         },
         "violations": violations,
     }

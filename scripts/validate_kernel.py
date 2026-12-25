@@ -35,6 +35,7 @@ REQUIRED_FILES = (
     "schemas/manifest.template.yaml",
     "schemas/connectors.template.yaml",
     "schemas/evidence-ledger.schema.json",
+    "schemas/outline.schema.json",
     "schemas/skill-routing.yaml",
     "schemas/platform-routing.yaml",
     "scripts/validate_kernel.py",

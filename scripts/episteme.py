@@ -135,8 +135,16 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: Target script missing on disk: {rel_script}", file=sys.stderr)
         return 1
 
-    # Skip prepending default flags when requesting bare --help
-    prefix = () if (rest and rest[0] in {"-h", "--help"}) else default_prefix
+    # Skip prepending default flags when requesting bare --help, and print a crisp pre-injected note
+    if rest and rest[0] in {"-h", "--help"}:
+        if default_prefix:
+            print(
+                f"[episteme.py {subcmd}] pre-injects: {' '.join(default_prefix)} "
+                f"(you do not need to pass these flags explicitly).\n"
+            )
+        prefix = ()
+    else:
+        prefix = default_prefix
     cmd = [sys.executable, str(target_script), *prefix, *rest]
     proc = subprocess.run(cmd, check=False)
     return int(proc.returncode)
