@@ -14,8 +14,8 @@ __pycache__/
 *.py[cod]
 *.sqlite
 
-# Release-only Gemini upload bundles & runtime queues
-dist/gemini-app-bundles/*.zip
+# Release-only upload bundles & runtime queues
+dist/
 requests/*.csv
 
 # User-private active R&D workspaces & manuscripts

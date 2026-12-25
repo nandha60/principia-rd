@@ -1,0 +1,53 @@
+{
+  "schema_version": "0.1.0",
+  "server_name": "principia-rd",
+  "transport": "stdio",
+  "entrypoint": "scripts/principia_mcp.py",
+  "clients": {
+    "claude_desktop_or_cowork": {
+      "config_file": "claude_desktop_config.json",
+      "snippet": {
+        "mcpServers": {
+          "principia-rd": {
+            "command": "python3",
+            "args": ["/path/to/principia-rd/scripts/principia_mcp.py"]
+          }
+        }
+      }
+    },
+    "claude_code": {
+      "config_file": ".mcp.json",
+      "snippet": {
+        "mcpServers": {
+          "principia-rd": {
+            "command": "python3",
+            "args": ["scripts/principia_mcp.py"]
+          }
+        }
+      }
+    },
+    "cursor": {
+      "config_file": ".cursor/mcp.json",
+      "snippet": {
+        "mcpServers": {
+          "principia-rd": {
+            "command": "python3",
+            "args": ["scripts/principia_mcp.py"]
+          }
+        }
+      }
+    },
+    "codex_cli": {
+      "config_file": "~/.codex/config.toml (JSON equivalent)",
+      "toml_snippet": "[mcp_servers.principia-rd]\ncommand = \"python3\"\nargs = [\"/path/to/principia-rd/scripts/principia_mcp.py\"]",
+      "snippet": {
+        "mcp_servers": {
+          "principia-rd": {
+            "command": "python3",
+            "args": ["/path/to/principia-rd/scripts/principia_mcp.py"]
+          }
+        }
+      }
+    }
+  }
+}

@@ -25,14 +25,16 @@ principia-rd/
 │   ├── evidence-ledger.schema.json     # Canonical record schema
 │   └── nano-handoff.schema.json        # Optional cross-agent / CI handoff envelope
 ├── scripts/
-│   ├── principia.py                    # Unified single-entrypoint CLI facade (17 subcommands)
+│   ├── principia.py                    # Unified single-entrypoint CLI facade (18 subcommands)
+│   ├── principia_mcp.py                # Zero-dependency local stdio MCP JSON-RPC 2.0 server (`mcp`)
 │   ├── route_platform.py               # Multi-platform routing & stage fallback resolver (`route`)
 │   ├── init_workspace.py               # Provisions canonical workspace/<slug>/ tree + strategy/platform + SHA
 │   ├── validate_kernel.py              # Immutability + schema + script-existence + portability guard
 │   ├── corpus_search.py                # Local SQLite FTS5/BM25 passage search
 │   ├── validate_handoff.py             # Nano-handoff envelope verifier
-│   ├── build_platform_bundles.py       # Gemini (<40/shard), Codex, Claude packager
+│   ├── build_platform_bundles.py       # Legacy shards + native Gemini/Claude/ChatGPT SKILL.md packager
 │   └── run_all_checks.py               # Master regression harness
+├── adapters/mcp/mcp-config-examples.json # Ready-to-paste MCP configs (Claude/Cursor/Codex)
 └── .agents/skills/                     # 15 canonical skills mapped across 4 functional layers
 ```
 

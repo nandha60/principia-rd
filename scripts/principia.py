@@ -94,6 +94,11 @@ SUBCOMMANDS: dict[str, tuple[str, tuple[str, ...], str]] = {
         (),
         "Resolve multi-platform routing slots and stage fallback chains",
     ),
+    "mcp": (
+        "scripts/principia_mcp.py",
+        (),
+        "Run zero-dependency local stdio MCP JSON-RPC 2.0 server",
+    ),
 }
 
 

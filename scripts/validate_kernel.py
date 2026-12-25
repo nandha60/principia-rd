@@ -469,6 +469,18 @@ def _validate_skill_routing(root: Path, errors: list[str]) -> None:
                     f"scripts/principia.py references missing script '{script_rel}'"
                 )
 
+    mcp_server = root / "scripts" / "principia_mcp.py"
+    if not mcp_server.is_file():
+        errors.append("Missing required local MCP server script: scripts/principia_mcp.py")
+
+    mcp_examples = root / "adapters" / "mcp" / "mcp-config-examples.json"
+    if not mcp_examples.is_file():
+        errors.append("Missing MCP config examples: adapters/mcp/mcp-config-examples.json")
+    else:
+        parsed = load_json(mcp_examples, errors)
+        if isinstance(parsed, dict) and not isinstance(parsed.get("clients"), dict):
+            errors.append("adapters/mcp/mcp-config-examples.json must contain a 'clients' object")
+
 
 REQUIRED_PLATFORMS = (
     "gemini-web-antigravity",

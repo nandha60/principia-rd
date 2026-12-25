@@ -1441,6 +1441,64 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
                     "assert md['modular_skills']==mods, md\n"
                     "assert set(md['supported_strategies'])=={'question-matrix-curated','figures-first-empirical','atomic-notes-zettelkasten','manuscript-rescue-revision'}, md\n"
                     "assert md['orchestrator_skill']=='principia-rd-orchestrator'\n"
+                    "assert md['mcp_server']=='scripts/principia_mcp.py' and md['mcp_transport']=='stdio'\n"
+                    "assert len(md['mcp_tools'])==16 and 'principia_route' in md['mcp_tools']\n"
+                    "sys.exit(0)\n"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="mcp_stdio_protocol_gate",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys\n"
+                    "from pathlib import Path\n"
+                    "req_lines = [\n"
+                    "    json.dumps({'jsonrpc':'2.0','id':1,'method':'initialize','params':{'protocolVersion':'2025-03-26'}}),\n"
+                    "    json.dumps({'jsonrpc':'2.0','method':'notifications/initialized'}),\n"
+                    "    json.dumps({'jsonrpc':'2.0','id':2,'method':'ping'}),\n"
+                    "    json.dumps({'jsonrpc':'2.0','id':3,'method':'tools/list'}),\n"
+                    "    json.dumps({'jsonrpc':'2.0','id':4,'method':'tools/call','params':{'name':'principia_route','arguments':{'platform':'gemini-web-antigravity','stage':3,'json':True}}}),\n"
+                    "    json.dumps({'jsonrpc':'2.0','id':5,'method':'tools/call','params':{'name':'principia_validate','arguments':{}}}),\n"
+                    "    json.dumps({'jsonrpc':'2.0','id':6,'method':'tools/call','params':{'name':'principia_verify_compute','arguments':{'raw_outputs':'tests/fixtures/raw_compute_outputs.json','input':'tests/fixtures/compute_draft_valid.md'}}}),\n"
+                    "    json.dumps({'jsonrpc':'2.0','id':7,'method':'tools/call','params':{'name':'principia_verify_compute','arguments':{'raw_outputs':'tests/fixtures/raw_compute_outputs.json','input':'tests/fixtures/compute_draft_invalid.md'}}}),\n"
+                    "    json.dumps({'jsonrpc':'2.0','id':8,'method':'tools/call','params':{'name':'principia_reverse_outline','arguments':{'input':'tests/fixtures/reverse_outline_clean.md','out_json':'data/raw/forbidden.json'}}}),\n"
+                    "    json.dumps({'jsonrpc':'2.0','id':9,'method':'tools/call','params':{'name':'nonexistent_tool','arguments':{}}}),\n"
+                    "    json.dumps({'jsonrpc':'2.0','id':10,'method':'ping'}),\n"
+                    "]\n"
+                    "proc = subprocess.run([sys.executable,'scripts/principia_mcp.py'], input='\\n'.join(req_lines)+'\\n', capture_output=True, text=True, check=False)\n"
+                    "assert proc.returncode==0, proc.stderr\n"
+                    "lines=[ln for ln in proc.stdout.splitlines() if ln.strip()]\n"
+                    "assert len(lines)==10, (len(lines), lines)\n"
+                    "resps={json.loads(ln)['id']: json.loads(ln) for ln in lines}\n"
+                    "# 1. initialize\n"
+                    "init_r=resps[1]['result']\n"
+                    "assert init_r['serverInfo']['name']=='principia-rd' and 'tools' in init_r['capabilities']\n"
+                    "# 2. notification emitted zero lines (verified by len(lines)==10 for 10 ids)\n"
+                    "# 3. ping\n"
+                    "assert resps[2]['result']=={}\n"
+                    "# 4. tools/list matches plugin-manifest.json mcp_tools 1:1\n"
+                    "tool_names=[t['name'] for t in resps[3]['result']['tools']]\n"
+                    "mf=json.loads(Path('dist/chatgpt-codex-skills/plugin-manifest.json').read_text(encoding='utf-8'))\n"
+                    "assert tool_names==mf['mcp_tools'], (tool_names, mf['mcp_tools'])\n"
+                    "# 5. principia_route\n"
+                    "r4=resps[4]['result']; assert r4['isError'] is False\n"
+                    "p4=json.loads(r4['content'][0]['text'])\n"
+                    "assert json.loads(p4['stdout'])['platform']=='gemini-web-antigravity'\n"
+                    "# 6. principia_validate\n"
+                    "assert resps[5]['result']['isError'] is False\n"
+                    "# 7. principia_verify_compute valid vs invalid\n"
+                    "assert resps[6]['result']['isError'] is False\n"
+                    "assert resps[7]['result']['isError'] is True\n"
+                    "# 8. immutable path blocked\n"
+                    "r8=resps[8]['result']; assert r8['isError'] is True and 'IMMUTABLE_PATH_BLOCKED' in r8['content'][0]['text']\n"
+                    "# 9. unknown tool error without crashing server loop\n"
+                    "assert 'error' in resps[9] and resps[9]['error']['code']==-32602\n"
+                    "assert resps[10]['result']=={}\n"
+                    "print(f'MCP_STDIO_OK tools={len(tool_names)} checks=9/9')\n"
                     "sys.exit(0)\n"
                 ),
             ),

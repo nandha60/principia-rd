@@ -21,6 +21,14 @@ Running `python3 scripts/build_platform_bundles.py` builds 3 native upload folde
 - **Claude / Cowork (`dist/claude-skills/`)** — upload `principia-rd-orchestrator.zip` (or individual ZIPs under `modular/`) via `claude.ai/plugins` or Cowork, keeping local verification via `scripts/principia.py` or `stdio` MCP.
 - **ChatGPT / Codex (`dist/chatgpt-codex-skills/`)** — upload `principia-rd-orchestrator.zip` via **Plugins → Skills** (`@`-mentionable) or discover native `.agents/skills/` directly in Codex (`$` / `/skills`). Companion metadata lives in `plugin-manifest.json`.
 
+### Zero-Dependency Local `stdio` MCP Server (`scripts/principia_mcp.py`)
+Any MCP-capable client (Claude Desktop/Cowork, Claude Code, Cursor, Codex CLI) can invoke all 16 deterministic gates over newline-delimited JSON-RPC 2.0 `stdio` with built-in immutable-path enforcement:
+```bash
+python3 scripts/principia.py mcp --list-tools   # inspect all 16 MCP tool schemas
+python3 scripts/principia.py mcp                # launch stdio MCP server
+```
+Ready-to-paste client snippets live in [adapters/mcp/mcp-config-examples.json](../adapters/mcp/mcp-config-examples.json).
+
 ---
 
 ## 1. Runtime & Model Matrix

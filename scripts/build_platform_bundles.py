@@ -65,24 +65,23 @@ SUPPORTED_PLATFORMS = (
     "hybrid-relay",
 )
 
-PLANNED_MCP_TOOLS = (
-    "init",
-    "probe",
-    "harvest",
-    "ideate",
-    "questions",
-    "screen",
-    "curate",
-    "packet",
-    "ingest-strategy",
-    "verify-refs",
-    "verify-compute",
-    "reverse-outline",
-    "preflight",
-    "disclosure",
-    "route",
-    "validate",
-    "check",
+MCP_TOOLS = (
+    "principia_route",
+    "principia_init",
+    "principia_probe",
+    "principia_harvest",
+    "principia_ideate",
+    "principia_questions",
+    "principia_screen",
+    "principia_curate",
+    "principia_packet",
+    "principia_ingest_strategy",
+    "principia_verify_refs",
+    "principia_verify_compute",
+    "principia_reverse_outline",
+    "principia_preflight",
+    "principia_disclosure",
+    "principia_validate",
 )
 
 
@@ -282,9 +281,11 @@ def _write_chatgpt_plugin_manifest(manifest_path: Path) -> None:
         "orchestrator_skill": ORCHESTRATOR_SKILL,
         "modular_skills": list(MODULAR_SKILLS),
         "cli_entrypoint": "scripts/principia.py",
+        "mcp_server": "scripts/principia_mcp.py",
+        "mcp_transport": "stdio",
         "supported_strategies": list(SUPPORTED_STRATEGIES),
         "supported_platforms": list(SUPPORTED_PLATFORMS),
-        "planned_mcp_tools": list(PLANNED_MCP_TOOLS),
+        "mcp_tools": list(MCP_TOOLS),
     }
     manifest_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
