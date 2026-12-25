@@ -10,7 +10,8 @@
 Resolve the 4-slot routing plan (`skill_surface`, `native_connectors`, `verifier_runtime`, `context_isolation`) and capability-first fallback chain for any stage (`1`–`6`) across `gemini-web-antigravity`, `chatgpt-project-plugins`, `claude-cowork-code`, `open-local-stack`, and `hybrid-relay`:
 ```bash
 python3 scripts/episteme.py route --list
-python3 scripts/episteme.py route --platform gemini-web-antigravity --stage 3 --json
+python3 scripts/episteme.py route --workspace workspace/<slug> --stage 3 --json
+python3 scripts/episteme.py status --workspace workspace/<slug>
 python3 scripts/episteme.py init --slug my-study --platform claude-cowork-code
 ```
 Every provisioned workspace records `primary_platform` and `allow_cross_app_relay: true` in `manifest.yaml` and a `## Platform Relay State` block in `state/ACTIVE_RESUME.md` pointing to `discovery/packets/`.
@@ -22,9 +23,9 @@ Running `python3 scripts/build_platform_bundles.py` builds 3 native upload folde
 - **ChatGPT / Codex (`dist/chatgpt-codex-skills/`)** — upload `episteme-rd-orchestrator.zip` via **Plugins → Skills** (`@`-mentionable) or discover native `.agents/skills/` directly in Codex (`$` / `/skills`). Companion metadata lives in `plugin-manifest.json`.
 
 ### Zero-Dependency Local `stdio` MCP Server (`scripts/episteme_mcp.py`)
-Any MCP-capable client (Claude Desktop/Cowork, Claude Code, Cursor, Codex CLI) can invoke all 16 deterministic gates over newline-delimited JSON-RPC 2.0 `stdio` with built-in immutable-path enforcement:
+Any MCP-capable client (Claude Desktop/Cowork, Claude Code, Cursor, Codex CLI) can invoke all 17 deterministic gates over newline-delimited JSON-RPC 2.0 `stdio` with strict `additionalProperties: false` validation and built-in immutable-path enforcement:
 ```bash
-python3 scripts/episteme.py mcp --list-tools   # inspect all 16 MCP tool schemas
+python3 scripts/episteme.py mcp --list-tools   # inspect all 17 MCP tool schemas
 python3 scripts/episteme.py mcp                # launch stdio MCP server
 ```
 Ready-to-paste client snippets live in [adapters/mcp/mcp-config-examples.json](../adapters/mcp/mcp-config-examples.json).

@@ -39,6 +39,7 @@ REQUIRED_FILES = (
     "schemas/skill-routing.yaml",
     "schemas/platform-routing.yaml",
     "scripts/validate_kernel.py",
+    "scripts/workspace_status.py",
 )
 
 

@@ -12,7 +12,7 @@ from typing import Any
 
 CANONICAL_PLUGIN_NAME = "episteme-rd-kernel"
 ORCHESTRATOR_SKILL = "episteme-rd-orchestrator"
-BUNDLE_VERSION = "2.3.1"
+BUNDLE_VERSION = "2.4.0"
 MAX_BUNDLE_FILES = 39
 
 INCLUDE_PATHS = (
@@ -82,6 +82,7 @@ MCP_TOOLS = (
     "episteme_preflight",
     "episteme_disclosure",
     "episteme_validate",
+    "episteme_status",
 )
 
 

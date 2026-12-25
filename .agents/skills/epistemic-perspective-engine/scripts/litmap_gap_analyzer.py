@@ -139,17 +139,29 @@ def load_corpus(input_path: Path) -> list[dict[str, Any]]:
     return validated
 
 
+ARXIV_CATEGORY_RE = re.compile(r"^[a-z]{2,6}\.[a-z]{2,4}(?:-[a-z]{2})?$", re.IGNORECASE)
 GENERIC_CONCEPT_NOISE = {
     "emulsion", "emulsions", "nanoemulsion", "nanoemulsions", "nanotechnology",
     "nanoparticle", "nanoparticles", "nanostructures", "nanomaterial", "nanosystems",
     "plant extract", "plant extracts", "essential oil", "essential oils",
     "male", "female", "human", "humans", "animal", "animals", "mice", "mouse",
+    "middle aged", "aged", "adult", "adults", "young adult", "aged, 80 and over",
+    "adolescent", "child", "child, preschool", "infant", "infant, newborn", "pregnancy",
     "rat", "rats", "rats, wistar", "cattle", "chemistry", "drug delivery systems",
     "dosage forms", "biology", "science", "medicine", "oil", "oils", "water",
     "plant", "plants", "product", "natural products", "insect", "insects", "insecta",
     "non-human", "controlled study", "article", "priority journal", "procedures",
     "review", "evaluation", "activity", "effect", "effects",
 }
+
+
+def _is_noise_concept(concept: str) -> bool:
+    c = concept.strip().lower()
+    if not c or c in GENERIC_CONCEPT_NOISE:
+        return True
+    if ARXIV_CATEGORY_RE.match(c):
+        return True
+    return False
 
 
 def _are_synonym_or_hypernym(ca: str, cb: str) -> bool:
@@ -281,6 +293,8 @@ DISCIPLINE_KEYWORD_MAP: dict[str, list[tuple[str, re.Pattern[str]]]] = {
     "life-medical": [
         ("sample_size_blinding", re.compile(r"\b(sample\s+size|randomiz\w*|blind\w*|inclusion\s+criteria)\b", re.I)),
         ("effect_size_ci", re.compile(r"\b(confidence\s+interval|95%\s*ci|odds\s+ratio|hazard\s+ratio|effect\s+size)\b", re.I)),
+        ("placebo_comparator", re.compile(r"\b(placebo|active\s+comparator|standard\s+of\s+care|sham)\b", re.I)),
+        ("itt_per_protocol", re.compile(r"\b(intention[\s_-]to[\s_-]treat|\bitt\b|per[\s_-]protocol|modified\s+itt)\b", re.I)),
         ("ethics_pii", re.compile(r"\b(irb|ethics|consent|de[\s_-]?identif\w*|phi|pii)\b", re.I)),
     ],
     "materials-chemical": [
@@ -609,8 +623,8 @@ def analyze_gaps(
                 ref_bridges.add(db)
         return sorted(shared | ref_bridges)
 
-    filtered_pool = [c for c, _ in concept_freq.most_common() if c not in GENERIC_CONCEPT_NOISE]
-    top_concepts = filtered_pool[:16] if len(filtered_pool) >= 4 else [c for c, _ in concept_freq.most_common(12)]
+    filtered_pool = [c for c, _ in concept_freq.most_common() if not _is_noise_concept(c)]
+    top_concepts = filtered_pool[:16] if len(filtered_pool) >= 4 else filtered_pool[:12]
     structural_holes: list[dict[str, Any]] = []
     blocked_non_sequitur_pairs: list[dict[str, Any]] = []
     for c1, c2 in combinations(sorted(top_concepts), 2):
@@ -946,7 +960,7 @@ def analyze_gaps(
             )
         )
 
-    remaining_concepts = [c for c, _ in concept_freq.most_common()]
+    remaining_concepts = [c for c, _ in concept_freq.most_common() if not _is_noise_concept(c)]
     while len(simulated_ideas) < 4 and remaining_concepts:
         c = remaining_concepts[len(simulated_ideas) % len(remaining_concepts)]
         meta = temporal_momentum[c]
@@ -1002,7 +1016,7 @@ def analyze_gaps(
     low_oa_concepts = [
         {"concept": c, "oa_ratio": m["oa_ratio"], "frequency": m["frequency"]}
         for c, m in temporal_momentum.items()
-        if m["oa_ratio"] < 0.5 and m["frequency"] >= 3 and c not in GENERIC_CONCEPT_NOISE
+        if m["oa_ratio"] < 0.5 and m["frequency"] >= 3 and not _is_noise_concept(c)
     ][:20]
 
     return {

@@ -397,11 +397,38 @@ def _exclusion_match(text_low: str, exclusions: list[str], positive_tokens: set[
     return False
 
 
-def _classify_evidence_role(rec: dict[str, Any]) -> str:
-    if _is_preprint(rec):
+def _detect_discipline_from_manifest(*paths: Path | None) -> str:
+    for start in paths:
+        if start is None:
+            continue
+        cur = start.resolve().parent if (start.is_file() or not start.is_dir()) else start.resolve()
+        for _ in range(4):
+            mf = cur / "manifest.yaml"
+            if mf.is_file():
+                txt = mf.read_text(encoding="utf-8", errors="replace")
+                m = re.search(r'^\s*discipline_profile:\s*["\']?([A-Za-z0-9_-]+)["\']?', txt, re.MULTILINE)
+                if m:
+                    return m.group(1).strip().lower()
+            if cur.parent == cur:
+                break
+            cur = cur.parent
+    return ""
+
+
+def _is_cs_arxiv_allowed(doi: str, discipline: str, allow_preprints: bool) -> bool:
+    if allow_preprints:
+        return True
+    return doi.startswith("10.48550/arxiv") and discipline.strip().lower() in {"computational-ai", "computer-science"}
+
+
+def _classify_evidence_role(rec: dict[str, Any], discipline: str = "", allow_preprints: bool = False) -> str:
+    doi = normalize_doi(str(rec.get("doi") or ""))
+    if _is_preprint(rec, doi):
+        if _is_cs_arxiv_allowed(doi, discipline, allow_preprints):
+            return "preprint_primary_eligible"
         return "preprint_monitoring_only"
     explicit = str(rec.get("evidence_role") or "").strip().lower()
-    if explicit in {"primary_evidence", "narrative_review", "preprint_monitoring_only"}:
+    if explicit in {"primary_evidence", "narrative_review", "preprint_monitoring_only", "preprint_primary_eligible"}:
         return explicit
     st = str(rec.get("study_type") or rec.get("type") or "").strip().lower().replace(" ", "-")
     if st in REVIEW_TYPE_TOKENS or "review" in st or "meta-analysis" in st:
@@ -411,14 +438,17 @@ def _classify_evidence_role(rec: dict[str, Any]) -> str:
     return "primary_evidence"
 
 
-def _classify_quality_tier(rec: dict[str, Any]) -> str:
+def _classify_quality_tier(rec: dict[str, Any], discipline: str = "", allow_preprints: bool = False) -> str:
     is_bad, _ = _is_retracted_or_predatory(rec)
     if is_bad:
         return "predatory_or_retracted_blocked"
-    if _is_preprint(rec):
+    doi = normalize_doi(str(rec.get("doi") or ""))
+    if _is_preprint(rec, doi):
+        if _is_cs_arxiv_allowed(doi, discipline, allow_preprints):
+            return "preprint_eligible_cs"
         return "Q3_Q4_flagged"
     explicit = str(rec.get("quality_tier") or "").strip()
-    if explicit in {"Q1_Q2_verified", "Q3_Q4_flagged", "predatory_or_retracted_blocked"}:
+    if explicit in {"Q1_Q2_verified", "Q3_Q4_flagged", "predatory_or_retracted_blocked", "preprint_eligible_cs"}:
         return explicit
     q = str(rec.get("quartile") or rec.get("sjr_quartile") or rec.get("journal_quartile") or "").strip().upper()
     if q in {"Q1", "Q2"}:
@@ -692,12 +722,15 @@ def run_section_batches(
     out_sections_dir: Path | None,
     out_master: Path | None,
     allow_empty: bool = False,
+    discipline: str = "",
+    allow_preprints: bool = False,
 ) -> tuple[dict[str, Any], list[str]]:
     if batch_size < 1:
         raise ValueError("batch_size must be >= 1.")
 
     used_keys: set[str] = set()
     by_dedupe: dict[str, dict[str, Any]] = {}
+    best_score_by_key: dict[str, float] = {}
     duplicates = 0
 
     for rec in records:
@@ -707,17 +740,33 @@ def run_section_batches(
         yr = _safe_int(rec.get("year"), 0)
         dedupe_key = f"doi:{doi}" if doi else f"ty:{tnorm}:{yr}"
         sec = str(rec.get("primary_section") or rec.get("section_id") or "general").strip()
+        row_sec = str(rec.get("section_id") or sec).strip()
+        try:
+            row_score = float(rec.get("match_score") if rec.get("match_score") is not None else 0.0)
+        except (TypeError, ValueError):
+            row_score = 0.0
 
         raw_cross = rec.get("cross_section_tags") or []
         if isinstance(raw_cross, str):
             cross_list = [x.strip() for x in re.split(r"[;,|]", raw_cross) if x.strip()]
         else:
             cross_list = [str(x).strip() for x in raw_cross if str(x).strip()]
+        raw_matched = rec.get("matched_sections") or []
+        if isinstance(raw_matched, list):
+            cross_list.extend(str(x).strip() for x in raw_matched if str(x).strip())
 
         if dedupe_key in by_dedupe:
             duplicates += 1
             existing = by_dedupe[dedupe_key]
-            for tag in [sec, *cross_list]:
+            prev_score = best_score_by_key.get(dedupe_key, 0.0)
+            if row_score > prev_score and row_sec:
+                old_primary = existing["primary_section"]
+                existing["primary_section"] = row_sec
+                best_score_by_key[dedupe_key] = row_score
+                if old_primary and old_primary != row_sec and old_primary not in existing["cross_section_tags"]:
+                    existing["cross_section_tags"].append(old_primary)
+                existing["cross_section_tags"] = [t for t in existing["cross_section_tags"] if t != row_sec]
+            for tag in [sec, row_sec, *cross_list]:
                 if tag and tag != existing["primary_section"] and tag not in existing["cross_section_tags"]:
                     existing["cross_section_tags"].append(tag)
             continue
@@ -726,9 +775,10 @@ def run_section_batches(
         text_low = text.lower()
         is_bad, bad_reason = _is_retracted_or_predatory(rec)
         is_prep = _is_preprint(rec, doi)
-        role = _classify_evidence_role(rec)
+        cs_prep_ok = is_prep and _is_cs_arxiv_allowed(doi, discipline, allow_preprints)
+        role = _classify_evidence_role(rec, discipline=discipline, allow_preprints=allow_preprints)
         eb = _classify_boundary(rec, text_low, boundary)
-        qual = _classify_quality_tier(rec)
+        qual = _classify_quality_tier(rec, discipline=discipline, allow_preprints=allow_preprints)
 
         contra_raw = rec.get("internal_contradiction_flag")
         contra_flag = (
@@ -748,7 +798,7 @@ def run_section_batches(
 
         if is_bad:
             excl_code = f"EXCL_{bad_reason.upper()}"
-        elif is_prep:
+        elif is_prep and not cs_prep_ok:
             excl_code = "EXCL_PREPRINT"
         elif eb == "opposite_question_exclude":
             excl_code = "EXCL_OPPOSITE_QUESTION"
@@ -756,7 +806,8 @@ def run_section_batches(
             excl_code = ""
 
         poa = clean_html_text(rec.get("principle_of_action") or rec.get("mechanism_group") or "") or _infer_mechanism_group(text_low)
-        cross_dedup = [t for t in dict.fromkeys(cross_list) if t != sec]
+        cross_dedup = [t for t in dict.fromkeys([row_sec, *cross_list]) if t and t != sec]
+        best_score_by_key[dedupe_key] = row_score
         by_dedupe[dedupe_key] = {
             "citekey": _make_citekey(rec, used_keys),
             "author_year_tag": _make_author_year_tag(rec),
@@ -857,6 +908,8 @@ def build_section_packet(
     prior_continuity: Path | None = None,
     max_continuity_lines: int = 10,
     allow_empty: bool = False,
+    discipline: str = "",
+    allow_preprints: bool = False,
 ) -> tuple[dict[str, Any], list[str]]:
     """Build an anti-context-rot stateless drafting packet for one isolated section."""
     sec_target = section_id.strip()
@@ -883,7 +936,15 @@ def build_section_packet(
         if eb == "opposite_question_exclude" or qt == "predatory_or_retracted_blocked" or is_bad:
             excluded_count += 1
             continue
-        if _is_preprint(rec, doi) or not doi:
+        is_prep = _is_preprint(rec, doi)
+        if is_prep and (
+            _is_cs_arxiv_allowed(doi, discipline, allow_preprints)
+            or str(rec.get("evidence_role") or "") == "preprint_primary_eligible"
+            or qt == "preprint_eligible_cs"
+        ):
+            active.append(rec)
+            continue
+        if is_prep or not doi:
             quarantined.append(rec)
             continue
         active.append(rec)
@@ -950,8 +1011,11 @@ def build_section_packet(
 
     lines.extend(["", "## Allowed Inline Citations (`Author-Year` Allow-List)"])
     if allow_list:
-        for tag in allow_list:
-            lines.append(f"- `{tag}`")
+        for r in active:
+            tag = str(r.get("author_year_tag") or _make_author_year_tag(r))
+            doi = normalize_doi(str(r.get("doi") or ""))
+            marker = " [arXiv preprint]" if doi.startswith("10.48550/arxiv") else ""
+            lines.append(f"- `{tag}`{marker}")
     else:
         lines.append("- None (zero eligible verified records assigned to this section).")
 
@@ -962,8 +1026,10 @@ def build_section_packet(
         lines.append("| --- | --- | --- | --- | --- |")
         for r in rows:
             tag = str(r.get("author_year_tag") or _make_author_year_tag(r))
+            doi = normalize_doi(str(r.get("doi") or ""))
+            marker = " [arXiv preprint]" if doi.startswith("10.48550/arxiv") else ""
             lines.append(
-                f"| {tag} | `{r.get('doi', '')}` | `{r.get('evidence_role', '')}` | "
+                f"| {tag}{marker} | `{r.get('doi', '')}` | `{r.get('evidence_role', '')}` | "
                 f"`{r.get('evidence_boundary', '')}` | `{r.get('quality_tier', '')}` |"
             )
 
@@ -998,6 +1064,7 @@ def build_section_packet(
         "continuity_total_lines": continuity_total,
         "continuity_truncated": continuity_truncated,
         "warnings_count": len(warnings),
+        "discipline": discipline,
         "out_packet": out_packet.as_posix(),
         "verdict": "PASS" if not errors else "FAIL_ZERO_YIELD",
         "errors": errors,
@@ -1032,10 +1099,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--master-pool", type=Path, default=None, help="Master reference pool JSON/CSV for section-packet mode.")
     parser.add_argument("--prior-continuity", type=Path, default=None, help="Optional prior section continuity Markdown (capped at 10 lines).")
     parser.add_argument("--out-packet", type=Path, default=None, help="Output Markdown path for section-packet mode.")
+    parser.add_argument("--discipline", default="", help="Optional discipline profile slug (auto-detected from nearby manifest.yaml when omitted).")
+    parser.add_argument("--allow-preprints", action="store_true", help="Allow preprints into active curation/packet allow-list.")
     parser.add_argument("--allow-empty", action="store_true", help="Allow zero active/useful records without failing closed (FAIL_ZERO_YIELD).")
     args = parser.parse_args(argv)
 
     try:
+        eff_disc = args.discipline.strip().lower() or _detect_discipline_from_manifest(
+            args.input, args.master_pool, args.out_master, args.out_packet
+        )
         if args.mode == "section-packet":
             if not args.section_id.strip():
                 raise ValueError("--section-id is required for --mode section-packet.")
@@ -1049,6 +1121,8 @@ def main(argv: list[str] | None = None) -> int:
                 out_packet=args.out_packet,
                 prior_continuity=args.prior_continuity,
                 allow_empty=args.allow_empty,
+                discipline=eff_disc,
+                allow_preprints=args.allow_preprints,
             )
         else:
             if args.input is None:
@@ -1074,6 +1148,8 @@ def main(argv: list[str] | None = None) -> int:
                     out_sections_dir=args.out_sections_dir,
                     out_master=args.out_master,
                     allow_empty=args.allow_empty,
+                    discipline=eff_disc,
+                    allow_preprints=args.allow_preprints,
                 )
     except Exception as exc:  # noqa: BLE001
         print(f"ERROR: {exc}", file=sys.stderr)

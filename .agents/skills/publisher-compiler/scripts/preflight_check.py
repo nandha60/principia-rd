@@ -563,7 +563,7 @@ def _check_article_type_gates(
         checks: list[tuple[str, str]] = [
             (r"\b(data sharing|data availability|code availability|available at)\b", "data sharing/availability"),
             (r"\b(funding|funded by|grant|supported by)\b", "funding"),
-            (r"\b(ai disclosure|ai-use|ai use|ai-assisted|artificial intelligence disclosure)\b", "AI disclosure"),
+            (r"\b(ai\s+(?:\w+\s+)?disclosure|ai-use|ai use|ai assistance|ai-assisted|generative ai|artificial intelligence(?:\s+\w+)?\s+disclosure)\b", "AI disclosure"),
         ]
         if is_rct_context:
             checks.insert(0, (r"\b(registration|registered|registry|clinicaltrials|osf|nct\d+)\b", "registration/registry"))

@@ -13,11 +13,12 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-USER_AGENT = "episteme-rd/2.3.1"
+USER_AGENT = "episteme-rd/2.4.0"
 DOI_PREFIX_RE = re.compile(r"^(?:https?://(?:dx\.)?doi\.org/|doi:)", re.IGNORECASE)
 DEPRECATED_UNPAYWALL_SEARCH_RE = re.compile(r"/v2/search(?:\b|/|\?|$)", re.IGNORECASE)
 OA_OPEN_VALUES = {"open", "gold", "green", "hybrid", "bronze", "oa", "true"}
@@ -32,11 +33,11 @@ PREPRINT_DOI_PREFIXES = (
     "10.2139/ssrn",
 )
 RIS_LINE_RE = re.compile(r"^([A-Z0-9]{2})\s{1,2}-\s?(.*)$")
-HTML_TAG_RE = re.compile(r"<[^>]+>")
+HTML_TAG_RE = re.compile(r"</?[A-Za-z][A-Za-z0-9:-]*(?:\s+[^<>]*)?/?>")
 TRAILING_INITIALS_RE = re.compile(r"^[A-Z]{1,4}\.?$")
 NOBILIARY_PARTICLES = {"de", "da", "del", "della", "der", "des", "di", "du", "la", "le", "dos", "das", "van", "von", "bin", "ibn", "al", "el"}
 VALID_SOURCE_PROVENANCE = {"db_search", "backward_snowball", "forward_snowball", "author_seed"}
-VALID_LIVE_SOURCES = ("auto", "openalex", "europepmc")
+VALID_LIVE_SOURCES = ("auto", "openalex", "europepmc", "arxiv", "crossref")
 REVIEW_TYPE_TOKENS = {
     "review", "systematic-review", "systematic_review", "scoping-review",
     "scoping_review", "narrative-review", "narrative_review", "critical-review",
@@ -59,7 +60,7 @@ def clean_html_text(raw: Any) -> str:
         if unescaped == out:
             break
         out = unescaped
-    out = HTML_TAG_RE.sub("", out)
+    out = HTML_TAG_RE.sub(" ", out)
     out = out.replace("\u00a0", " ")
     return re.sub(r"\s+", " ", out).strip()
 
@@ -469,15 +470,244 @@ def _fetch_json(url: str, mailto: str, timeout: int = 15, api_key: str = "") -> 
             body = exc.read().decode("utf-8", errors="replace").strip()
         except Exception:  # noqa: BLE001
             body = ""
-        snippet = re.sub(r"\s+", " ", body)[:400]
+        normalized_body = re.sub(r"\s+", " ", body)
+        if exc.code == 429:
+            snippet = normalized_body[:1200]
+        else:
+            snippet = normalized_body[:400]
         hint = ""
         if exc.code == 429 and "openalex.org" in url:
             hint = (
-                " Hint: set OPENALEX_API_KEY (or pass --api-key) for an independent free budget, "
-                "or use --source europepmc / --source auto."
+                " | Hint: set OPENALEX_API_KEY (or pass --api-key) for an independent free budget, "
+                "or pass --source arxiv / --source crossref / --source europepmc / --source auto with --discipline."
             )
         detail = f" | body: {snippet}" if snippet else ""
         raise RuntimeError(f"HTTP Error {exc.code}: {exc.reason} ({url}){detail}{hint}") from exc
+
+
+def _parse_arxiv_atom_xml(xml_text: str) -> list[dict[str, Any]]:
+    """Parse arXiv Atom XML feed (<feed>...</feed>) into normalized record dicts."""
+    ns = {"a": "http://www.w3.org/2005/Atom", "arxiv": "http://arxiv.org/schemas/atom"}
+    root = ET.fromstring(xml_text)
+    entries = root.findall("a:entry", ns)
+    if not entries and root.tag.endswith("entry"):
+        entries = [root]
+    out: list[dict[str, Any]] = []
+    for entry in entries:
+        raw_id = (entry.findtext("a:id", "", ns) or "").strip()
+        if not raw_id and not (entry.findtext("a:title", "", ns) or "").strip():
+            continue
+        short_id = raw_id.rsplit("/abs/", 1)[-1].rsplit("/", 1)[-1]
+        short_id = re.sub(r"v\d+$", "", short_id.strip())
+        journal_doi = (entry.findtext("arxiv:doi", "", ns) or "").strip()
+        journal_ref = clean_html_text(entry.findtext("arxiv:journal_ref", "", ns) or "")
+        doi = journal_doi if journal_doi else (f"10.48550/arXiv.{short_id}" if short_id else "")
+        title = clean_html_text(entry.findtext("a:title", "", ns) or "")
+        abstract = clean_html_text(entry.findtext("a:summary", "", ns) or "")
+        pub_date = (entry.findtext("a:published", "", ns) or entry.findtext("a:updated", "", ns) or "").strip()
+        year = _safe_int(pub_date[:4], 0)
+        authors = [
+            clean_html_text(a.findtext("a:name", "", ns) or "")
+            for a in entry.findall("a:author", ns)
+            if clean_html_text(a.findtext("a:name", "", ns) or "")
+        ]
+        cats = [
+            c.attrib.get("term", "").strip()
+            for c in entry.findall("a:category", ns)
+            if c.attrib.get("term", "").strip()
+        ]
+        prim_cat_el = entry.find("arxiv:primary_category", ns)
+        prim_cat = prim_cat_el.attrib.get("term", "").strip() if prim_cat_el is not None else (cats[0] if cats else "")
+        pdf_url = ""
+        for lk in entry.findall("a:link", ns):
+            if lk.attrib.get("title") == "pdf" or lk.attrib.get("type") == "application/pdf":
+                pdf_url = lk.attrib.get("href", "").strip()
+                if pdf_url:
+                    break
+        if not pdf_url and short_id:
+            pdf_url = f"https://arxiv.org/pdf/{short_id}.pdf"
+        out.append(
+            {
+                "doi": doi,
+                "arxiv_id": short_id,
+                "title": title,
+                "abstract": abstract,
+                "year": year,
+                "authors": authors,
+                "authors_list": authors,
+                "first_author": authors[0] if authors else "",
+                "journal": journal_ref or (f"arXiv ({prim_cat})" if prim_cat else "arXiv"),
+                "concepts": cats,
+                "keywords": cats,
+                "cited_by_count": 0,
+                "oa_status": "green",
+                "is_oa": True,
+                "study_type": "preprint",
+                "is_preprint": not bool(journal_doi),
+                "is_retracted": False,
+                "xml_url": "",
+                "pdf_url": pdf_url,
+                "content_urls": [pdf_url] if pdf_url else [],
+                "source_api": "arxiv",
+                "source_provenance": "db_search",
+            }
+        )
+    return out
+
+
+def _live_fetch_arxiv(
+    query: str,
+    mailto: str,
+    max_candidates: int,
+    year_min: int | None = None,
+    year_max: int | None = None,
+    per_page: int = 100,
+    checkpoint_path: Path | None = None,
+    probe: bool = False,
+) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
+    page_size = max(1, min(100, per_page))
+    # Build arXiv API search expression cleanly
+    clean_q = re.sub(r"\s+", " ", query.strip())
+    search_expr = f"all:{clean_q}" if ":" not in clean_q else clean_q
+    start = 0
+    pages_fetched = 0
+    while len(records) < max_candidates:
+        fetch_n = min(page_size, max_candidates - len(records))
+        params = {
+            "search_query": search_expr,
+            "start": start,
+            "max_results": fetch_n,
+            "sortBy": "relevance",
+            "sortOrder": "descending",
+        }
+        url = "https://export.arxiv.org/api/query?" + urllib.parse.urlencode(params)
+        req = urllib.request.Request(url, headers={"User-Agent": f"{USER_AGENT} (mailto:{mailto})"})
+        try:
+            with urllib.request.urlopen(req, timeout=25) as resp:  # noqa: S310
+                xml_text = resp.read().decode("utf-8", errors="replace")
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="replace").strip()[:400]
+            raise RuntimeError(f"HTTP Error {exc.code}: {exc.reason} ({url}) | body: {body}") from exc
+        batch = _parse_arxiv_atom_xml(xml_text)
+        pages_fetched += 1
+        if not batch:
+            break
+        for rec in batch:
+            yr = _safe_int(rec.get("year"), 0)
+            if year_min is not None and yr and yr < year_min:
+                continue
+            if year_max is not None and yr and yr > year_max:
+                continue
+            records.append(rec)
+            if len(records) >= max_candidates:
+                break
+        start += len(batch)
+        _save_checkpoint(
+            checkpoint_path,
+            {"source": "arxiv", "start": start, "pages_fetched": pages_fetched, "records_fetched": len(records)},
+        )
+        if len(batch) < fetch_n or (probe and pages_fetched >= 1):
+            break
+    return records
+
+
+def _normalize_crossref_item(item: dict[str, Any]) -> dict[str, Any]:
+    doi = str(item.get("DOI") or "").strip()
+    titles = item.get("title") or []
+    title = clean_html_text(titles[0] if isinstance(titles, list) and titles else str(titles))
+    abstract = clean_html_text(item.get("abstract") or "")
+    year = 0
+    for dk in ("published-print", "published-online", "issued", "created"):
+        parts = ((item.get(dk) or {}).get("date-parts") or [])
+        if parts and isinstance(parts[0], list) and parts[0]:
+            year = _safe_int(parts[0][0], 0)
+            if year:
+                break
+    authors: list[str] = []
+    for a in item.get("author") or []:
+        if isinstance(a, dict):
+            fam = clean_html_text(a.get("family") or "")
+            giv = clean_html_text(a.get("given") or "")
+            name = f"{giv} {fam}".strip() if (giv or fam) else clean_html_text(a.get("name") or "")
+            if name:
+                authors.append(name)
+    containers = item.get("container-title") or []
+    journal = clean_html_text(containers[0] if isinstance(containers, list) and containers else str(containers))
+    subjects = [clean_html_text(s) for s in (item.get("subject") or []) if clean_html_text(s)]
+    item_type = str(item.get("type") or "").strip()
+    cited = _safe_int(item.get("is-referenced-by-count"), 0)
+    pdf_url = ""
+    for lk in item.get("link") or []:
+        if isinstance(lk, dict) and "pdf" in str(lk.get("content-type") or "").lower():
+            pdf_url = str(lk.get("URL") or "").strip()
+            break
+    is_oa = bool(pdf_url)
+    rel = item.get("relation") or {}
+    is_retracted = bool(item.get("update-to") and any("retract" in str(u.get("type") or "").lower() for u in item.get("update-to") or [] if isinstance(u, dict))) or "retract" in str(rel).lower()
+    is_preprint = _is_preprint_rec({"study_type": item_type}, normalize_doi(doi))
+    return {
+        "doi": doi,
+        "title": title,
+        "abstract": abstract,
+        "year": year,
+        "authors": authors,
+        "authors_list": authors,
+        "first_author": authors[0] if authors else "",
+        "journal": journal,
+        "concepts": subjects,
+        "keywords": subjects,
+        "cited_by_count": cited,
+        "oa_status": "open" if is_oa else "closed",
+        "is_oa": is_oa,
+        "study_type": item_type,
+        "is_preprint": is_preprint,
+        "is_retracted": is_retracted,
+        "xml_url": "",
+        "pdf_url": pdf_url,
+        "content_urls": [pdf_url] if pdf_url else [],
+        "source_api": "crossref",
+        "source_provenance": "db_search",
+    }
+
+
+def _live_fetch_crossref(
+    query: str,
+    mailto: str,
+    max_candidates: int,
+    year_min: int | None = None,
+    year_max: int | None = None,
+    per_page: int = 100,
+    checkpoint_path: Path | None = None,
+    probe: bool = False,
+) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
+    rows = max(1, min(100, per_page))
+    filters: list[str] = []
+    if year_min is not None:
+        filters.append(f"from-pub-date:{year_min}")
+    if year_max is not None:
+        filters.append(f"until-pub-date:{year_max}")
+    params: dict[str, Any] = {
+        "query": query.strip(),
+        "rows": min(rows, max_candidates),
+        "mailto": mailto,
+    }
+    if filters:
+        params["filter"] = ",".join(filters)
+    url = "https://api.crossref.org/works?" + urllib.parse.urlencode(params)
+    data = _fetch_json(url, mailto, timeout=25)
+    items = ((data.get("message") or {}).get("items") or [])
+    for item in items:
+        if len(records) >= max_candidates:
+            break
+        if isinstance(item, dict):
+            records.append(_normalize_crossref_item(item))
+    _save_checkpoint(
+        checkpoint_path,
+        {"source": "crossref", "cursor": "DONE", "pages_fetched": 1, "records_fetched": len(records)},
+    )
+    return records
 
 
 def _normalize_europepmc_item(r: dict[str, Any]) -> dict[str, Any]:
@@ -619,10 +849,33 @@ def _live_fetch_records(
     source: str = "auto",
     year_min: int | None = None,
     year_max: int | None = None,
+    discipline: str = "",
 ) -> list[dict[str, Any]]:
     assert_unpaywall_url_allowed(unpaywall_base)
     if source == "europepmc":
         return _live_fetch_europepmc(
+            query=query,
+            mailto=mailto,
+            max_candidates=max_candidates,
+            year_min=year_min,
+            year_max=year_max,
+            per_page=per_page,
+            checkpoint_path=checkpoint_path,
+            probe=probe,
+        )
+    if source == "arxiv":
+        return _live_fetch_arxiv(
+            query=query,
+            mailto=mailto,
+            max_candidates=max_candidates,
+            year_min=year_min,
+            year_max=year_max,
+            per_page=per_page,
+            checkpoint_path=checkpoint_path,
+            probe=probe,
+        )
+    if source == "crossref":
+        return _live_fetch_crossref(
             query=query,
             mailto=mailto,
             max_candidates=max_candidates,
@@ -737,6 +990,69 @@ def _live_fetch_records(
     except (RuntimeError, urllib.error.URLError, TimeoutError) as exc:
         if source != "auto":
             raise
+        disc = discipline.strip().lower()
+        if disc in {"computational-ai", "physics-math", "computer-science"}:
+            print(
+                f"WARNING: OpenAlex live harvest failed ({exc}). Falling back automatically to arXiv + Crossref for discipline '{disc}'.",
+                file=sys.stderr,
+            )
+            half = max(1, (max_candidates + 1) // 2)
+            out: list[dict[str, Any]] = []
+            errors: list[str] = []
+            for label, fn in (
+                ("arXiv", _live_fetch_arxiv),
+                ("Crossref", _live_fetch_crossref),
+            ):
+                try:
+                    out.extend(
+                        fn(
+                            query=query,
+                            mailto=mailto,
+                            max_candidates=half if label == "arXiv" else max(1, max_candidates - len(out)),
+                            year_min=year_min,
+                            year_max=year_max,
+                            per_page=per_page,
+                            checkpoint_path=checkpoint_path,
+                            probe=probe,
+                        )
+                    )
+                except Exception as sub_exc:  # noqa: BLE001
+                    errors.append(f"{label}: {sub_exc}")
+                    print(f"WARNING: Fallback source {label} failed ({sub_exc}).", file=sys.stderr)
+            if not out and errors:
+                raise RuntimeError(f"OpenAlex and fallbacks failed: {'; '.join(errors)}") from exc
+            return out
+        if disc in {"materials-chemical", "engineering", "physical-engineering"}:
+            print(
+                f"WARNING: OpenAlex live harvest failed ({exc}). Falling back automatically to Crossref + Europe PMC for discipline '{disc}'.",
+                file=sys.stderr,
+            )
+            half = max(1, (max_candidates + 1) // 2)
+            out = []
+            errors = []
+            for label, fn in (
+                ("Crossref", _live_fetch_crossref),
+                ("Europe PMC", _live_fetch_europepmc),
+            ):
+                try:
+                    out.extend(
+                        fn(
+                            query=query,
+                            mailto=mailto,
+                            max_candidates=half if label == "Crossref" else max(1, max_candidates - len(out)),
+                            year_min=year_min,
+                            year_max=year_max,
+                            per_page=per_page,
+                            checkpoint_path=checkpoint_path,
+                            probe=probe,
+                        )
+                    )
+                except Exception as sub_exc:  # noqa: BLE001
+                    errors.append(f"{label}: {sub_exc}")
+                    print(f"WARNING: Fallback source {label} failed ({sub_exc}).", file=sys.stderr)
+            if not out and errors:
+                raise RuntimeError(f"OpenAlex and fallbacks failed: {'; '.join(errors)}") from exc
+            return out
         print(
             f"WARNING: OpenAlex live harvest failed ({exc}). Falling back automatically to Europe PMC REST search.",
             file=sys.stderr,
@@ -936,6 +1252,9 @@ def load_fixture_records(input_path: Path) -> list[dict[str, Any]]:
     if suffix == ".ris":
         return _load_ris_records(input_path)
     text = input_path.read_text(encoding="utf-8")
+    stripped = text.lstrip()
+    if suffix == ".xml" or stripped.startswith("<?xml") or stripped.startswith("<feed"):
+        return _parse_arxiv_atom_xml(text)
     if suffix == ".jsonl":
         return [json.loads(line) for line in text.splitlines() if line.strip()]
     data = json.loads(text)
@@ -947,7 +1266,7 @@ def load_fixture_records(input_path: Path) -> list[dict[str, Any]]:
         res_list = data.get("resultList")
         if isinstance(res_list, dict) and isinstance(res_list.get("result"), list):
             return [_normalize_europepmc_item(item) for item in res_list["result"] if isinstance(item, dict)]
-    raise ValueError("Input JSON must be a list, an object with 'records', or Europe PMC 'resultList.result'.")
+    raise ValueError("Input JSON must be a list, an object with 'records', Europe PMC 'resultList.result', or arXiv Atom XML.")
 
 
 def process_metadata(
@@ -1282,16 +1601,21 @@ def run_question_batch_mapping(
     source: str = "auto",
     year_min: int | None = None,
     year_max: int | None = None,
+    discipline: str = "",
 ) -> dict[str, Any]:
-    """Map offline records (or live OpenAlex/Europe PMC queries) to question-matrix batches."""
+    """Map offline records (or live API queries) to question-matrix batches while preserving multi-section tags."""
     mapped_records: list[dict[str, Any]] = []
     batch_stats: dict[str, dict[str, Any]] = {}
+    # Track best section & all matched sections per record key globally
+    rec_section_scores: dict[str, dict[str, tuple[float, int]]] = {}
+    rec_rows_by_key: dict[str, list[dict[str, Any]]] = {}
 
     if live:
         per_q_cap = max(5, max_candidates // max(1, len(questions)))
         for q in questions:
             bid = q["batch_id"]
-            seen_batch = batch_stats.setdefault(bid, {"batch_id": bid, "questions": 0, "matched_records": 0, "seen_dois": set()})
+            sid = str(q["section_id"])
+            seen_batch = batch_stats.setdefault(bid, {"batch_id": bid, "questions": 0, "matched_records": 0, "seen_keys": set()})
             seen_batch["questions"] += 1
             q_terms = " ".join(sorted(_qm_tokens(q["question"]))[:8])
             if not q_terms:
@@ -1308,6 +1632,7 @@ def run_question_batch_mapping(
                 source=source,
                 year_min=year_min,
                 year_max=year_max,
+                discipline=discipline,
             )
             sub_report = process_metadata(
                 live_recs,
@@ -1318,17 +1643,24 @@ def run_question_batch_mapping(
             )
             for rec in sub_report["records"]:
                 dk = normalize_doi(str(rec.get("doi") or "")) or str(rec.get("title") or "").strip().lower()
-                if not dk or dk in seen_batch["seen_dois"]:
+                if not dk:
                     continue
-                seen_batch["seen_dois"].add(dk)
+                sec_map = rec_section_scores.setdefault(dk, {})
+                prev = sec_map.get(sid)
+                if prev is None or (1.0, 1) > prev:
+                    sec_map[sid] = (1.0, 1)
+                if (dk, sid) in seen_batch["seen_keys"]:
+                    continue
+                seen_batch["seen_keys"].add((dk, sid))
                 row = dict(rec)
                 row["question_id"] = q["question_id"]
                 row["batch_id"] = bid
-                row["section_id"] = q["section_id"]
-                row["primary_section"] = q["section_id"]
+                row["section_id"] = sid
+                row["primary_section"] = sid
                 row["evidence_angle"] = q["evidence_angle"]
                 row["match_score"] = 1.0
                 mapped_records.append(row)
+                rec_rows_by_key.setdefault(dk, []).append(row)
                 seen_batch["matched_records"] += 1
     else:
         rec_tokens = [
@@ -1357,7 +1689,8 @@ def run_question_batch_mapping(
 
         for q in questions:
             bid = q["batch_id"]
-            seen_batch = batch_stats.setdefault(bid, {"batch_id": bid, "questions": 0, "matched_records": 0, "seen_dois": set()})
+            sid = str(q["section_id"])
+            seen_batch = batch_stats.setdefault(bid, {"batch_id": bid, "questions": 0, "matched_records": 0, "seen_keys": set()})
             seen_batch["questions"] += 1
             qtoks = _qm_tokens(q["question"]) - generic_tokens
             if not qtoks:
@@ -1372,19 +1705,42 @@ def run_question_batch_mapping(
             scored.sort(key=lambda t: (-t[0], -t[1], str(t[2].get("doi") or "")))
             for overlap, score, rec in scored:
                 dk = normalize_doi(str(rec.get("doi") or "")) or str(rec.get("title") or "").strip().lower()
-                if not dk or dk in seen_batch["seen_dois"]:
+                if not dk:
                     continue
-                seen_batch["seen_dois"].add(dk)
+                sec_map = rec_section_scores.setdefault(dk, {})
+                prev = sec_map.get(sid)
+                if prev is None or (score, overlap) > prev:
+                    sec_map[sid] = (score, overlap)
+                # Dedupe per (batch_id, section_id, record) so Section 2+ is never starved
+                if (dk, sid) in seen_batch["seen_keys"]:
+                    continue
+                seen_batch["seen_keys"].add((dk, sid))
                 row = dict(rec)
                 row["question_id"] = q["question_id"]
                 row["batch_id"] = bid
-                row["section_id"] = q["section_id"]
-                row["primary_section"] = q["section_id"]
+                row["section_id"] = sid
+                row["primary_section"] = sid
                 row["evidence_angle"] = q["evidence_angle"]
                 row["match_overlap"] = overlap
                 row["match_score"] = score
                 mapped_records.append(row)
+                rec_rows_by_key.setdefault(dk, []).append(row)
                 seen_batch["matched_records"] += 1
+
+    # Annotate every emitted row with all matched_sections, highest-scoring primary_section, and cross_section_tags
+    for dk, rows in rec_rows_by_key.items():
+        sec_map = rec_section_scores.get(dk, {})
+        if not sec_map:
+            continue
+        ranked_secs = [
+            s for s, _ in sorted(sec_map.items(), key=lambda kv: (-kv[1][0], -kv[1][1], kv[0]))
+        ]
+        primary = ranked_secs[0]
+        cross = ranked_secs[1:]
+        for row in rows:
+            row["matched_sections"] = list(ranked_secs)
+            row["primary_section"] = primary
+            row["cross_section_tags"] = list(cross)
 
     batches_summary = [
         {
@@ -1395,7 +1751,7 @@ def run_question_batch_mapping(
         for s in sorted(batch_stats.values(), key=lambda x: x["batch_id"])
     ]
     return {
-        "schema_version": "0.1.0",
+        "schema_version": "0.2.0",
         "mode": "live_question_batches" if live else "offline_question_batches",
         "questions_processed": len(questions),
         "batches": batches_summary,
@@ -1417,14 +1773,15 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument(
         "--input-records",
         type=Path,
-        help="Offline JSON/JSONL/CSV/RIS (incl. raw Europe PMC resultList.result) file.",
+        help="Offline JSON/JSONL/CSV/RIS/XML (incl. raw Europe PMC JSON and arXiv Atom XML) file.",
     )
     mode.add_argument(
         "--live",
         action="store_true",
-        help="Enable polite-pool live API harvesting (OpenAlex with auto Europe PMC fallback).",
+        help="Enable polite-pool live API harvesting (OpenAlex with discipline-aware fallback).",
     )
-    parser.add_argument("--source", choices=VALID_LIVE_SOURCES, default="auto", help="Live search API source (default: auto = OpenAlex with Europe PMC fallback).")
+    parser.add_argument("--source", choices=VALID_LIVE_SOURCES, default="auto", help="Live search API source (default: auto = OpenAlex with discipline-aware fallback).")
+    parser.add_argument("--discipline", default="", help="Optional discipline profile slug guiding auto fallback (e.g., computational-ai, materials-chemical, life-medical).")
     parser.add_argument("--year-min", type=int, default=None, help="Optional inclusive minimum publication year filter.")
     parser.add_argument("--year-max", type=int, default=None, help="Optional inclusive maximum publication year filter.")
     parser.add_argument("--query", default="", help="Search query string (optional when --query-matrix or --from-question-matrix is given).")
@@ -1569,6 +1926,7 @@ def main(argv: list[str] | None = None) -> int:
                     source=args.source,
                     year_min=args.year_min,
                     year_max=args.year_max,
+                    discipline=args.discipline,
                 )
                 report = process_metadata(
                     raw_records=section_batches["records"],
@@ -1607,6 +1965,7 @@ def main(argv: list[str] | None = None) -> int:
                     source=args.source,
                     year_min=args.year_min,
                     year_max=args.year_max,
+                    discipline=args.discipline,
                 )
                 report = process_metadata(
                     raw_records=raw_records,

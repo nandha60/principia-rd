@@ -94,6 +94,11 @@ SUBCOMMANDS: dict[str, tuple[str, tuple[str, ...], str]] = {
         (),
         "Resolve multi-platform routing slots and stage fallback chains",
     ),
+    "status": (
+        "scripts/workspace_status.py",
+        (),
+        "Inspect workspace profile, stage/HCP progress, and exact next command",
+    ),
     "mcp": (
         "scripts/episteme_mcp.py",
         (),

@@ -35,7 +35,23 @@ ANGLE_TEMPLATES: dict[str, str] = {
     "contradiction_null": "Within {title} ({sec}), where do primary studies report null, inconsistent, or conflicting outcomes for {kw}?",
     "field_translation": "For {title} ({sec}), how well do lab/bench outcomes on {kw} translate to field, pilot, or real-world conditions?",
     "control_biosafety": "In {title} ({sec}), do primary studies on {kw} include {ctrl} and report biosafety, residue, or adverse-effect bounds?",
+    "benchmark_reproducibility": "For {title} ({sec}), do evaluations of {kw} report deterministic seeds, dataset splits/hashes, and leakage audits?",
+    "ablation_generalization": "In {title} ({sec}), do primary studies on {kw} include {ctrl} with ablations and out-of-domain generalization tests?",
+    "clinical_translation": "For {title} ({sec}), how well do surrogate or trial outcomes on {kw} translate across diverse clinical populations?",
+    "bias_safety_controls": "In {title} ({sec}), do trials on {kw} include {ctrl} and report blinding, ITT handling, and adverse-event safety bounds?",
+    "scaleup_durability": "For {title} ({sec}), how well do bench formulations of {kw} maintain durability and performance under scale-up conditions?",
+    "characterization_controls": "In {title} ({sec}), do primary studies on {kw} include {ctrl} with multi-modal characterization and batch purity provenance?",
 }
+
+DISCIPLINE_ANGLE_SETS: dict[str, tuple[str, ...]] = {
+    "computational-ai": ("mechanism", "comparison", "contradiction_null", "benchmark_reproducibility", "ablation_generalization"),
+    "computer-science": ("mechanism", "comparison", "contradiction_null", "benchmark_reproducibility", "ablation_generalization"),
+    "life-medical": ("mechanism", "comparison", "contradiction_null", "clinical_translation", "bias_safety_controls"),
+    "materials-chemical": ("mechanism", "comparison", "contradiction_null", "scaleup_durability", "characterization_controls"),
+    "physical-engineering": ("mechanism", "comparison", "contradiction_null", "scaleup_durability", "characterization_controls"),
+    "agricultural-nanobiotechnology": ("mechanism", "comparison", "contradiction_null", "field_translation", "control_biosafety"),
+}
+DEFAULT_ANGLES: tuple[str, ...] = ("mechanism", "comparison", "contradiction_null", "field_translation", "control_biosafety")
 
 
 def _tokenize(text: str) -> set[str]:
@@ -177,6 +193,7 @@ def build_question_matrix(
     max_similarity: float = 0.60,
     batch_size: int = 8,
     prune_duplicates: bool = False,
+    discipline: str = "",
 ) -> tuple[dict[str, Any], list[str]]:
     if max_chars < 20:
         raise ValueError("max_chars must be >= 20.")
@@ -184,6 +201,9 @@ def build_question_matrix(
         raise ValueError("max_similarity must be in (0.0, 1.0].")
     if batch_size < 1:
         raise ValueError("batch_size must be >= 1.")
+
+    active_angles = DISCIPLINE_ANGLE_SETS.get(discipline.strip().lower(), DEFAULT_ANGLES)
+    valid_angles = set(active_angles) | set(ANGLE_TEMPLATES.keys())
 
     sections = outline["sections"]
     strict_phrase, ctrl_phrase = _validate_boundary_phrase(boundary)
@@ -199,16 +219,16 @@ def build_question_matrix(
             for idx, q_item in enumerate(sec.get("questions") or []):
                 if isinstance(q_item, str):
                     q_text = re.sub(r"\s+", " ", q_item).strip()
-                    angle = EVIDENCE_ANGLES[idx % len(EVIDENCE_ANGLES)]
+                    angle = active_angles[idx % len(active_angles)]
                 elif isinstance(q_item, dict):
                     q_text = re.sub(r"\s+", " ", str(q_item.get("question") or q_item.get("text") or "")).strip()
-                    angle = str(q_item.get("evidence_angle") or EVIDENCE_ANGLES[idx % len(EVIDENCE_ANGLES)]).strip()
+                    angle = str(q_item.get("evidence_angle") or active_angles[idx % len(active_angles)]).strip()
                 else:
                     continue
                 if not q_text:
                     continue
-                if angle not in EVIDENCE_ANGLES:
-                    angle = EVIDENCE_ANGLES[idx % len(EVIDENCE_ANGLES)]
+                if angle not in valid_angles:
+                    angle = active_angles[idx % len(active_angles)]
                 raw_questions.append({"section_id": sid, "question": q_text, "evidence_angle": angle})
     else:
         n_sec = len(sections)
@@ -234,9 +254,9 @@ def build_question_matrix(
                 kws = [title]
             quota = base_per_sec + (1 if s_idx < remainder else 0)
             for q_idx in range(quota):
-                angle = EVIDENCE_ANGLES[q_idx % len(EVIDENCE_ANGLES)]
+                angle = active_angles[q_idx % len(active_angles)]
                 kw = kws[q_idx % len(kws)]
-                qual = qualifiers[(q_idx // len(EVIDENCE_ANGLES)) % len(qualifiers)]
+                qual = qualifiers[(q_idx // len(active_angles)) % len(qualifiers)]
                 template = ANGLE_TEMPLATES[angle]
                 q_raw = template.format(
                     title=title,
@@ -369,6 +389,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-chars", type=int, default=500, help="Maximum question length in characters (default: 500).")
     parser.add_argument("--max-similarity", type=float, default=0.60, help="Jaccard token-overlap ceiling (default: 0.60).")
     parser.add_argument("--batch-size", type=int, default=8, help="Questions per anti-bloat batch (default: 8).")
+    parser.add_argument("--discipline", default="", help="Optional discipline profile slug adapting question angles (e.g., computational-ai, life-medical, materials-chemical).")
     parser.add_argument("--prune-duplicates", action="store_true", help="Drop redundant questions >= max-similarity instead of failing.")
     parser.add_argument("--out-json", type=Path, default=None, help="Output JSON path (e.g., discovery/01_question_matrix.json).")
     parser.add_argument("--out-csv", type=Path, default=None, help="Output LeapSpace-ready CSV batch path.")
@@ -386,6 +407,7 @@ def main(argv: list[str] | None = None) -> int:
             max_similarity=args.max_similarity,
             batch_size=args.batch_size,
             prune_duplicates=args.prune_duplicates,
+            discipline=args.discipline,
         )
     except Exception as exc:  # noqa: BLE001
         print(f"ERROR: {exc}", file=sys.stderr)

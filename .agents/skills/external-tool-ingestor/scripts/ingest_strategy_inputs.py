@@ -5,15 +5,33 @@ from __future__ import annotations
 
 import argparse
 import csv
+import html
 import json
 import re
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
 DOI_PREFIX_RE = re.compile(r"^(?:https?://(?:dx\.)?doi\.org/|doi:)", re.IGNORECASE)
+HTML_TAG_RE = re.compile(r"</?[A-Za-z][A-Za-z0-9:-]*(?:\s+[^<>]*)?/?>")
+TRAILING_INITIALS_RE = re.compile(r"^[A-Z]{1,4}\.?$")
+NOBILIARY_PARTICLES = {"de", "da", "del", "della", "der", "des", "di", "du", "la", "le", "dos", "das", "van", "von", "bin", "ibn", "al", "el"}
 DISPLAY_EXTS = {".png", ".svg", ".pdf", ".csv", ".tsv", ".md"}
+
+
+def clean_html_text(raw: Any) -> str:
+    if raw is None:
+        return ""
+    out = str(raw)
+    for _ in range(3):
+        unescaped = html.unescape(out)
+        if unescaped == out:
+            break
+        out = unescaped
+    out = HTML_TAG_RE.sub(" ", out).replace("\u00a0", " ")
+    return re.sub(r"\s+", " ", out).strip()
+
 
 MASTER_FIELDS = [
     "citekey",
@@ -88,36 +106,77 @@ def _parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
     return meta, body
 
 
-def _first_surname(authors_val: Any) -> str:
-    if isinstance(authors_val, list) and authors_val:
-        first = str(authors_val[0]).strip()
-    elif isinstance(authors_val, str) and authors_val.strip():
-        first = re.split(r";|\band\b", authors_val.strip(), maxsplit=1)[0].strip()
-    else:
+def _parse_surname_from_string(raw: str) -> str:
+    cleaned = clean_html_text(raw)
+    if not cleaned:
         return "Unknown"
-    if "," in first:
-        return first.split(",", 1)[0].strip()
-    parts = first.split()
-    return parts[-1].strip() if parts else "Unknown"
+    if "," in cleaned:
+        return cleaned.split(",", 1)[0].strip() or "Unknown"
+    tokens = [t.strip(".,;") for t in cleaned.split() if t.strip(".,;")]
+    if not tokens:
+        return "Unknown"
+    if len(tokens) == 1:
+        return tokens[0]
+    if TRAILING_INITIALS_RE.match(tokens[-1]):
+        end = len(tokens)
+        while end > 1 and TRAILING_INITIALS_RE.match(tokens[end - 1]):
+            end -= 1
+        prefix = tokens[:end]
+        if prefix and any(any(ch.islower() for ch in tok) for tok in prefix):
+            return " ".join(prefix)
+    idx = len(tokens) - 1
+    while idx > 1 and tokens[idx - 1].lower() in NOBILIARY_PARTICLES:
+        idx -= 1
+    return " ".join(tokens[idx:])
+
+
+def _authors_list(authors_val: Any) -> list[str]:
+    if isinstance(authors_val, list):
+        return [clean_html_text(a) for a in authors_val if clean_html_text(a)]
+    if isinstance(authors_val, str) and authors_val.strip():
+        return [clean_html_text(a) for a in re.split(r";|\band\b", authors_val.strip()) if clean_html_text(a)]
+    return []
+
+
+def _first_surname(authors_val: Any) -> str:
+    al = _authors_list(authors_val)
+    return _parse_surname_from_string(al[0]) if al else "Unknown"
 
 
 def _author_count(authors_val: Any) -> int:
-    if isinstance(authors_val, list):
-        return len([a for a in authors_val if str(a).strip()])
-    if isinstance(authors_val, str) and authors_val.strip():
-        return len([a for a in re.split(r";|\band\b", authors_val) if a.strip()])
-    return 1
+    return max(1, len(_authors_list(authors_val)))
 
 
 def _make_author_year_tag(authors_val: Any, year: str) -> str:
-    surname = _first_surname(authors_val)
-    if _author_count(authors_val) >= 3:
-        return f"({surname} et al., {year})"
-    return f"({surname}, {year})"
+    al = _authors_list(authors_val)
+    if not al:
+        return f"(Unknown, {year})"
+    s1 = _parse_surname_from_string(al[0])
+    if len(al) == 1:
+        return f"({s1}, {year})"
+    if len(al) == 2:
+        s2 = _parse_surname_from_string(al[1])
+        return f"({s1} & {s2}, {year})"
+    return f"({s1} et al., {year})"
+
+
+def _disambiguate_author_year_tags(records: list[dict[str, Any]]) -> None:
+    counts = Counter(str(r.get("author_year_tag") or "") for r in records)
+    seen: dict[str, int] = defaultdict(int)
+    for r in records:
+        tag = str(r.get("author_year_tag") or "")
+        if counts.get(tag, 0) > 1 and tag.endswith(")"):
+            idx = seen[tag]
+            seen[tag] += 1
+            suffix = chr(ord("a") + (idx % 26))
+            r["author_year_tag"] = f"{tag[:-1]}{suffix})"
 
 
 def _make_citekey(authors_val: Any, year: str, title: str, used: set[str]) -> str:
-    surname_slug = re.sub(r"[^a-z0-9]", "", _first_surname(authors_val).lower()) or "anon"
+    import unicodedata
+    folded = _first_surname(authors_val).replace("ı", "i").replace("İ", "I")
+    folded = "".join(ch for ch in unicodedata.normalize("NFKD", folded) if not unicodedata.combining(ch))
+    surname_slug = re.sub(r"[^a-z0-9]", "", folded.lower()) or "anon"
     words = [w for w in re.findall(r"[a-z0-9]+", title.lower()) if w not in {"the", "a", "an", "of", "in", "on", "for", "and", "to", "with"}]
     kw = words[0][:12] if words else "note"
     base = f"{surname_slug}{year}{kw}"
@@ -169,7 +228,7 @@ def run_atomic_notes(
 
     for nf in note_files:
         meta, body = _parse_frontmatter(nf.read_text(encoding="utf-8"))
-        title = str(meta.get("title") or "").strip()
+        title = clean_html_text(meta.get("title") or "")
         year_raw = str(meta.get("year") or "").strip()
         if not title or not re.match(r"^(?:19|20)\d{2}$", year_raw):
             errors.append(
@@ -190,9 +249,9 @@ def run_atomic_notes(
         if eb not in {"strict_confirmed", "adjacent_context", "opposite_question_exclude"}:
             eb = "adjacent_context"
 
-        poa = str(meta.get("principle_of_action") or "").strip()
+        poa = clean_html_text(meta.get("principle_of_action") or "")
         page = str(meta.get("page") or "").strip()
-        quote = _extract_quote_snippet(body)
+        quote = clean_html_text(_extract_quote_snippet(body))
         ck = str(meta.get("citekey") or "").strip() or _make_citekey(authors_val, year_raw, title, used_keys)
         if ck.lower() not in used_keys:
             used_keys.add(ck.lower())
@@ -203,7 +262,7 @@ def run_atomic_notes(
             "author_year_tag": ay_tag,
             "doi": doi,
             "title": title,
-            "journal": str(meta.get("journal") or meta.get("venue") or "").strip(),
+            "journal": clean_html_text(meta.get("journal") or meta.get("venue") or ""),
             "year": int(year_raw),
             "evidence_role": str(meta.get("evidence_role") or "primary_evidence").strip(),
             "evidence_boundary": eb,
@@ -228,6 +287,7 @@ def run_atomic_notes(
     if errors:
         return {"mode": "atomic-notes", "verdict": "FAIL", "notes_scanned": len(note_files), "errors": errors}, errors
 
+    _disambiguate_author_year_tags(records)
     out_master.mkdir(parents=True, exist_ok=True)
     summary = {
         "mode": "atomic-notes",
@@ -271,22 +331,36 @@ def run_figures_first(
     out_outline: Path,
     out_md: Path,
     raw_data_dir: Path | None = None,
+    tables_dir: Path | None = None,
 ) -> tuple[dict[str, Any], list[str]]:
     if not figures_dir.is_dir():
         raise FileNotFoundError(f"Figures directory not found: {figures_dir}")
 
+    scan_dirs: list[Path] = [figures_dir]
+    if tables_dir is not None:
+        if not tables_dir.is_dir():
+            raise FileNotFoundError(f"Tables directory not found: {tables_dir}")
+        scan_dirs.append(tables_dir)
+    elif figures_dir.name == "figures" and (figures_dir.parent / "tables").is_dir():
+        scan_dirs.append(figures_dir.parent / "tables")
+
+    seen_paths: set[Path] = set()
     assets: list[dict[str, Any]] = []
-    for p in sorted(figures_dir.rglob("*")):
-        if p.is_file() and p.suffix.lower() in DISPLAY_EXTS:
-            assets.append(
-                {
-                    "asset_id": f"DISP-{len(assets)+1:02d}",
-                    "kind": "table" if p.suffix.lower() in {".csv", ".tsv", ".md"} else "figure",
-                    "filename": p.name,
-                    "path": p.as_posix(),
-                    "ext": p.suffix.lower(),
-                }
-            )
+    for d in scan_dirs:
+        for p in sorted(d.rglob("*")):
+            rp = p.resolve()
+            if p.is_file() and p.suffix.lower() in DISPLAY_EXTS and rp not in seen_paths:
+                seen_paths.add(rp)
+                is_table = p.suffix.lower() in {".csv", ".tsv", ".md"} or d.name == "tables"
+                assets.append(
+                    {
+                        "asset_id": f"DISP-{len(assets)+1:02d}",
+                        "kind": "table" if is_table else "figure",
+                        "filename": p.name,
+                        "path": p.as_posix(),
+                        "ext": p.suffix.lower(),
+                    }
+                )
     if not assets:
         raise ValueError(f"No display assets ({sorted(DISPLAY_EXTS)}) found in {figures_dir}.")
 
@@ -372,6 +446,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out-master", type=Path, default=None, help="Output directory for master_reference_pool.json/.csv (--mode atomic-notes).")
     parser.add_argument("--out-sections-dir", type=Path, default=None, help="Optional output directory for section CSV/MD clusters (--mode atomic-notes).")
     parser.add_argument("--figures-dir", type=Path, default=None, help="Directory of display assets (.png/.svg/.pdf/.csv/.tsv/.md) (--mode figures-first).")
+    parser.add_argument("--tables-dir", type=Path, default=None, help="Optional tables directory (auto-scans sibling ../tables/ when --figures-dir ends with 'figures').")
     parser.add_argument("--raw-data-dir", type=Path, default=None, help="Optional read-only raw data directory to link (--mode figures-first).")
     parser.add_argument("--out-outline", type=Path, default=None, help="Output JSON skeletal outline (--mode figures-first).")
     parser.add_argument("--out-md", type=Path, default=None, help="Output Markdown checklist (--mode figures-first).")
@@ -385,7 +460,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             if args.figures_dir is None or args.out_outline is None or args.out_md is None:
                 raise ValueError("--figures-dir, --out-outline, and --out-md are required for --mode figures-first.")
-            summary, errors = run_figures_first(args.figures_dir, args.out_outline, args.out_md, args.raw_data_dir)
+            summary, errors = run_figures_first(args.figures_dir, args.out_outline, args.out_md, args.raw_data_dir, args.tables_dir)
     except Exception as exc:  # noqa: BLE001
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

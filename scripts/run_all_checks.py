@@ -1442,7 +1442,7 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
                     "assert set(md['supported_strategies'])=={'question-matrix-curated','figures-first-empirical','atomic-notes-zettelkasten','manuscript-rescue-revision'}, md\n"
                     "assert md['orchestrator_skill']=='episteme-rd-orchestrator'\n"
                     "assert md['mcp_server']=='scripts/episteme_mcp.py' and md['mcp_transport']=='stdio'\n"
-                    "assert len(md['mcp_tools'])==16 and 'episteme_route' in md['mcp_tools']\n"
+                    "assert len(md['mcp_tools'])==17 and 'episteme_route' in md['mcp_tools'] and 'episteme_status' in md['mcp_tools'], md\n"
                     "sys.exit(0)\n"
                 ),
             ),
@@ -1684,6 +1684,159 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
                     "    assert ctrl['threshold_pct']==25.0 and len(ctrl['missing_or_deficient_checks'])>=1, ctrl\n"
                     "    assert any(idea['recommended_article_type']=='critical-review' for idea in gap['simulated_ideas']), gap['simulated_ideas']\n"
                     "    assert 'discovery/protocol_spec.json' in outm.read_text(encoding='utf-8')\n"
+                    "sys.exit(0)\n"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="v240_html_math_and_arxiv_xml",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys, tempfile\n"
+                    "from pathlib import Path\n"
+                    "with tempfile.TemporaryDirectory() as td:\n"
+                    "    tp=Path(td)\n"
+                    "    epmc={'resultList':{'result':[{'doi':'10.1001/j.2026.1','title':'Trial &lt;i&gt;T&lt;/i&gt;','abstractText':'HR 0.84; P < .001; UACR <2000 mg/g <h3>Conclusions</h3>Benefit holds.','pubYear':'2026','authorString':'Smith A','journalInfo':{'journal':{'title':'JAMA'}},'isOpenAccess':'Y','pmcid':'PMC999'}]}}\n"
+                    "    ep=tp/'epmc.json'; out=tp/'h.json'; q=tp/'q.csv'\n"
+                    "    ep.write_text(json.dumps(epmc),encoding='utf-8')\n"
+                    "    r1=subprocess.run([sys.executable,'.agents/skills/source-acquisition-and-doi-gate/scripts/fetch_open_metadata.py','--input-records',str(ep),'--out-json',str(out),'--queue-csv',str(q)],capture_output=True,text=True,check=False)\n"
+                    "    assert r1.returncode==0, r1.stderr\n"
+                    "    ab=json.loads(out.read_text())['records'][0]['abstract']\n"
+                    "    assert 'P < .001' in ab and 'UACR <2000 mg/g' in ab and '<h3>' not in ab, ab\n"
+                    "    axml='''<?xml version=\"1.0\" encoding=\"UTF-8\"?><feed xmlns=\"http://www.w3.org/2005/Atom\" xmlns:arxiv=\"http://arxiv.org/schemas/atom\"><entry><id>http://arxiv.org/abs/2612.12345v1</id><title>Test RAG Paper</title><summary>Evaluating hallucination mitigation with NDCG@10.</summary><published>2026-12-01T00:00:00Z</published><author><name>Jane Doe</name></author><category term=\"cs.CL\"/><arxiv:primary_category term=\"cs.CL\"/></entry></feed>'''\n"
+                    "    ap=tp/'arxiv.xml'; ao=tp/'a.json'\n"
+                    "    ap.write_text(axml,encoding='utf-8')\n"
+                    "    r2=subprocess.run([sys.executable,'.agents/skills/source-acquisition-and-doi-gate/scripts/fetch_open_metadata.py','--input-records',str(ap),'--out-json',str(ao),'--queue-csv',str(q)],capture_output=True,text=True,check=False)\n"
+                    "    assert r2.returncode==0, r2.stderr\n"
+                    "    arec=json.loads(ao.read_text())['records'][0]\n"
+                    "    assert arec['doi']=='10.48550/arxiv.2612.12345' and arec['is_preprint'] is True and arec['pdf_url'].endswith('.pdf'), arec\n"
+                    "sys.exit(0)\n"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="v240_ai_preprint_and_metric_refs",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys, tempfile\n"
+                    "from pathlib import Path\n"
+                    "with tempfile.TemporaryDirectory() as td:\n"
+                    "    tp=Path(td)\n"
+                    "    batches={'records':[{'section_id':'1','doi':'10.48550/arXiv.2612.11111','title':'Graph RAG Benchmark','abstract':'Multi-hop RAG evaluation.','year':2026,'authors':['Mu T'],'is_preprint':True}]}\n"
+                    "    bp=tp/'b.json'; bp.write_text(json.dumps(batches),encoding='utf-8')\n"
+                    "    m_ai=tp/'m_ai'; pkt_ai=tp/'pkt_ai.md'\n"
+                    "    r1=subprocess.run([sys.executable,'.agents/skills/prisma-s-calibration/scripts/chunked_curator.py','--mode','section-batches','--discipline','computational-ai','--input',str(bp),'--out-master',str(m_ai)],capture_output=True,text=True,check=False)\n"
+                    "    assert r1.returncode==0, r1.stderr\n"
+                    "    rec_ai=json.loads((m_ai/'master_reference_pool.json').read_text())['records'][0]\n"
+                    "    assert rec_ai['evidence_role']=='preprint_primary_eligible' and rec_ai['quality_tier']=='preprint_eligible_cs', rec_ai\n"
+                    "    r2=subprocess.run([sys.executable,'.agents/skills/prisma-s-calibration/scripts/chunked_curator.py','--mode','section-packet','--discipline','computational-ai','--section-id','1','--master-pool',str(m_ai/'master_reference_pool.json'),'--out-packet',str(pkt_ai)],capture_output=True,text=True,check=False)\n"
+                    "    assert r2.returncode==0 and '[arXiv preprint]' in pkt_ai.read_text(), pkt_ai.read_text()\n"
+                    "    draft=tp/'d.md'; draft.write_text('Metrics [NDCG@10 = 0.89, Recall@10 = 0.81] improved (Mu, 2026).\\n',encoding='utf-8')\n"
+                    "    r3=subprocess.run([sys.executable,'.agents/skills/grounded-humanizer-and-linter/scripts/verify_author_year_refs.py','--discipline','computational-ai','--input',str(draft),'--master-pool',str(m_ai/'master_reference_pool.json')],capture_output=True,text=True,check=False)\n"
+                    "    assert r3.returncode==0, (r3.stdout, r3.stderr)\n"
+                    "    rep3=json.loads(r3.stdout); assert rep3['unmatched_count']==0 and rep3['preprints_cited_advisory']==1, rep3\n"
+                    "    r4=subprocess.run([sys.executable,'.agents/skills/grounded-humanizer-and-linter/scripts/verify_author_year_refs.py','--discipline','life-medical','--input',str(draft),'--master-pool',str(m_ai/'master_reference_pool.json')],capture_output=True,text=True,check=False)\n"
+                    "    assert r4.returncode==1 and 'PREPRINT_CITED_POSITIVE' in r4.stdout, (r4.returncode, r4.stdout)\n"
+                    "sys.exit(0)\n"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="v240_multisection_and_screen_hygiene",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys, tempfile\n"
+                    "from pathlib import Path\n"
+                    "with tempfile.TemporaryDirectory() as td:\n"
+                    "    tp=Path(td)\n"
+                    "    rh=subprocess.run([sys.executable,'.agents/skills/prisma-s-calibration/scripts/screen_corpus_funnel.py','--help'],capture_output=True,text=True,check=False)\n"
+                    "    assert rh.returncode==0 and '100% recall calibration.' in ' '.join(rh.stdout.split()), rh.stdout\n"
+                    "    bad_csv=tp/'bad.csv'; bad_csv.write_text('doi,reviewer_a,reviewer_b\\n10.1/x,include,include\\n',encoding='utf-8')\n"
+                    "    rf=subprocess.run([sys.executable,'.agents/skills/prisma-s-calibration/scripts/screen_corpus_funnel.py','--reconcile-adjudication',str(bad_csv),'--out-funnel',str(tp/'f.json')],capture_output=True,text=True,check=False)\n"
+                    "    assert rf.returncode==1 and not Path('prisma_counts.json').exists(), (rf.returncode, rf.stderr)\n"
+                    "    corp={'records':[{'doi':'10.1/a','title':'Cardiovascular outcome semaglutide kidney renal trial','abstract':'Type 2 diabetes cardiovascular and renal kidney outcomes.','year':2025,'authors':['A B']}]}\n"
+                    "    qm={'questions':[\n"
+                    "        {'question_id':'Q1','batch_id':'B01','section_id':'1','evidence_angle':'mechanism','question':'cardiovascular outcome semaglutide trial'},\n"
+                    "        {'question_id':'Q2','batch_id':'B01','section_id':'2','evidence_angle':'comparison','question':'kidney renal outcome diabetes'}\n"
+                    "    ]}\n"
+                    "    cp=tp/'c.json'; qp=tp/'q.json'; sb=tp/'sb.json'\n"
+                    "    cp.write_text(json.dumps(corp),encoding='utf-8'); qp.write_text(json.dumps(qm),encoding='utf-8')\n"
+                    "    r=subprocess.run([sys.executable,'.agents/skills/source-acquisition-and-doi-gate/scripts/fetch_open_metadata.py','--input-records',str(cp),'--from-question-matrix',str(qp),'--out-section-batches',str(sb),'--queue-csv',str(tp/'queue.csv')],capture_output=True,text=True,check=False)\n"
+                    "    assert r.returncode==0, r.stderr\n"
+                    "    sbrecs=json.loads(sb.read_text())['records']\n"
+                    "    secs={x['section_id'] for x in sbrecs}\n"
+                    "    assert {'1','2'}<=secs and all(set(x['matched_sections'])=={'1','2'} for x in sbrecs), sbrecs\n"
+                    "sys.exit(0)\n"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="v240_si_units_tables_and_preflight",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys, tempfile\n"
+                    "from pathlib import Path\n"
+                    "with tempfile.TemporaryDirectory() as td:\n"
+                    "    tp=Path(td)\n"
+                    "    d=tp/'u.md'; d.write_text('# Results\\nMix A: 35.8 MPa at 2400 kg/m3. Mix B: 42.1 N/mm2 at 2350 kg/m³.\\n',encoding='utf-8')\n"
+                    "    r1=subprocess.run([sys.executable,'.agents/skills/grounded-humanizer-and-linter/scripts/reverse_outline_audit.py','--input',str(d),'--strict','--allow-empirical-uncited'],capture_output=True,text=True,check=False)\n"
+                    "    assert r1.returncode==1 and 'stress_mpa' in r1.stdout and 'density' in r1.stdout, r1.stdout\n"
+                    "    figs=tp/'manuscript'/'figures'; tbls=tp/'manuscript'/'tables'\n"
+                    "    figs.mkdir(parents=True); tbls.mkdir(parents=True)\n"
+                    "    (figs/'f1.svg').write_text('<svg/>',encoding='utf-8'); (tbls/'t1.csv').write_text('a,b\\n1,2\\n',encoding='utf-8')\n"
+                    "    r2=subprocess.run([sys.executable,'.agents/skills/external-tool-ingestor/scripts/ingest_strategy_inputs.py','--mode','figures-first','--figures-dir',str(figs),'--out-outline',str(tp/'o.json'),'--out-md',str(tp/'o.md')],capture_output=True,text=True,check=False)\n"
+                    "    assert r2.returncode==0, r2.stderr\n"
+                    "    assert json.loads(r2.stdout)['display_assets_count']==2, r2.stdout\n"
+                    "    pf=tp/'pf.md'; pf.write_text('# Title\\n\\n## Abstract\\nEmpirical test.\\n\\n## Methods\\nControl groups and n = 10 replicates.\\n\\n## Results\\nMean 35 MPa.\\n\\n## Declarations\\nFunding: none. Data availability: repo. AI assistance disclosure: local checks.\\n',encoding='utf-8')\n"
+                    "    r3=subprocess.run([sys.executable,'.agents/skills/publisher-compiler/scripts/preflight_check.py','--input',str(pf),'--profile','elsevier','--article-type','original-research-empirical'],capture_output=True,text=True,check=False)\n"
+                    "    assert 'AI disclosure' not in r3.stdout, r3.stdout\n"
+                    "sys.exit(0)\n"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="v240_route_status_and_mcp_strict",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys, tempfile\n"
+                    "from pathlib import Path\n"
+                    "with tempfile.TemporaryDirectory() as td:\n"
+                    "    tp=Path(td)\n"
+                    "    ri=subprocess.run([sys.executable,'scripts/episteme.py','init','--slug','demo-v240','--base-dir',str(tp),'--article-type','original-research-computational','--discipline','computational-ai','--strategy','figures-first-empirical','--platform','open-local-stack'],capture_output=True,text=True,check=False)\n"
+                    "    assert ri.returncode==0, ri.stderr\n"
+                    "    ws=tp/'demo-v240'\n"
+                    "    rr=subprocess.run([sys.executable,'scripts/episteme.py','route','--workspace',str(ws),'--stage','3','--json'],capture_output=True,text=True,check=False)\n"
+                    "    assert rr.returncode==0, rr.stderr\n"
+                    "    rp=json.loads(rr.stdout); assert rp['workflow_strategy']=='figures-first-empirical' and 'verify-compute' in rp['stage_fallback']['invariant_cli'], rp\n"
+                    "    rs=subprocess.run([sys.executable,'scripts/episteme.py','status','--workspace',str(ws),'--json'],capture_output=True,text=True,check=False)\n"
+                    "    assert rs.returncode==0, rs.stderr\n"
+                    "    sp=json.loads(rs.stdout); assert sp['profile']['workflow_strategy']=='figures-first-empirical' and sp['next_command'], sp\n"
+                    "    reqs=[\n"
+                    "        json.dumps({'jsonrpc':'2.0','id':1,'method':'tools/call','params':{'name':'episteme_verify_compute','arguments':{'raw_outputs':'a','input':'b','bogus_key':'x'}}}),\n"
+                    "        json.dumps({'jsonrpc':'2.0','id':2,'method':'tools/call','params':{'name':'episteme_verify_compute','arguments':{'raw_outputs':'a','input':'b','out_json':'data/raw/blocked.json'}}}),\n"
+                    "        json.dumps({'jsonrpc':'2.0','id':3,'method':'tools/call','params':{'name':'episteme_status','arguments':{'workspace':str(ws),'json':True}}}),\n"
+                    "    ]\n"
+                    "    pm=subprocess.run([sys.executable,'scripts/episteme_mcp.py'],input='\\n'.join(reqs)+'\\n',capture_output=True,text=True,check=False)\n"
+                    "    assert pm.returncode==0, pm.stderr\n"
+                    "    res={json.loads(ln)['id']:json.loads(ln) for ln in pm.stdout.splitlines() if ln.strip()}\n"
+                    "    assert res[1]['error']['code']==-32602 and 'bogus_key' in res[1]['error']['message'], res[1]\n"
+                    "    assert res[2]['result']['isError'] is True and 'IMMUTABLE_PATH_BLOCKED' in res[2]['result']['content'][0]['text'], res[2]\n"
+                    "    assert res[3]['result']['isError'] is False, res[3]\n"
                     "sys.exit(0)\n"
                 ),
             ),

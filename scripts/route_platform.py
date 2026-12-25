@@ -106,7 +106,104 @@ def load_routing(root: Path | None = None) -> dict[str, Any]:
     return parse_platform_routing_yaml(routing_path.read_text(encoding="utf-8"))
 
 
-def build_route_plan(routing: dict[str, Any], platform: str, stage: int | None) -> dict[str, Any]:
+STRATEGY_OVERRIDES: dict[str, dict[int, dict[str, str]]] = {
+    "figures-first-empirical": {
+        1: {
+            "label": "Lock Raw Experimental / Computational Outputs",
+            "primary_route": "Archive raw CSV/JSON/logs immutably under workspace/<slug>/data/raw/ with checksums",
+            "secondary_fallback": "Run scripts/episteme.py status --workspace workspace/<slug> to verify locked artifacts",
+            "open_fallback": "Run targeted comparator harvest via scripts/episteme.py harvest --live --source auto --discipline <profile>",
+            "invariant_cli": "python3 scripts/episteme.py status --workspace workspace/<slug>",
+        },
+        2: {
+            "label": "Lock Figures, Tables & Skeletal Outline (Whitesides Order)",
+            "primary_route": "Generate publication figures/tables under manuscript/figures/ and manuscript/tables/",
+            "secondary_fallback": "Run scripts/episteme.py ingest-strategy --mode figures-first (auto-scans sibling ../tables/)",
+            "open_fallback": "Same local stdlib ingest-strategy pipeline (no 70-question LeapSpace matrix required)",
+            "invariant_cli": "python3 scripts/episteme.py ingest-strategy --mode figures-first --figures-dir workspace/<slug>/manuscript/figures --raw-data-dir workspace/<slug>/data/raw --out-outline workspace/<slug>/discovery/figures_outline.json --out-md workspace/<slug>/handoffs/01_figures-outline.md",
+        },
+        3: {
+            "label": "Targeted Comparator Retrieval & Compute Lock",
+            "primary_route": "Fetch 5-15 real peer-reviewed comparator papers via scripts/episteme.py harvest --live --source auto --discipline <profile>",
+            "secondary_fallback": "Import Zotero/Scopus CSV comparator exports via scripts/episteme.py curate --mode section-batches",
+            "open_fallback": "Use Crossref/arXiv/Europe PMC discipline-aware fallback without a LeapSpace question matrix",
+            "invariant_cli": "python3 scripts/episteme.py verify-compute --raw-outputs workspace/<slug>/data/raw/raw_compute_outputs.json --input workspace/<slug>/manuscript/draft.md",
+        },
+        4: {
+            "label": "Draft Methods -> Results -> Discussion (Display-Anchored)",
+            "primary_route": "Draft Methods/Results/Discussion anchored directly to locked figures, tables, and data/raw/ outputs",
+            "secondary_fallback": "Run scripts/episteme.py verify-compute and reverse-outline --allow-empirical-uncited after each section",
+            "open_fallback": "Draft Introduction & Abstract last using only verified headline values",
+            "invariant_cli": "python3 scripts/episteme.py verify-compute --raw-outputs workspace/<slug>/data/raw/raw_compute_outputs.json --input workspace/<slug>/manuscript/draft.md",
+        },
+        5: {
+            "label": "Verify Comparator Citations, Compute Parity & Unit Hygiene",
+            "primary_route": "Run verify-refs, verify-compute, and reverse-outline --strict --allow-empirical-uncited",
+            "secondary_fallback": "Emit mendeley_binding_checklist.csv for manual Word/Mendeley or Zotero late binding",
+            "open_fallback": "Identical local deterministic stdlib checks",
+            "invariant_cli": "python3 scripts/episteme.py reverse-outline --input workspace/<slug>/manuscript/draft.md --strict --allow-empirical-uncited",
+        },
+        6: {
+            "label": "Track-Specific Preflight & Final Sign-off",
+            "primary_route": "Run preflight with the workspace's exact --article-type (original-research-empirical or original-research-computational)",
+            "secondary_fallback": "Run optional non-blocking disclosure helper via scripts/episteme.py disclosure",
+            "open_fallback": "Run full local deterministic suite via scripts/episteme.py check",
+            "invariant_cli": "python3 scripts/episteme.py preflight --input workspace/<slug>/manuscript/draft.md --profile elsevier --article-type <article_type>",
+        },
+    },
+    "atomic-notes-zettelkasten": {
+        3: {
+            "label": "Ingest Page-Pinned Atomic Markdown Notes",
+            "primary_route": "Ingest Obsidian/Zotero atomic notes via scripts/episteme.py ingest-strategy --mode atomic-notes",
+            "secondary_fallback": "Normalize HTML and disambiguate author-year tags into synthesis/master_reference_pool.json",
+            "open_fallback": "Identical local stdlib pipeline",
+            "invariant_cli": "python3 scripts/episteme.py ingest-strategy --mode atomic-notes --input-dir workspace/<slug>/notes --out-master workspace/<slug>/synthesis --out-sections-dir workspace/<slug>/discovery/sections",
+        },
+    },
+    "manuscript-rescue-revision": {
+        1: {
+            "label": "Non-Destructive Reverse-Outline Structural Audit",
+            "primary_route": "Run scripts/episteme.py reverse-outline --strict against the existing co-authored draft",
+            "secondary_fallback": "Audit redundancy pairs, uncited quantitative paragraphs, and SI unit-convention conflicts",
+            "open_fallback": "Identical local stdlib pipeline",
+            "invariant_cli": "python3 scripts/episteme.py reverse-outline --input workspace/<slug>/manuscript/draft.md --strict",
+        },
+    },
+}
+
+
+def _load_workspace_manifest(raw_ws: str) -> dict[str, str]:
+    p = Path(raw_ws)
+    if not p.is_dir():
+        alt = Path("workspace") / raw_ws
+        p = alt if alt.is_dir() else p
+    mf = p / "manifest.yaml"
+    out: dict[str, str] = {"workspace": p.as_posix().rstrip("/")}
+    if not mf.is_file():
+        raise FileNotFoundError(f"manifest.yaml not found in workspace '{raw_ws}' (checked {mf}).")
+    txt = mf.read_text(encoding="utf-8", errors="replace")
+    for key, pat in (
+        ("slug", r'^\s*id:\s*["\']?([^"\'\n]+)["\']?'),
+        ("platform", r'^\s*primary_platform:\s*["\']?([^"\'\n]+)["\']?'),
+        ("strategy", r'^\s*workflow_strategy:\s*["\']?([^"\'\n]+)["\']?'),
+        ("article_type", r'^\s*article_type:\s*["\']?([^"\'\n]+)["\']?'),
+        ("discipline", r'^\s*discipline_profile:\s*["\']?([^"\'\n]+)["\']?'),
+    ):
+        m = re.search(pat, txt, re.MULTILINE)
+        if m:
+            out[key] = m.group(1).strip()
+    return out
+
+
+def build_route_plan(
+    routing: dict[str, Any],
+    platform: str,
+    stage: int | None,
+    strategy: str = "question-matrix-curated",
+    article_type: str = "",
+    discipline: str = "",
+    workspace_slug: str = "",
+) -> dict[str, Any]:
     platforms = routing["platforms"]
     fallbacks = routing["stage_fallbacks"]
     if platform not in platforms:
@@ -114,27 +211,45 @@ def build_route_plan(routing: dict[str, Any], platform: str, stage: int | None) 
         raise ValueError(f"Unknown platform '{platform}'. Valid profiles: {valid}")
 
     profile = platforms[platform]
+    eff_strategy = strategy.strip() or "question-matrix-curated"
+    eff_art = article_type.strip() or "critical-review"
+    eff_disc = discipline.strip() or "<profile>"
+    eff_slug = workspace_slug.strip() or "<slug>"
+
     stage_payload: dict[str, Any] | None = None
     if stage is not None:
         if stage not in STAGE_KEY_BY_NUM:
             raise ValueError(f"Invalid stage {stage!r}. Must be an integer from 1 to 6.")
         skey = STAGE_KEY_BY_NUM[stage]
-        stage_info = fallbacks.get(skey)
-        if not isinstance(stage_info, dict):
+        stage_info = dict(fallbacks.get(skey) or {})
+        override = (STRATEGY_OVERRIDES.get(eff_strategy) or {}).get(stage)
+        if override:
+            stage_info.update(override)
+        elif not stage_info:
             raise ValueError(f"Missing stage fallback entry '{skey}' in schemas/platform-routing.yaml.")
+        cli_cmd = (
+            str(stage_info.get("invariant_cli", ""))
+            .replace("<slug>", eff_slug)
+            .replace("<profile>", eff_disc)
+            .replace("<article_type>", eff_art)
+            .replace("critical-review", eff_art)
+        )
         stage_payload = {
             "stage": stage,
             "stage_key": skey,
             "label": stage_info.get("label", ""),
-            "primary_route": stage_info.get("primary_route", ""),
-            "secondary_fallback": stage_info.get("secondary_fallback", ""),
-            "open_fallback": stage_info.get("open_fallback", ""),
-            "invariant_cli": stage_info.get("invariant_cli", ""),
+            "primary_route": str(stage_info.get("primary_route", "")).replace("<slug>", eff_slug).replace("<profile>", eff_disc),
+            "secondary_fallback": str(stage_info.get("secondary_fallback", "")).replace("<slug>", eff_slug),
+            "open_fallback": str(stage_info.get("open_fallback", "")).replace("<slug>", eff_slug),
+            "invariant_cli": cli_cmd,
         }
 
     return {
         "schema_version": routing.get("schema_version", ""),
         "platform": platform,
+        "workflow_strategy": eff_strategy,
+        "article_type": eff_art,
+        "discipline": discipline.strip() or None,
         "routing_slots": {
             "skill_surface": profile.get("skill_surface", ""),
             "native_connectors": profile.get("native_connectors", []),
@@ -157,6 +272,7 @@ def render_markdown(plan: dict[str, Any]) -> str:
         "",
         "## 4-Slot Routing Plan",
         f"- **Skill Surface**: `{slots['skill_surface']}`",
+        f"- **Workflow Strategy**: `{plan.get('workflow_strategy', 'question-matrix-curated')}` | **Article Type**: `{plan.get('article_type', 'critical-review')}`",
         f"- **Native Connectors**: {connectors}",
         f"- **Verifier Runtime**: `{slots['verifier_runtime']}`",
         f"- **Context Isolation**: `{slots['context_isolation']}`",
@@ -185,9 +301,13 @@ def render_markdown(plan: dict[str, Any]) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="route_platform.py",
-        description="Resolve multi-platform routing slots and stage fallback chains from schemas/platform-routing.yaml.",
+        description="Resolve strategy-aware multi-platform routing slots and stage fallback chains from schemas/platform-routing.yaml.",
     )
     parser.add_argument("--platform", default="", help="Target platform profile ID.")
+    parser.add_argument("--workspace", default="", help="Optional workspace path or slug (auto-reads manifest.yaml for platform, strategy, article_type, and discipline).")
+    parser.add_argument("--strategy", default="", help="Optional workflow strategy (question-matrix-curated, figures-first-empirical, atomic-notes-zettelkasten, manuscript-rescue-revision).")
+    parser.add_argument("--article-type", default="", help="Optional article type (e.g., systematic-review, original-research-computational).")
+    parser.add_argument("--discipline", default="", help="Optional discipline profile slug.")
     parser.add_argument("--stage", type=int, default=None, help="Optional workflow stage (1..6).")
     parser.add_argument("--json", action="store_true", help="Emit structured JSON output.")
     parser.add_argument("--list", action="store_true", help="List all valid platform profiles.")
@@ -198,18 +318,36 @@ def main(argv: list[str] | None = None) -> int:
         platforms = routing["platforms"]
         if args.list:
             if args.json:
-                print(json.dumps({"platforms": sorted(platforms.keys()), "stages": list(STAGE_KEY_BY_NUM.keys())}, indent=2))
+                print(json.dumps({"platforms": sorted(platforms.keys()), "stages": list(STAGE_KEY_BY_NUM.keys()), "strategies": sorted({"question-matrix-curated", *STRATEGY_OVERRIDES.keys()})}, indent=2))
             else:
                 for name in sorted(platforms.keys()):
                     print(f"- {name} ({platforms[name].get('skill_surface', '')})")
             return 0
 
-        if not args.platform.strip():
+        ws_meta: dict[str, str] = {}
+        if args.workspace.strip():
+            ws_meta = _load_workspace_manifest(args.workspace.strip())
+
+        eff_platform = args.platform.strip() or ws_meta.get("platform", "")
+        if not eff_platform:
             valid = ", ".join(sorted(platforms.keys()))
-            print(f"ERROR: --platform is required (or pass --list). Valid profiles: {valid}", file=sys.stderr)
+            print(f"ERROR: --platform or --workspace is required (or pass --list). Valid profiles: {valid}", file=sys.stderr)
             return 1
 
-        plan = build_route_plan(routing, args.platform.strip(), args.stage)
+        eff_strategy = args.strategy.strip() or ws_meta.get("strategy", "question-matrix-curated")
+        eff_art = args.article_type.strip() or ws_meta.get("article_type", "")
+        eff_disc = args.discipline.strip() or ws_meta.get("discipline", "")
+        eff_slug = ws_meta.get("slug", "")
+
+        plan = build_route_plan(
+            routing,
+            eff_platform,
+            args.stage,
+            strategy=eff_strategy,
+            article_type=eff_art,
+            discipline=eff_disc,
+            workspace_slug=eff_slug,
+        )
     except Exception as exc:  # noqa: BLE001
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

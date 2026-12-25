@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 SERVER_NAME = "episteme-rd"
-SERVER_VERSION = "2.3.1"
+SERVER_VERSION = "2.4.0"
 DEFAULT_PROTOCOL_VERSION = "2025-03-26"
 SUBPROCESS_TIMEOUT_SEC = 120
 
@@ -279,12 +279,14 @@ TOOL_SPECS: list[dict[str, Any]] = [
                 "raw_outputs": {"type": "string", "description": "Locked raw JSON/CSV path."},
                 "input": {"type": "string", "description": "Draft Markdown/QMD path."},
                 "tolerance": {"type": "number", "description": "Absolute floating-point tolerance."},
+                "out_json": {"type": "string", "description": "Optional JSON report output path."},
             }
         ),
         "flag_map": {
             "raw_outputs": "--raw-outputs",
             "input": "--input",
             "tolerance": "--tolerance",
+            "out_json": "--out-json",
         },
     },
     {
@@ -346,6 +348,18 @@ TOOL_SPECS: list[dict[str, Any]] = [
         "inputSchema": _base_schema(),
         "flag_map": {},
     },
+    {
+        "name": "episteme_status",
+        "subcommand": "status",
+        "description": "Inspect workspace profile, completed vs. missing stage artifacts, active HCP gate, and exact next command.",
+        "inputSchema": _base_schema(
+            {
+                "workspace": {"type": "string", "description": "Workspace path or slug under workspace/."},
+                "json": {"type": "boolean", "description": "Emit structured JSON output."},
+            }
+        ),
+        "flag_map": {"workspace": "--workspace", "json": "--json"},
+    },
 ]
 
 TOOL_BY_NAME: dict[str, dict[str, Any]] = {spec["name"]: spec for spec in TOOL_SPECS}
@@ -393,8 +407,15 @@ def check_immutable_args(argv: list[str], root: Path) -> str | None:
 
 
 def build_subcommand_argv(spec: dict[str, Any], arguments: dict[str, Any]) -> list[str]:
-    argv: list[str] = []
     flag_map: dict[str, str] = spec.get("flag_map") or {}
+    allowed_keys = set(flag_map.keys()) | {"args"}
+    unknown = sorted(k for k in arguments if k not in allowed_keys)
+    if unknown:
+        raise ValueError(
+            f"Unknown argument key(s) for '{spec['name']}': {', '.join(unknown)}. "
+            f"Allowed keys: {', '.join(sorted(allowed_keys))}."
+        )
+    argv: list[str] = []
     for key, flag in flag_map.items():
         if key not in arguments or arguments[key] is None:
             continue

@@ -24,12 +24,12 @@ _LATIN_WORD = r"A-Za-zÀ-ÖØ-öø-ÿĀ-ɏḀ-ỿ"
 _PARTICLE = r"(?:(?:de\s+la|van\s+der|van\s+den|de|da|del|della|der|des|di|du|la|le|dos|das|van|von|bin|ibn|al|el)\s+)"
 _SURNAME = rf"(?:{_PARTICLE})?[{_LATIN_UPPER}][{_LATIN_WORD}'-]+(?:\s+(?:{_PARTICLE}[{_LATIN_UPPER}][{_LATIN_WORD}'-]+|[{_LATIN_UPPER}][{_LATIN_WORD}'-]+))*"
 CITATION_RE = re.compile(
-    r"\[[^\]]*@[A-Za-z0-9_.:-]+[^\]]*\]"
+    r"\[@[A-Za-z][A-Za-z0-9_.:-]*(?:;\s*@[A-Za-z][A-Za-z0-9_.:-]*)*\]"
     rf"|\({_SURNAME}(?:\s+(?:et\s+al\.|(?:&|and)\s+{_SURNAME}))?,?\s+(?:19|20)\d{{2}}[a-z]?(?:;\s*[^()]+)?\)"
     rf"|(?<!\w){_SURNAME}(?:\s+(?:et\s+al\.|(?:&|and)\s+{_SURNAME}))?\s+\((?:19|20)\d{{2}}[a-z]?\)"
 )
 QUANT_CLAIM_RE = re.compile(
-    r"(?:\d+(?:\.\d+)?\s*%|\bp\s*[<=>]\s*0?\.\d+|\b\d+(?:\.\d+)?\s*(?:nm|mg|μg|ug|kg|mL|L)\b|\bDT50\b|±)",
+    r"(?:\d+(?:\.\d+)?\s*%|\bp\s*[<=>]\s*0?\.\d+|\b\d+(?:\.\d+)?\s*(?:nm|mg|μg|ug|kg|mL|L|MPa|GPa|kPa)\b|\bDT50\b|±)",
     re.IGNORECASE,
 )
 EXEMPT_HEADING_RE = re.compile(r"\b(abstract|methods?|materials?\s+and\s+methods?|methodology|experimental\s+section)\b", re.IGNORECASE)
@@ -50,6 +50,17 @@ UNIT_CONFLICT_GROUPS: dict[str, tuple[tuple[str, re.Pattern[str]], ...]] = {
         ("°C", re.compile(r"\d\s*°\s*C\b")),
         ("bare C", re.compile(r"\d\s+C\b(?!\w)")),
         ("degC", re.compile(r"\bdegC\b", re.IGNORECASE)),
+    ),
+    "stress_mpa": (
+        ("MPa", re.compile(r"\bMPa\b")),
+        ("N/mm2", re.compile(r"\bN/mm2\b")),
+        ("N/mm²", re.compile(r"\bN/mm²")),
+        ("N mm^-2", re.compile(r"\bN\s*mm\s*\^?-2")),
+    ),
+    "density": (
+        ("kg/m3", re.compile(r"\bkg/m3\b")),
+        ("kg/m³", re.compile(r"\bkg/m³")),
+        ("kg m^-3", re.compile(r"\bkg\s*m\s*\^?-3")),
     ),
 }
 

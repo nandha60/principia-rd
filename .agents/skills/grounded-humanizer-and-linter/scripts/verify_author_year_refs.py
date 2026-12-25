@@ -14,9 +14,9 @@ from typing import Any
 DOI_PREFIX_RE = re.compile(r"^(?:https?://(?:dx\.)?doi\.org/|doi:)", re.IGNORECASE)
 DOI_FORMAT_RE = re.compile(r"^10\.\d{4,9}/[-._;()/:A-Z0-9]+$", re.IGNORECASE)
 
-# Matches [@key1; @key2]
-PANDOC_BLOCK_RE = re.compile(r"\[([^\]]*@[A-Za-z0-9_.:-]+[^\]]*)\]")
-PANDOC_KEY_RE = re.compile(r"@([A-Za-z0-9_.:-]+)")
+# Matches [@key1; @key2] (requires leading letter so NDCG@10 / Recall@10 / emails never match)
+PANDOC_BLOCK_RE = re.compile(r"\[(@[A-Za-z][A-Za-z0-9_.:-]*(?:\s*;\s*@[A-Za-z][A-Za-z0-9_.:-]*)*)\]")
+PANDOC_KEY_RE = re.compile(r"(?<![A-Za-z0-9_])@([A-Za-z][A-Za-z0-9_.:-]*)")
 
 # Unicode Latin letters covering ASCII, Latin-1, Extended-A/B (e.g., Güneşdoğdu, Abacı), and Extended Additional
 LATIN_UPPER = r"A-ZÀ-ÖØ-ÞĀ-İŒ-ŜŠ-ŬŮ-ŶŸ-ŹŻŽ"
@@ -257,6 +257,8 @@ def verify_citations(
     text: str,
     pool_records: list[dict[str, Any]],
     allow_no_doi: bool = False,
+    discipline: str = "",
+    allow_preprints: bool = False,
 ) -> tuple[dict[str, Any], list[dict[str, Any]], list[str]]:
     by_key: dict[str, dict[str, Any]] = {}
     by_tag_norm: dict[str, dict[str, Any]] = {}
@@ -288,6 +290,7 @@ def verify_citations(
     unmatched: list[str] = []
     blocked_hits: list[str] = []
     preprint_hits: list[str] = []
+    preprint_advisory: list[str] = []
     opposite_hits: list[str] = []
     no_doi_hits: list[str] = []
 
@@ -321,10 +324,18 @@ def verify_citations(
             errors.append(f"BLOCKED_SOURCE: {cit['raw']} maps to {bad_reason} record (doi='{doi}').")
 
         if _is_preprint_source(rec, doi) and not EXCLUSION_CONTEXT_RE.search(cit["context"]):
-            preprint_hits.append(cit["raw"])
-            errors.append(
-                f"PREPRINT_CITED_POSITIVE: {cit['raw']} maps to preprint record (doi='{doi}') and cannot be cited as primary efficacy evidence."
+            is_cs_arxiv = doi.startswith("10.48550/arxiv") and (
+                allow_preprints or discipline.strip().lower() in {"computational-ai", "computer-science"}
             )
+            if is_cs_arxiv or (allow_preprints and not discipline.strip()):
+                preprint_advisory.append(cit["raw"])
+            elif allow_preprints:
+                preprint_advisory.append(cit["raw"])
+            else:
+                preprint_hits.append(cit["raw"])
+                errors.append(
+                    f"PREPRINT_CITED_POSITIVE: {cit['raw']} maps to preprint record (doi='{doi}') and cannot be cited as primary efficacy evidence."
+                )
 
         eb = str(rec.get("evidence_boundary") or "").strip().lower()
         if eb == "opposite_question_exclude":
@@ -365,12 +376,31 @@ def verify_citations(
         "missing_doi_count": len(no_doi_hits),
         "blocked_source_count": len(blocked_hits),
         "preprint_violations": len(preprint_hits),
+        "preprints_cited_advisory": len(preprint_advisory),
         "opposite_question_violations": len(opposite_hits),
+        "discipline": discipline,
         "allow_no_doi": allow_no_doi,
+        "allow_preprints": allow_preprints,
         "verdict": "PASS" if not errors else "FAIL",
         "errors": errors,
     }
     return report, matched_checklist, errors
+
+
+def _detect_discipline_from_manifest(*paths: Path) -> str:
+    for start in paths:
+        cur = start.resolve().parent if start.is_file() or not start.is_dir() else start.resolve()
+        for _ in range(4):
+            mf = cur / "manifest.yaml"
+            if mf.is_file():
+                txt = mf.read_text(encoding="utf-8", errors="replace")
+                m = re.search(r'^\s*discipline_profile:\s*["\']?([A-Za-z0-9_-]+)["\']?', txt, re.MULTILINE)
+                if m:
+                    return m.group(1).strip().lower()
+            if cur.parent == cur:
+                break
+            cur = cur.parent
+    return ""
 
 
 def write_mendeley_csv(out_csv: Path, rows: list[dict[str, Any]]) -> None:
@@ -402,6 +432,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--input", required=True, type=Path, help="Drafted Markdown/QMD file.")
     parser.add_argument("--master-pool", required=True, type=Path, help="Master reference pool CSV/JSON/JSONL.")
+    parser.add_argument("--discipline", default="", help="Optional discipline profile slug (auto-detected from nearby manifest.yaml when omitted).")
+    parser.add_argument("--allow-preprints", action="store_true", help="Allow citing preprints as advisory evidence (default: CS/AI arXiv only).")
     parser.add_argument("--allow-no-doi", action="store_true", help="Allow matched pool records without a valid DOI.")
     parser.add_argument("--out-mendeley-csv", type=Path, default=None, help="Output path for mendeley_binding_checklist.csv.")
     parser.add_argument("--out-json", type=Path, default=None, help="Optional JSON report path.")
@@ -412,7 +444,14 @@ def main(argv: list[str] | None = None) -> int:
             raise FileNotFoundError(f"Manuscript file not found: {args.input}")
         text = args.input.read_text(encoding="utf-8")
         pool = load_master_pool(args.master_pool)
-        report, checklist, errors = verify_citations(text, pool, allow_no_doi=args.allow_no_doi)
+        eff_disc = args.discipline.strip().lower() or _detect_discipline_from_manifest(args.input, args.master_pool)
+        report, checklist, errors = verify_citations(
+            text,
+            pool,
+            allow_no_doi=args.allow_no_doi,
+            discipline=eff_disc,
+            allow_preprints=args.allow_preprints,
+        )
     except Exception as exc:  # noqa: BLE001
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

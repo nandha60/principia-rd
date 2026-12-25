@@ -251,7 +251,16 @@ def reconcile_adjudication(
         raise FileNotFoundError(f"Base screening funnel JSON not found: {funnel_path}")
 
     with adjudicated_csv.open("r", encoding="utf-8-sig", newline="") as fh:
-        rows = list(csv.DictReader(fh))
+        reader = csv.DictReader(fh)
+        fieldnames = [str(c).strip() for c in (reader.fieldnames or [])]
+        rows = list(reader)
+
+    required_cols = {"reviewer_a_decision", "reviewer_b_decision", "author_final_decision"}
+    if rows and not (required_cols & set(fieldnames)):
+        raise ValueError(
+            f"Adjudication CSV {adjudicated_csv} is missing required decision columns "
+            f"{sorted(required_cols)}; observed headers={fieldnames}."
+        )
 
     if funnel_path is not None:
         funnel = json.loads(funnel_path.read_text(encoding="utf-8"))
@@ -962,7 +971,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seeds", type=Path, default=None, help="Optional JSON file with seed_dois / seed_concepts.")
     parser.add_argument("--seed-dois", default="", help="Comma-separated positive seed DOIs.")
     parser.add_argument("--seed-concepts", default="", help="Comma-separated positive seed concepts.")
-    parser.add_argument("--gold-seeds", default="", help="Comma-separated DOIs or JSON/TXT path for 100% recall calibration.")
+    parser.add_argument("--gold-seeds", default="", help="Comma-separated DOIs or JSON/TXT path for 100%% recall calibration.")
     parser.add_argument("--negative-terms", default="", help="Comma-separated negative exclusion terms.")
     parser.add_argument("--target-fit-min", type=int, default=None, help="Optional SAFE minimum target included pool.")
     parser.add_argument("--target-fit-max", type=int, default=None, help="Optional SAFE maximum target included pool.")
@@ -972,8 +981,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out-adjudication-csv", type=Path, default=None, help="Optional output CSV for gray-zone adjudication queue (e.g., discovery/05_adjudication_queue.csv).")
     parser.add_argument("--safe-patience", type=int, default=25, help="Consecutive irrelevant threshold for SAFE stop flag (default: 25).")
     parser.add_argument("--out-funnel", type=Path, default=Path("screening_funnel.json"), help="Output path for screening/triage JSON.")
-    parser.add_argument("--out-prisma", type=Path, default=Path("prisma_counts.json"), help="Output path for prisma_counts.json.")
+    parser.add_argument("--out-prisma", type=Path, default=None, help="Output path for prisma_counts.json (defaults next to --out-funnel, never repo root unless --out-funnel is there).")
     args = parser.parse_args(argv)
+    if args.out_prisma is None:
+        args.out_prisma = args.out_funnel.parent / "prisma_counts.json"
 
     if args.verify_prisma is not None:
         if not args.verify_prisma.is_file():
