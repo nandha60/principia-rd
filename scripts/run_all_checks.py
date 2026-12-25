@@ -1301,6 +1301,81 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
             expected_exit=0,
         ),
         CheckSpec(
+            name="route --list (v2.2.0-a)",
+            cmd=(sys.executable, "scripts/principia.py", "route", "--list"),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="route gemini stage 3 --json",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys; "
+                    "r=subprocess.run([sys.executable,'scripts/principia.py','route',"
+                    "'--platform','gemini-web-antigravity','--stage','3','--json'],capture_output=True,text=True); "
+                    "assert r.returncode==0, r.stderr; "
+                    "d=json.loads(r.stdout); "
+                    "assert d['platform']=='gemini-web-antigravity'; "
+                    "assert d['routing_slots']['skill_surface']=='gemini_skills_zip_or_cli'; "
+                    "assert d['script_sandbox_network'] is False; "
+                    "assert d['stage_fallback']['stage']==3 and d['stage_fallback']['stage_key']=='stage_3_collection'; "
+                    "assert 'principia.py' in d['stage_fallback']['invariant_cli']; "
+                    "sys.exit(0)"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="route chatgpt stage 1",
+            cmd=(
+                sys.executable,
+                "scripts/principia.py",
+                "route",
+                "--platform",
+                "chatgpt-project-plugins",
+                "--stage",
+                "1",
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="route invalid-app (exit 1)",
+            cmd=(
+                sys.executable,
+                "scripts/principia.py",
+                "route",
+                "--platform",
+                "invalid-app",
+            ),
+            expected_exit=1,
+        ),
+        CheckSpec(
+            name="init --platform relay smoke",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import shutil, subprocess, sys; from pathlib import Path; "
+                    "base=Path('/tmp/principia_v220a_smoke'); "
+                    "shutil.rmtree(base, ignore_errors=True); "
+                    "r=subprocess.run([sys.executable,'scripts/principia.py','init',"
+                    "'--slug','v220a-smoke','--base-dir',str(base),"
+                    "'--platform','claude-cowork-code','--force'],capture_output=True,text=True); "
+                    "assert r.returncode==0, r.stderr; "
+                    "ws=base/'v220a-smoke'; "
+                    "manifest=(ws/'manifest.yaml').read_text(); "
+                    "resume=(ws/'state/ACTIVE_RESUME.md').read_text(); "
+                    "assert 'primary_platform: \"claude-cowork-code\"' in manifest, manifest; "
+                    "assert 'allow_cross_app_relay: true' in manifest, manifest; "
+                    "assert '## Platform Relay State' in resume and 'discovery/packets/' in resume, resume; "
+                    "shutil.rmtree(base); "
+                    "sys.exit(0)"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
             name="build_platform_bundles",
             cmd=(sys.executable, "scripts/build_platform_bundles.py"),
             expected_exit=0,

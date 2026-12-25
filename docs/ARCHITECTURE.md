@@ -18,14 +18,16 @@ principia-rd/
 ├── schemas/
 │   ├── skill-routing.yaml              # 4-layer / 5-stage DAG mapping all 15 canonical skills + scripts
 │   ├── workflow-strategies.yaml        # 4 author strategies converging into the Scientific Truth Core
+│   ├── platform-routing.yaml           # 5 multi-platform relay profiles + 6 stage fallback chains
 │   ├── manifest.template.yaml          # Workspace metadata + acquisition_policy
 │   ├── protocol-spec.schema.json       # Author-approved idea, article_type, subtype, scale bounds
 │   ├── evidence-boundary.schema.json   # 3-way epistemic boundary, writability verdict & control checks
 │   ├── evidence-ledger.schema.json     # Canonical record schema
 │   └── nano-handoff.schema.json        # Optional cross-agent / CI handoff envelope
 ├── scripts/
-│   ├── principia.py                    # Unified single-entrypoint CLI facade (16 subcommands)
-│   ├── init_workspace.py               # Provisions canonical workspace/<slug>/ tree + strategy + SHA
+│   ├── principia.py                    # Unified single-entrypoint CLI facade (17 subcommands)
+│   ├── route_platform.py               # Multi-platform routing & stage fallback resolver (`route`)
+│   ├── init_workspace.py               # Provisions canonical workspace/<slug>/ tree + strategy/platform + SHA
 │   ├── validate_kernel.py              # Immutability + schema + script-existence + portability guard
 │   ├── corpus_search.py                # Local SQLite FTS5/BM25 passage search
 │   ├── validate_handoff.py             # Nano-handoff envelope verifier

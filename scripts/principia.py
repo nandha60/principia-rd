@@ -89,6 +89,11 @@ SUBCOMMANDS: dict[str, tuple[str, tuple[str, ...], str]] = {
         (),
         "Run the complete deterministic regression check suite",
     ),
+    "route": (
+        "scripts/route_platform.py",
+        (),
+        "Resolve multi-platform routing slots and stage fallback chains",
+    ),
 }
 
 

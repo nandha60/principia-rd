@@ -106,6 +106,25 @@ def load_known_strategies(root: Path) -> set[str]:
     return known or {"question-matrix-curated"}
 
 
+def load_known_platforms(root: Path) -> set[str]:
+    plat_path = root / "schemas/platform-routing.yaml"
+    if not plat_path.is_file():
+        return {"hybrid-relay"}
+    known: set[str] = set()
+    in_platforms = False
+    for line in plat_path.read_text(encoding="utf-8").splitlines():
+        if line.strip() == "platforms:":
+            in_platforms = True
+            continue
+        if in_platforms:
+            if line and not line.startswith(" "):
+                break
+            m = re.match(r"^  ([a-z0-9-]+):\s*$", line)
+            if m:
+                known.add(m.group(1))
+    return known or {"hybrid-relay"}
+
+
 def resolve_discipline_profile(root: Path, raw_discipline: str) -> tuple[str, bool]:
     slug = raw_discipline.strip().lower()
     known = load_known_discipline_profiles(root)
@@ -126,6 +145,7 @@ def render_manifest(
     created_at: str,
     kernel_sha: str,
     workflow_strategy: str = "question-matrix-curated",
+    primary_platform: str = "hybrid-relay",
 ) -> str:
     text = template_text
     text = re.sub(
@@ -161,6 +181,8 @@ def render_manifest(
         f'  project_id: "{slug}"\n'
         f'  repo_commit_sha: "{kernel_sha}"\n'
         f'  workflow_strategy: "{workflow_strategy}"\n'
+        f'  primary_platform: "{primary_platform}"\n'
+        f'  allow_cross_app_relay: true\n'
         f'  article_type: "{article_type}"\n'
         f'  discipline: "{discipline}"\n'
         f'  discipline_profile: "{discipline_profile}"\n'
@@ -184,6 +206,7 @@ def provision_workspace(
     git_branch: str | None,
     force: bool,
     workflow_strategy: str = "question-matrix-curated",
+    primary_platform: str = "hybrid-relay",
 ) -> Path:
     if not SLUG_RE.match(slug):
         raise ValueError(
@@ -195,6 +218,13 @@ def provision_workspace(
     if norm_strategy not in known_strategies:
         raise ValueError(
             f"Unknown workflow strategy {workflow_strategy!r}. Valid options: {sorted(known_strategies)}."
+        )
+
+    known_platforms = load_known_platforms(root)
+    norm_platform = primary_platform.strip().lower()
+    if norm_platform not in known_platforms:
+        raise ValueError(
+            f"Unknown platform profile {primary_platform!r}. Valid options: {sorted(known_platforms)}."
         )
 
     manifest_tpl = root / "schemas/manifest.template.yaml"
@@ -231,6 +261,7 @@ def provision_workspace(
         created_at=now_iso,
         kernel_sha=repo_commit_sha,
         workflow_strategy=norm_strategy,
+        primary_platform=norm_platform,
     )
     (target_dir / "manifest.yaml").write_text(manifest_content, encoding="utf-8")
     (target_dir / "connectors.yaml").write_text(
@@ -270,16 +301,21 @@ def provision_workspace(
         encoding="utf-8",
     )
     (target_dir / "state/handoff_queue.jsonl").write_text("", encoding="utf-8")
-    (target_dir / "memory/working/ACTIVE_RESUME.md").write_text(
+    active_resume_text = (
         f"# ACTIVE_RESUME — {slug}\n\n"
         f"- **Project ID**: `{slug}`\n"
         f"- **Repo Commit SHA**: `{repo_commit_sha}`\n"
         f"- **Workflow Strategy**: `{norm_strategy}`\n"
         f"- **Article Type**: `{article_type}`\n"
         f"- **Discipline**: `{discipline}` (profile: `{discipline_profile}`)\n"
-        f"- **Initialized (UTC)**: `{now_iso}`\n",
-        encoding="utf-8",
+        f"- **Initialized (UTC)**: `{now_iso}`\n\n"
+        "## Platform Relay State\n"
+        f"- `primary_platform`: `{norm_platform}`\n"
+        "- `allow_cross_app_relay`: `true`\n"
+        "- `canonical_packet_path`: `discovery/packets/`\n"
     )
+    (target_dir / "state/ACTIVE_RESUME.md").write_text(active_resume_text, encoding="utf-8")
+    (target_dir / "memory/working/ACTIVE_RESUME.md").write_text(active_resume_text, encoding="utf-8")
 
     if git_branch is not None:
         branch_name = git_branch if git_branch else f"sprint/{slug}"
@@ -327,6 +363,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Author workflow strategy from schemas/workflow-strategies.yaml (default: question-matrix-curated).",
     )
     parser.add_argument(
+        "--platform",
+        default="hybrid-relay",
+        help="Primary platform profile from schemas/platform-routing.yaml (default: hybrid-relay).",
+    )
+    parser.add_argument(
         "--git-branch",
         nargs="?",
         const="",
@@ -350,6 +391,7 @@ def main(argv: list[str] | None = None) -> int:
             git_branch=args.git_branch,
             force=args.force,
             workflow_strategy=args.strategy,
+            primary_platform=args.platform,
         )
     except FileExistsError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)

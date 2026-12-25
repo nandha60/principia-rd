@@ -1,0 +1,114 @@
+# Principia R&D Multi-Platform Orchestration & Cross-App Stage Relay (v2.2.0-a)
+# Pure YAML subset parsed strictly via Python 3.10+ stdlib (no PyYAML required).
+schema_version: "0.1.0"
+
+platforms:
+  gemini-web-antigravity:
+    skill_surface: "gemini_skills_zip_or_cli"
+    native_connectors:
+      - "google_drive"
+      - "google_docs"
+      - "google_sheets"
+      - "deep_research_plain_chat"
+    verifier_runtime: "local_cli_antigravity"
+    context_isolation: "fresh_chat_per_section_packet"
+    script_sandbox_network: false
+    notes: "Use <40-file shards from dist/gemini-app-bundles/ for Gemini web uploads; run deterministic gates locally via scripts/principia.py."
+
+  chatgpt-project-plugins:
+    skill_surface: "chatgpt_plugins_skills_and_codex"
+    native_connectors:
+      - "consensus"
+      - "elicit"
+      - "scispace"
+      - "undermind"
+      - "google_drive"
+      - "github"
+      - "deep_research"
+    verifier_runtime: "python_ada_or_local_cli_or_mcp"
+    context_isolation: "project_scoped_chat_per_section_packet"
+    script_sandbox_network: false
+    notes: "Use native search/synthesis plugins for discovery, export results into data/raw/ or discovery/, and verify locally or via Codex/ADA."
+
+  claude-cowork-code:
+    skill_surface: "claude_skills_and_claude_code"
+    native_connectors:
+      - "local_stdio_mcp"
+      - "zotero_mcp"
+      - "pubmed_mcp"
+      - "filesystem"
+    verifier_runtime: "direct_local_cli_or_mcp"
+    context_isolation: "stateless_subtask_per_section_packet"
+    script_sandbox_network: true
+    notes: "Use hooks.json immutable-path guard and read-only Review Board allowed-tools profiles; run local CLI checks directly."
+
+  open-local-stack:
+    skill_surface: "agents_md_and_local_skills"
+    native_connectors:
+      - "local_filesystem"
+      - "open_apis_via_principia_cli"
+      - "local_stdio_mcp"
+    verifier_runtime: "local_cli_100pct_offline_capable"
+    context_isolation: "fresh_session_per_section_packet"
+    script_sandbox_network: true
+    notes: "Works with DeepSeek, Ollama, Cursor, Aider, and OpenClaw using AGENTS.md, SKILL.md, and offline-capable stdlib scripts."
+
+  hybrid-relay:
+    skill_surface: "cross_app_file_handoff"
+    native_connectors:
+      - "active_resume_handoff"
+      - "section_packets"
+      - "local_principia_cli"
+    verifier_runtime: "local_cli_or_mcp_invariant"
+    context_isolation: "isolated_packet_across_any_llm"
+    script_sandbox_network: true
+    notes: "Default relay profile: move cleanly between Gemini, ChatGPT, Claude, and local models via state/ACTIVE_RESUME.md and discovery/packets/."
+
+stage_fallbacks:
+  stage_1_landscape:
+    stage_number: 1
+    label: "Theme & 70-100 Paper Landscape"
+    primary_route: "Native discovery connector (Deep Research / Consensus / Elicit / PubMed MCP)"
+    secondary_fallback: "Institutional LeapSpace or Scopus/WoS export placed in data/raw/"
+    open_fallback: "Free OpenAlex / Europe PMC harvest via scripts/principia.py harvest"
+    invariant_cli: "python3 scripts/principia.py ideate --input discovery/02_corpus_unified.jsonl --out-json discovery/03_landscape_ideation.json"
+
+  stage_2_boundary:
+    stage_number: 2
+    label: "Writability Gate & 3-Way Evidence Boundary"
+    primary_route: "Author decision in primary chat/app locking schemas/evidence-boundary.schema.json"
+    secondary_fallback: "LeapSpace / Scopus review-saturation check recorded into evidence_boundary.json"
+    open_fallback: "Local protocol lock via scripts/principia.py init and manual evidence_boundary.json"
+    invariant_cli: "python3 scripts/principia.py validate"
+
+  stage_3_collection:
+    stage_number: 3
+    label: "Unique Question Matrix / Chunked Scopus + DOI Audit"
+    primary_route: "Native connector batch queries (<=500-char questions for LeapSpace / plugin search)"
+    secondary_fallback: "Scopus/WoS CSV export streamed in 100-200 row chunks into discovery/"
+    open_fallback: "Free OpenAlex / Europe PMC question-batch runner via scripts/principia.py harvest --from-question-matrix"
+    invariant_cli: "python3 scripts/principia.py questions --outline outline.json --max-chars 500 --out-json discovery/01_question_matrix.json"
+
+  stage_4_curation:
+    stage_number: 4
+    label: "Isolated Section Curation & Drafting Packets"
+    primary_route: "Section-batch table import from native connector or spreadsheet export"
+    secondary_fallback: "Scopus/LeapSpace exported CSV/JSONL curated via chunked_curator.py"
+    open_fallback: "Open-API section_batches.json curated locally into master_reference_pool.json/.csv"
+    invariant_cli: "python3 scripts/principia.py packet --section-id 3.1 --master-pool synthesis/master_reference_pool.json --out-packet discovery/packets/packet_3.1.md"
+
+  stage_5_drafting:
+    stage_number: 5
+    label: "Isolated Section Drafting & Live Output Check"
+    primary_route: "Stateless fresh chat/subtask per discovery/packets/packet_<id>.md"
+    secondary_fallback: "Relay packet across another LLM via state/ACTIVE_RESUME.md when hitting quota"
+    open_fallback: "Local model (Ollama/Aider/Cursor) drafting from the identical packet + local checks"
+    invariant_cli: "python3 scripts/principia.py verify-refs --input manuscript/section_3.1.md --master-pool synthesis/master_reference_pool.json --out-mendeley-csv references/mendeley_binding_checklist.csv"
+
+  stage_6_audit:
+    stage_number: 6
+    label: "Two-Tier Audit & Manual Mendeley/Zotero Handoff"
+    primary_route: "Cross-model read-only Review Board + manual Word/Mendeley or LaTeX/Zotero binding"
+    secondary_fallback: "Non-destructive reverse-outline audit for co-authored or revised drafts"
+    open_fallback: "Full local deterministic suite via scripts/principia.py preflight and check"
+    invariant_cli: "python3 scripts/principia.py preflight --input manuscript/manuscript.qmd --profile elsevier --bib references/library.bib"

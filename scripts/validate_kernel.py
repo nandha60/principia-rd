@@ -36,6 +36,7 @@ REQUIRED_FILES = (
     "schemas/connectors.template.yaml",
     "schemas/evidence-ledger.schema.json",
     "schemas/skill-routing.yaml",
+    "schemas/platform-routing.yaml",
     "scripts/validate_kernel.py",
 )
 
@@ -182,6 +183,9 @@ def validate_kernel(root: Path) -> list[str]:
 
     # 8. Validate schemas/skill-routing.yaml against disk skills & stage/tier/disjoint invariants
     _validate_skill_routing(root, errors)
+
+    # 9. Validate schemas/platform-routing.yaml (no tabs, 5 required platforms, 6 stage fallbacks)
+    _validate_platform_routing(root, errors)
 
     return errors
 
@@ -464,6 +468,63 @@ def _validate_skill_routing(root: Path, errors: list[str]) -> None:
                 errors.append(
                     f"scripts/principia.py references missing script '{script_rel}'"
                 )
+
+
+REQUIRED_PLATFORMS = (
+    "gemini-web-antigravity",
+    "chatgpt-project-plugins",
+    "claude-cowork-code",
+    "open-local-stack",
+    "hybrid-relay",
+)
+REQUIRED_STAGE_FALLBACKS = (
+    "stage_1_landscape",
+    "stage_2_boundary",
+    "stage_3_collection",
+    "stage_4_curation",
+    "stage_5_drafting",
+    "stage_6_audit",
+)
+
+
+def _validate_platform_routing(root: Path, errors: list[str]) -> None:
+    plat_path = root / "schemas" / "platform-routing.yaml"
+    if not plat_path.is_file():
+        return
+    text = plat_path.read_text(encoding="utf-8")
+    if "\t" in text:
+        errors.append("schemas/platform-routing.yaml must not contain tab characters")
+
+    section: str | None = None
+    found_platforms: set[str] = set()
+    found_stages: set[str] = set()
+    for idx, raw_line in enumerate(text.splitlines(), start=1):
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if not raw_line.startswith(" "):
+            if raw_line.startswith("platforms:"):
+                section = "platforms"
+            elif raw_line.startswith("stage_fallbacks:"):
+                section = "stage_fallbacks"
+            else:
+                section = None
+            continue
+        if raw_line.startswith(" ") and not raw_line.startswith("      ") and stripped.count('"') % 2 == 1:
+            errors.append(f"schemas/platform-routing.yaml line {idx}: unmatched double quote")
+        m_entry = re.match(r"^  ([a-z0-9_-]+):\s*$", raw_line)
+        if m_entry:
+            if section == "platforms":
+                found_platforms.add(m_entry.group(1))
+            elif section == "stage_fallbacks":
+                found_stages.add(m_entry.group(1))
+
+    for prof in REQUIRED_PLATFORMS:
+        if prof not in found_platforms:
+            errors.append(f"schemas/platform-routing.yaml missing required platform profile '{prof}'")
+    for skey in REQUIRED_STAGE_FALLBACKS:
+        if skey not in found_stages:
+            errors.append(f"schemas/platform-routing.yaml missing required stage fallback '{skey}'")
 
 
 def _references_immutable_path(text: str) -> bool:

@@ -6,6 +6,15 @@
 2. **`.agents/skills/*/SKILL.md`** — 15 compact skills (`<=100` lines each, YAML frontmatter `description <= 1024` chars, explicit `Do NOT use` clauses).
 3. **`python3 scripts/principia.py <subcommand>`** — One stable CLI surface routing to every deterministic gate.
 
+### Multi-Platform Stage Relay (`schemas/platform-routing.yaml`)
+Resolve the 4-slot routing plan (`skill_surface`, `native_connectors`, `verifier_runtime`, `context_isolation`) and capability-first fallback chain for any stage (`1`–`6`) across `gemini-web-antigravity`, `chatgpt-project-plugins`, `claude-cowork-code`, `open-local-stack`, and `hybrid-relay`:
+```bash
+python3 scripts/principia.py route --list
+python3 scripts/principia.py route --platform gemini-web-antigravity --stage 3 --json
+python3 scripts/principia.py init --slug my-study --platform claude-cowork-code
+```
+Every provisioned workspace records `primary_platform` and `allow_cross_app_relay: true` in `manifest.yaml` and a `## Platform Relay State` block in `state/ACTIVE_RESUME.md` pointing to `discovery/packets/`.
+
 ---
 
 ## 1. Runtime & Model Matrix
