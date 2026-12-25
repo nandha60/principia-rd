@@ -1,6 +1,6 @@
-# Contributing to `principia-rd`
+# Contributing to `episteme-rd`
 
-Thank you for contributing to **Principia R&D (`principia-rd-kernel`)** — an open-source, cross-platform scientific and R&D agent kernel.
+Thank you for contributing to **Episteme R&D (`episteme-rd-kernel`)** — an open-source, cross-platform scientific and R&D agent kernel.
 
 ## Core Kernel Invariants
 Every contribution must preserve the constitution in [AGENTS.md](../AGENTS.md):
@@ -8,7 +8,7 @@ Every contribution must preserve the constitution in [AGENTS.md](../AGENTS.md):
 2. **Five-Tier Provenance (`T1`–`T5`)**: Evidence ledgers (`schemas/evidence-ledger.schema.json`) allow `T1`–`T4` only; `T5` speculation is prohibited in deliverables.
 3. **ACE Delta-Only Memory**: Never silently rewrite historical observations or falsified hypotheses.
 4. **Immutability**: `data/raw/` and `metadata-lock.yaml` must remain strictly immutable once locked.
-5. **Cross-Platform Parity**: The canonical plugin name `principia-rd-kernel` and skill registrations must stay synchronized across:
+5. **Cross-Platform Parity**: The canonical plugin name `episteme-rd-kernel` and skill registrations must stay synchronized across:
    - `plugin.json` (Antigravity)
    - `.agents/plugins/marketplace.json` (Codex / ChatGPT Business)
    - `.claude-plugin/plugin.json` & `.claude-plugin/marketplace.json` (Claude Code / Cowork)

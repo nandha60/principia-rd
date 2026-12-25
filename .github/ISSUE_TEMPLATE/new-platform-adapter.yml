@@ -1,12 +1,12 @@
 name: New Platform Adapter Proposal
-description: Propose a cross-platform adapter under adapters/<platform>/ while preserving principia-rd-kernel parity.
+description: Propose a cross-platform adapter under adapters/<platform>/ while preserving episteme-rd-kernel parity.
 title: "[Adapter]: <platform-name>"
 labels: ["adapter", "triage"]
 body:
   - type: markdown
     attributes:
       value: |
-        Propose a new runtime or IDE adapter for `principia-rd-kernel`. All kernel validators must remain zero-dependency Python 3.10+ stdlib.
+        Propose a new runtime or IDE adapter for `episteme-rd-kernel`. All kernel validators must remain zero-dependency Python 3.10+ stdlib.
   - type: input
     id: platform_name
     attributes:
@@ -20,7 +20,7 @@ body:
     attributes:
       label: Manifest Registration & Hook Mapping
       description: Specify how the adapter maps to `plugin.json`, `.agents/plugins/marketplace.json`, `.claude-plugin/plugin.json`, and `hooks.json` (`SessionStart` + `PreToolUse` immutable-path guard).
-      placeholder: "Detail canonical `principia-rd-kernel` manifest fields and hook wiring..."
+      placeholder: "Detail canonical `episteme-rd-kernel` manifest fields and hook wiring..."
     validations:
       required: true
   - type: textarea

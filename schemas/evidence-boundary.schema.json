@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://principia-rd.org/schemas/evidence-boundary.schema.json",
-  "title": "Principia R&D Evidence Boundary Contract",
+  "$id": "https://episteme-rd.org/schemas/evidence-boundary.schema.json",
+  "title": "Episteme R&D Evidence Boundary Contract",
   "description": "Study-specific 3-way epistemic boundary contract separating strict confirmed evidence, adjacent contextual evidence, and opposite-question exclusions, paired with a writability verdict and mandatory control-equivalence checks.",
   "type": "object",
   "additionalProperties": false,

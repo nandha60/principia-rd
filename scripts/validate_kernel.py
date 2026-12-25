@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic validator and immutable-path guard for the principia-rd kernel."""
+"""Deterministic validator and immutable-path guard for the episteme-rd kernel."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-CANONICAL_PLUGIN_NAME = "principia-rd-kernel"
+CANONICAL_PLUGIN_NAME = "episteme-rd-kernel"
 IMMUTABLE_PATH_PATTERNS = (
     re.compile(r"(^|/|\\)data(/|\\)raw(/|\\|$)"),
     re.compile(r"(^|/|\\)metadata-lock\.yaml$"),
@@ -457,7 +457,7 @@ def _validate_skill_routing(root: Path, errors: list[str]) -> None:
                     f"docs/ARCHITECTURE.md references missing script '{script_rel}'"
                 )
 
-    facade_path = root / "scripts" / "principia.py"
+    facade_path = root / "scripts" / "episteme.py"
     if facade_path.is_file():
         facade_text = facade_path.read_text(encoding="utf-8")
         facade_scripts = sorted(
@@ -466,12 +466,12 @@ def _validate_skill_routing(root: Path, errors: list[str]) -> None:
         for script_rel in facade_scripts:
             if not (root / script_rel).is_file():
                 errors.append(
-                    f"scripts/principia.py references missing script '{script_rel}'"
+                    f"scripts/episteme.py references missing script '{script_rel}'"
                 )
 
-    mcp_server = root / "scripts" / "principia_mcp.py"
+    mcp_server = root / "scripts" / "episteme_mcp.py"
     if not mcp_server.is_file():
-        errors.append("Missing required local MCP server script: scripts/principia_mcp.py")
+        errors.append("Missing required local MCP server script: scripts/episteme_mcp.py")
 
     mcp_examples = root / "adapters" / "mcp" / "mcp-config-examples.json"
     if not mcp_examples.is_file():
@@ -571,7 +571,7 @@ def guard_immutable() -> int:
                     {
                         "decision": "deny",
                         "reason": (
-                            f"Blocked by Principia R&D immutable-path guard: "
+                            f"Blocked by Episteme R&D immutable-path guard: "
                             f"'{val}' is under locked data/raw/ or metadata-lock.yaml."
                         ),
                     }
@@ -589,7 +589,7 @@ def guard_immutable() -> int:
                         {
                             "decision": "deny",
                             "reason": (
-                                "Blocked by Principia R&D immutable-path guard: "
+                                "Blocked by Episteme R&D immutable-path guard: "
                                 "shell command attempts to mutate data/raw/ or metadata-lock.yaml."
                             ),
                         }
@@ -604,7 +604,7 @@ def guard_immutable() -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="validate_kernel.py",
-        description="Deterministic validator and immutable-path guard for principia-rd-kernel.",
+        description="Deterministic validator and immutable-path guard for episteme-rd-kernel.",
     )
     parser.add_argument(
         "--quiet-check",

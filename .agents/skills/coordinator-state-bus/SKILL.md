@@ -1,6 +1,6 @@
 ---
 name: coordinator-state-bus
-description: Orchestrates Main -> Sub -> Nano task routing, append-only state/handoff_queue.jsonl tickets, batched human questions, and mid-pipeline upstream re-entry triggers in Principia R&D projects. Do NOT use this skill for initial workspace onboarding/intake or for executing single-domain laboratory, statistical, or literature tasks directly.
+description: Orchestrates Main -> Sub -> Nano task routing, append-only state/handoff_queue.jsonl tickets, batched human questions, and mid-pipeline upstream re-entry triggers in Episteme R&D projects. Do NOT use this skill for initial workspace onboarding/intake or for executing single-domain laboratory, statistical, or literature tasks directly.
 ---
 
 # `coordinator-state-bus` — Multi-Tier Routing & Handoff Bus

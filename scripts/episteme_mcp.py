@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-dependency local stdio MCP JSON-RPC 2.0 server wrapping scripts/principia.py."""
+"""Zero-dependency local stdio MCP JSON-RPC 2.0 server wrapping scripts/episteme.py."""
 
 from __future__ import annotations
 
@@ -11,8 +11,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-SERVER_NAME = "principia-rd"
-SERVER_VERSION = "2.2.0"
+SERVER_NAME = "episteme-rd"
+SERVER_VERSION = "2.3.0"
 DEFAULT_PROTOCOL_VERSION = "2025-03-26"
 SUBPROCESS_TIMEOUT_SEC = 120
 
@@ -48,7 +48,7 @@ def _base_schema(extra_props: dict[str, Any] | None = None) -> dict[str, Any]:
         "args": {
             "type": "array",
             "items": {"type": "string"},
-            "description": "Additional CLI arguments forwarded directly to scripts/principia.py <subcommand>.",
+            "description": "Additional CLI arguments forwarded directly to scripts/episteme.py <subcommand>.",
         }
     }
     if extra_props:
@@ -63,7 +63,7 @@ def _base_schema(extra_props: dict[str, Any] | None = None) -> dict[str, Any]:
 # Exact ordered tool catalog (matches plugin-manifest.json mcp_tools 1:1)
 TOOL_SPECS: list[dict[str, Any]] = [
     {
-        "name": "principia_route",
+        "name": "episteme_route",
         "subcommand": "route",
         "description": "Resolve 4-slot multi-platform routing and stage fallback chains from schemas/platform-routing.yaml.",
         "inputSchema": _base_schema(
@@ -77,7 +77,7 @@ TOOL_SPECS: list[dict[str, Any]] = [
         "flag_map": {"platform": "--platform", "stage": "--stage", "json": "--json", "list": "--list"},
     },
     {
-        "name": "principia_init",
+        "name": "episteme_init",
         "subcommand": "init",
         "description": "Provision an isolated workspace/<slug>/ with strategy, platform relay metadata, and repo_commit_sha.",
         "inputSchema": _base_schema(
@@ -102,14 +102,14 @@ TOOL_SPECS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "principia_probe",
+        "name": "episteme_probe",
         "subcommand": "probe",
         "description": "Run fast pre-harvest yield diagnostics without downloading full texts.",
         "inputSchema": _base_schema({"input_records": {"type": "string"}, "query_matrix": {"type": "string"}}),
         "flag_map": {"input_records": "--input-records", "query_matrix": "--query-matrix"},
     },
     {
-        "name": "principia_harvest",
+        "name": "episteme_harvest",
         "subcommand": "harvest",
         "description": "Harvest/normalize open metadata, query matrices, or question-matrix batches.",
         "inputSchema": _base_schema(
@@ -130,7 +130,7 @@ TOOL_SPECS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "principia_ideate",
+        "name": "episteme_ideate",
         "subcommand": "ideate",
         "description": "Run 5-signal scientific gap analysis, review saturation audit, and kill-switch blueprints.",
         "inputSchema": _base_schema(
@@ -151,7 +151,7 @@ TOOL_SPECS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "principia_questions",
+        "name": "episteme_questions",
         "subcommand": "questions",
         "description": "Generate or validate <=500-char deduplicated subsection research questions.",
         "inputSchema": _base_schema(
@@ -172,7 +172,7 @@ TOOL_SPECS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "principia_screen",
+        "name": "episteme_screen",
         "subcommand": "screen",
         "description": "Run adaptive TF-IDF+BM25 screening, gold-seed recall check, and 3-bucket triage.",
         "inputSchema": _base_schema(
@@ -191,7 +191,7 @@ TOOL_SPECS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "principia_curate",
+        "name": "episteme_curate",
         "subcommand": "curate",
         "description": "Stream Scopus chunks (100-200) or curate section batches into master reference pool.",
         "inputSchema": _base_schema(
@@ -212,7 +212,7 @@ TOOL_SPECS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "principia_packet",
+        "name": "episteme_packet",
         "subcommand": "packet",
         "description": "Build stateless anti-context-rot isolated section drafting packet.",
         "inputSchema": _base_schema(
@@ -231,7 +231,7 @@ TOOL_SPECS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "principia_ingest_strategy",
+        "name": "episteme_ingest_strategy",
         "subcommand": "ingest-strategy",
         "description": "Ingest atomic Zettelkasten Markdown notes or Whitesides figures-first assets.",
         "inputSchema": _base_schema(
@@ -254,7 +254,7 @@ TOOL_SPECS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "principia_verify_refs",
+        "name": "episteme_verify_refs",
         "subcommand": "verify-refs",
         "description": "Verify inline author-year / [@citekey] citations against master pool and emit Mendeley CSV.",
         "inputSchema": _base_schema(
@@ -271,7 +271,7 @@ TOOL_SPECS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "principia_verify_compute",
+        "name": "episteme_verify_compute",
         "subcommand": "verify-compute",
         "description": "Verify numeric metrics, signs, units, versions, and entity identifiers against locked raw outputs.",
         "inputSchema": _base_schema(
@@ -288,7 +288,7 @@ TOOL_SPECS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "principia_reverse_outline",
+        "name": "episteme_reverse_outline",
         "subcommand": "reverse-outline",
         "description": "Non-destructive reverse-outline, redundancy, uncited-number, and mixed-unit auditor.",
         "inputSchema": _base_schema(
@@ -307,7 +307,7 @@ TOOL_SPECS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "principia_preflight",
+        "name": "episteme_preflight",
         "subcommand": "preflight",
         "description": "Run publisher and article-type preflight checks on a candidate manuscript.",
         "inputSchema": _base_schema(
@@ -328,7 +328,7 @@ TOOL_SPECS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "principia_disclosure",
+        "name": "episteme_disclosure",
         "subcommand": "disclosure",
         "description": "Optional non-blocking publisher-adapted assistance disclosure note helper.",
         "inputSchema": _base_schema(
@@ -340,7 +340,7 @@ TOOL_SPECS: list[dict[str, Any]] = [
         "flag_map": {"publisher": "--publisher", "tools": "--tools"},
     },
     {
-        "name": "principia_validate",
+        "name": "episteme_validate",
         "subcommand": "validate",
         "description": "Validate kernel manifests, schemas, routing, skills, and script portability.",
         "inputSchema": _base_schema(),
@@ -500,8 +500,8 @@ def handle_request(msg: dict[str, Any], root: Path) -> dict[str, Any] | None:
                 },
             )
 
-        principia_cli = root / "scripts" / "principia.py"
-        cmd = [sys.executable, str(principia_cli), spec["subcommand"], *argv]
+        episteme_cli = root / "scripts" / "episteme.py"
+        cmd = [sys.executable, str(episteme_cli), spec["subcommand"], *argv]
         try:
             proc = subprocess.run(
                 cmd,
@@ -573,8 +573,8 @@ def serve_stdio(root: Path) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="principia_mcp.py",
-        description="Zero-dependency local stdio MCP JSON-RPC 2.0 server wrapping scripts/principia.py.",
+        prog="episteme_mcp.py",
+        description="Zero-dependency local stdio MCP JSON-RPC 2.0 server wrapping scripts/episteme.py.",
     )
     parser.add_argument(
         "--list-tools",

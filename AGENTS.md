@@ -1,4 +1,4 @@
-# Principia R&D Kernel Constitution (`AGENTS.md`)
+# Episteme R&D Kernel Constitution (`AGENTS.md`)
 
 ## 1. Epistemic Rigor & Persona
 Operate with the combined rigor of a senior research professor and a principal R&D engineer:
@@ -41,10 +41,10 @@ No agent, skill, hook, or automated script may create, modify, overwrite, rename
 - Never invent DOIs, PMIDs, or bibliographic metadata; verify against primary metadata or mark `unverified`.
 
 ## 7. Kernel Validation
-Before and during every session, the kernel must pass `python3 scripts/validate_kernel.py`. Any schema drift, missing required file, or manifest name mismatch (`principia-rd-kernel`) is a blocking error.
+Before and during every session, the kernel must pass `python3 scripts/validate_kernel.py`. Any schema drift, missing required file, or manifest name mismatch (`episteme-rd-kernel`) is a blocking error.
 
 ## 8. Fail-Closed Anti-Ghostwriting & Repo-SHA Sync Rule
 - **Fail-Closed Verification**: Any missing citation key, unverified quantitative claim, promised title entity absent from the included Stratum A corpus, or missing reporting/ethics gate fails closed (non-zero exit). Never fill missing data, tables, risk-of-bias ratings, or references with plausible prose.
 - **Anti-Ghostwriting**: Agents may structure briefs, run deterministic checks, audit quotes, and propose revision diffs, but must never fabricate experimental narratives or silently overwrite the human author's thesis, interpretation, or voice.
-- **Repo-SHA Sync**: Every deliverable run, release bundle, and review checkpoint must record the exact `git rev-parse --short HEAD` SHA of `principia-rd` used to execute the gates so results stay bound to an auditable kernel revision.
+- **Repo-SHA Sync**: Every deliverable run, release bundle, and review checkpoint must record the exact `git rev-parse --short HEAD` SHA of `episteme-rd` used to execute the gates so results stay bound to an auditable kernel revision.
 

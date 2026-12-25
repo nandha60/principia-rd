@@ -47,4 +47,4 @@ Write `memory/working/ACTIVE_RESUME.md` (or repo root `ACTIVE_RESUME.md` for cro
 When resuming in a new Google account, Codex session, or Claude Code/Cowork workspace:
 1. Read `AGENTS.md` and `ACTIVE_RESUME.md` first.
 2. Run `python3 scripts/validate_kernel.py`.
-3. Resume directly from the `Immediate Next Step` without re-running intake (`setup-principia`).
+3. Resume directly from the `Immediate Next Step` without re-running intake (`setup-episteme`).

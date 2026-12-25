@@ -1,6 +1,6 @@
-# Principia R&D Project Manifest Template
+# Episteme R&D Project Manifest Template
 schema_version: "0.2.0"
-kernel_name: "principia-rd-kernel"
+kernel_name: "episteme-rd-kernel"
 
 project:
   id: "replace-with-project-slug"

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://principia-rd.org/schemas/protocol-spec.schema.json",
-  "title": "Principia R&D Protocol Specification",
+  "$id": "https://episteme-rd.org/schemas/protocol-spec.schema.json",
+  "title": "Episteme R&D Protocol Specification",
   "description": "Scoping and retrieval protocol specification defining article type, reporting guideline, access mode, bounded retrieval limits, and full-text synthesis gating.",
   "type": "object",
   "additionalProperties": false,

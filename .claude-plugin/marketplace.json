@@ -1,15 +1,15 @@
 {
-  "name": "principia-rd-marketplace",
+  "name": "episteme-rd-marketplace",
   "owner": {
-    "name": "principia-rd contributors"
+    "name": "episteme-rd contributors"
   },
   "metadata": {
-    "description": "Principia R&D kernel marketplace for Claude Code and Cowork.",
+    "description": "Episteme R&D kernel marketplace for Claude Code and Cowork.",
     "version": "0.1.0"
   },
   "plugins": [
     {
-      "name": "principia-rd-kernel",
+      "name": "episteme-rd-kernel",
       "source": "./",
       "description": "Universal scientific & R&D constitution, provenance schemas, immutable-path guards, and deterministic validator.",
       "version": "0.1.0",

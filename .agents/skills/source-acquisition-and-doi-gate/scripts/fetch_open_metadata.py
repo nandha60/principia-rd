@@ -377,7 +377,7 @@ def _normalize_content_urls(rec: dict[str, Any], xml_url: str, pdf_url: str) -> 
 
 
 def _fetch_json(url: str, mailto: str, timeout: int = 15, api_key: str = "") -> dict[str, Any]:
-    headers = {"User-Agent": f"principia-rd/1.7.0 (mailto:{mailto})"}
+    headers = {"User-Agent": f"episteme-rd/1.7.0 (mailto:{mailto})"}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
     req = urllib.request.Request(url, headers=headers)

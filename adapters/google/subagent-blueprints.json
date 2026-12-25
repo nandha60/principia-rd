@@ -1,6 +1,6 @@
 {
   "schema_version": "0.1.0",
-  "kernel_name": "principia-rd-kernel",
+  "kernel_name": "episteme-rd-kernel",
   "subagents": [
     {
       "name": "literature-ingestor",

@@ -1,4 +1,4 @@
-name: Principia R&D Kernel CI
+name: Episteme R&D Kernel CI
 
 on:
   push:

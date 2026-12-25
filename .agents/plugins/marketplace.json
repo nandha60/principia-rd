@@ -1,10 +1,10 @@
 {
-  "name": "principia-rd-marketplace",
+  "name": "episteme-rd-marketplace",
   "version": "0.1.0",
-  "description": "Principia R&D kernel plugin marketplace for Codex and ChatGPT Business.",
+  "description": "Episteme R&D kernel plugin marketplace for Codex and ChatGPT Business.",
   "plugins": [
     {
-      "name": "principia-rd-kernel",
+      "name": "episteme-rd-kernel",
       "version": "0.1.0",
       "description": "Universal scientific & R&D constitution, provenance schemas, immutable-path guards, and deterministic validator.",
       "source": {
@@ -13,7 +13,7 @@
       },
       "category": "science-and-research",
       "skills": [
-        "setup-principia",
+        "setup-episteme",
         "coordinator-state-bus",
         "public-research-compliance-guard",
         "session-checkpoint-handoff",

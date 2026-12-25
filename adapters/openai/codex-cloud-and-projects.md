@@ -1,9 +1,9 @@
-# OpenAI Codex Cloud & ChatGPT Projects Adapter (`principia-rd-kernel`)
+# OpenAI Codex Cloud & ChatGPT Projects Adapter (`episteme-rd-kernel`)
 
-This adapter documents how to run `principia-rd-kernel` in **Codex Cloud**, **Codex CLI**, and **ChatGPT Business / Projects**.
+This adapter documents how to run `episteme-rd-kernel` in **Codex Cloud**, **Codex CLI**, and **ChatGPT Business / Projects**.
 
 ## 1. Plugin & Constitution Discovery
-- Codex / ChatGPT Business discovers the kernel via `.agents/plugins/marketplace.json` (`name: "principia-rd-kernel"`).
+- Codex / ChatGPT Business discovers the kernel via `.agents/plugins/marketplace.json` (`name: "episteme-rd-kernel"`).
 - `AGENTS.md` at the repository root is loaded as the governing R&D constitution.
 - All skills live under `.agents/skills/<skill-name>/SKILL.md`.
 

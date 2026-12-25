@@ -1,16 +1,16 @@
 {
-  "name": "principia-rd-kernel",
+  "name": "episteme-rd-kernel",
   "version": "0.1.0",
-  "description": "Principia R&D kernel: scientific & R&D constitution, provenance schemas, immutable-path guards, and deterministic validator.",
+  "description": "Episteme R&D kernel: scientific & R&D constitution, provenance schemas, immutable-path guards, and deterministic validator.",
   "author": {
-    "name": "principia-rd contributors"
+    "name": "episteme-rd contributors"
   },
-  "repository": "https://github.com/principia-rd/principia-rd",
+  "repository": "https://github.com/episteme-rd/episteme-rd",
   "license": "Apache-2.0",
   "hooks": "../hooks.json",
   "mcpServers": "../mcp_config.json",
   "skills": [
-    "../.agents/skills/setup-principia",
+    "../.agents/skills/setup-episteme",
     "../.agents/skills/coordinator-state-bus",
     "../.agents/skills/public-research-compliance-guard",
     "../.agents/skills/session-checkpoint-handoff",

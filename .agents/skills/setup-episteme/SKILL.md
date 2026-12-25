@@ -1,12 +1,12 @@
 ---
-name: setup-principia
-description: First-time 5-question project intake, initial manifest.yaml creation, and active pack/skill budget enforcement (<=2 packs, <=10 skills) for Principia R&D. Do NOT use to provision additional isolated workspace/<slug>/ folders once initialized, or for running scientific analyses, drafting manuscripts, or routing ongoing tasks.
+name: setup-episteme
+description: First-time 5-question project intake, initial manifest.yaml creation, and active pack/skill budget enforcement (<=2 packs, <=10 skills) for Episteme R&D. Do NOT use to provision additional isolated workspace/<slug>/ folders once initialized, or for running scientific analyses, drafting manuscripts, or routing ongoing tasks.
 ---
 
-# `setup-principia` — Project Intake & Workspace Provisioning
+# `setup-episteme` — Project Intake & Workspace Provisioning
 
 ## Purpose
-Initialize a Principia R&D project workspace cleanly in one pass without exposing internal kernel jargon during user intake.
+Initialize a Episteme R&D project workspace cleanly in one pass without exposing internal kernel jargon during user intake.
 
 ## 1. Plain-Language 5-Question Intake
 Ask the user these five questions in plain English (batch them into a single turn):

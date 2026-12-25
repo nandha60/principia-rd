@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unified single-entrypoint CLI facade for Principia R&D (principia-rd)."""
+"""Unified single-entrypoint CLI facade for Episteme R&D (episteme-rd)."""
 
 from __future__ import annotations
 
@@ -95,7 +95,7 @@ SUBCOMMANDS: dict[str, tuple[str, tuple[str, ...], str]] = {
         "Resolve multi-platform routing slots and stage fallback chains",
     ),
     "mcp": (
-        "scripts/principia_mcp.py",
+        "scripts/episteme_mcp.py",
         (),
         "Run zero-dependency local stdio MCP JSON-RPC 2.0 server",
     ),
@@ -103,16 +103,16 @@ SUBCOMMANDS: dict[str, tuple[str, tuple[str, ...], str]] = {
 
 
 def print_help() -> None:
-    print("usage: principia.py <subcommand> [args...]")
+    print("usage: episteme.py <subcommand> [args...]")
     print()
-    print("Unified single-entrypoint CLI facade for principia-rd.")
+    print("Unified single-entrypoint CLI facade for episteme-rd.")
     print()
     print("subcommands:")
     width = max(len(k) for k in SUBCOMMANDS) + 2
     for name, (_, _, desc) in SUBCOMMANDS.items():
         print(f"  {name:<{width}} {desc}")
     print()
-    print("Run `python3 scripts/principia.py <subcommand> --help` for subcommand flags.")
+    print("Run `python3 scripts/episteme.py <subcommand> --help` for subcommand flags.")
 
 
 def main(argv: list[str] | None = None) -> int:

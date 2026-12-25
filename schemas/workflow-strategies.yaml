@@ -1,4 +1,4 @@
-# Principia R&D Author Workflow Strategies (v2.1.0)
+# Episteme R&D Author Workflow Strategies (v2.1.0)
 # All 4 researcher workflows converge into the same invariant Scientific Truth Core:
 # immutable data/raw/, T1-T5 provenance, DOI/retraction verification, numeric/unit parity,
 # and human author sign-off — without compliance-cop blockers.
@@ -26,11 +26,11 @@ strategies:
       - "Isolated section-batch curation & <=10-line continuity packets"
       - "Author-year verification & manual Mendeley binding checklist"
     entry_commands:
-      - "python3 scripts/principia.py ideate"
-      - "python3 scripts/principia.py questions"
-      - "python3 scripts/principia.py curate"
-      - "python3 scripts/principia.py packet"
-      - "python3 scripts/principia.py verify-refs"
+      - "python3 scripts/episteme.py ideate"
+      - "python3 scripts/episteme.py questions"
+      - "python3 scripts/episteme.py curate"
+      - "python3 scripts/episteme.py packet"
+      - "python3 scripts/episteme.py verify-refs"
 
   figures-first-empirical:
     label: "Figures-First Empirical (Whitesides / Results-First Lane)"
@@ -45,9 +45,9 @@ strategies:
       - "Pull targeted comparator and benchmark references"
       - "Write Introduction and Abstract last"
     entry_commands:
-      - "python3 scripts/principia.py ingest-strategy --mode figures-first"
-      - "python3 scripts/principia.py verify-compute"
-      - "python3 scripts/principia.py preflight"
+      - "python3 scripts/episteme.py ingest-strategy --mode figures-first"
+      - "python3 scripts/episteme.py verify-compute"
+      - "python3 scripts/episteme.py preflight"
 
   atomic-notes-zettelkasten:
     label: "Atomic Notes / Zettelkasten (Obsidian / Zotero Vault Lane)"
@@ -62,9 +62,9 @@ strategies:
       - "Emit unified master_reference_pool.json/.csv"
       - "Generate isolated section drafting packets & verify author-year tags"
     entry_commands:
-      - "python3 scripts/principia.py ingest-strategy --mode atomic-notes"
-      - "python3 scripts/principia.py packet"
-      - "python3 scripts/principia.py verify-refs"
+      - "python3 scripts/episteme.py ingest-strategy --mode atomic-notes"
+      - "python3 scripts/episteme.py packet"
+      - "python3 scripts/episteme.py verify-refs"
 
   manuscript-rescue-revision:
     label: "Manuscript Rescue & Revision (Existing / Co-Authored Drafts)"
@@ -79,7 +79,7 @@ strategies:
       - "Harmonize citations, contradictions, and compute-output parity"
       - "Execute targeted author-controlled revisions and preflight checks"
     entry_commands:
-      - "python3 scripts/principia.py reverse-outline"
-      - "python3 scripts/principia.py verify-refs"
-      - "python3 scripts/principia.py verify-compute"
-      - "python3 scripts/principia.py preflight"
+      - "python3 scripts/episteme.py reverse-outline"
+      - "python3 scripts/episteme.py verify-refs"
+      - "python3 scripts/episteme.py verify-compute"
+      - "python3 scripts/episteme.py preflight"

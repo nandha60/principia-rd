@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://principia-rd.org/schemas/nano-handoff.schema.json",
-  "title": "Principia R&D Nano-Agent Handoff Envelope",
+  "$id": "https://episteme-rd.org/schemas/nano-handoff.schema.json",
+  "title": "Episteme R&D Nano-Agent Handoff Envelope",
   "description": "Standard request/response envelope for Main -> Sub -> Nano execution and deterministic verification.",
   "type": "object",
   "additionalProperties": false,

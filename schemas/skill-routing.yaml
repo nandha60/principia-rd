@@ -1,4 +1,4 @@
-# Principia R&D Stage-Aware Trigger Router & Overlap Lock (4-Layer / 5-Stage Canonical DAG)
+# Episteme R&D Stage-Aware Trigger Router & Overlap Lock (4-Layer / 5-Stage Canonical DAG)
 schema_version: "0.3.0"
 
 stages:
@@ -23,7 +23,7 @@ skills:
     required_inputs: []
     produces: "state/handoff_queue.jsonl"
     disjoint_from:
-      - setup-principia
+      - setup-episteme
       - session-checkpoint-handoff
 
   session-checkpoint-handoff:
@@ -51,7 +51,7 @@ skills:
       - discipline-lens-adapter
       - adversarial-review-board
 
-  setup-principia:
+  setup-episteme:
     layer: layer_0_kernel
     stage: framing_discovery
     tier: main
@@ -73,7 +73,7 @@ skills:
       - "schemas/connectors.template.yaml"
     produces: "workspace/<project_slug>/"
     disjoint_from:
-      - setup-principia
+      - setup-episteme
       - session-checkpoint-handoff
 
   discipline-lens-adapter:

@@ -1,4 +1,4 @@
-# Markdown Handoff Protocol (`principia-rd`)
+# Markdown Handoff Protocol (`episteme-rd`)
 
 ## Purpose
 Keep human-facing reasoning legible and author-controlled using stage-named `.md` handoff documents, while converting cleanly into deterministic JSON/CSV envelopes for `Nano` verification gates.

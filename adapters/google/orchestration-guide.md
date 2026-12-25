@@ -1,6 +1,6 @@
-# Antigravity / Google Orchestration Guide (`principia-rd-kernel`)
+# Antigravity / Google Orchestration Guide (`episteme-rd-kernel`)
 
-This adapter maps the Principia R&D `Main -> Sub -> Nano` architecture (`AGENTS.md`) to Antigravity's native orchestration primitives.
+This adapter maps the Episteme R&D `Main -> Sub -> Nano` architecture (`AGENTS.md`) to Antigravity's native orchestration primitives.
 
 ## 1. Native Subagent Delegation (`Main -> Sub -> Nano`)
 - **Main (Orchestrator)**: Runs in the primary conversation, owns `state/handoff_queue.jsonl`, `evidence/ledger.json`, and `synthesis/perspective_matrix.json`.

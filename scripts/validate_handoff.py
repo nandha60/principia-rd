@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic validator for Principia R&D Nano-Agent handoff envelopes."""
+"""Deterministic validator for Episteme R&D Nano-Agent handoff envelopes."""
 
 from __future__ import annotations
 

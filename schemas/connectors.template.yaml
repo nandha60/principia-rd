@@ -1,4 +1,4 @@
-# Principia R&D Connectors Configuration Template (Opt-In Only)
+# Episteme R&D Connectors Configuration Template (Opt-In Only)
 schema_version: "0.1.0"
 
 connectors:

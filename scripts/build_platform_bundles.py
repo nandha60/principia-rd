@@ -10,9 +10,9 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-CANONICAL_PLUGIN_NAME = "principia-rd-kernel"
-ORCHESTRATOR_SKILL = "principia-rd-orchestrator"
-BUNDLE_VERSION = "2.2.0"
+CANONICAL_PLUGIN_NAME = "episteme-rd-kernel"
+ORCHESTRATOR_SKILL = "episteme-rd-orchestrator"
+BUNDLE_VERSION = "2.3.0"
 MAX_BUNDLE_FILES = 39
 
 INCLUDE_PATHS = (
@@ -30,7 +30,7 @@ INCLUDE_PATHS = (
 )
 
 MODULAR_SKILLS = (
-    "setup-principia",
+    "setup-episteme",
     "epistemic-perspective-engine",
     "prisma-s-calibration",
     "contradiction-and-reconciler",
@@ -66,22 +66,22 @@ SUPPORTED_PLATFORMS = (
 )
 
 MCP_TOOLS = (
-    "principia_route",
-    "principia_init",
-    "principia_probe",
-    "principia_harvest",
-    "principia_ideate",
-    "principia_questions",
-    "principia_screen",
-    "principia_curate",
-    "principia_packet",
-    "principia_ingest_strategy",
-    "principia_verify_refs",
-    "principia_verify_compute",
-    "principia_reverse_outline",
-    "principia_preflight",
-    "principia_disclosure",
-    "principia_validate",
+    "episteme_route",
+    "episteme_init",
+    "episteme_probe",
+    "episteme_harvest",
+    "episteme_ideate",
+    "episteme_questions",
+    "episteme_screen",
+    "episteme_curate",
+    "episteme_packet",
+    "episteme_ingest_strategy",
+    "episteme_verify_refs",
+    "episteme_verify_compute",
+    "episteme_reverse_outline",
+    "episteme_preflight",
+    "episteme_disclosure",
+    "episteme_validate",
 )
 
 
@@ -111,9 +111,9 @@ def verify_cross_platform_parity(root: Path) -> list[str]:
         None,
     )
     if codex_entry is None:
-        errors.append(".agents/plugins/marketplace.json missing principia-rd-kernel")
+        errors.append(".agents/plugins/marketplace.json missing episteme-rd-kernel")
     if claude_entry is None:
-        errors.append(".claude-plugin/marketplace.json missing principia-rd-kernel")
+        errors.append(".claude-plugin/marketplace.json missing episteme-rd-kernel")
 
     agy_skills = sorted(Path(s).name for s in agy.get("skills", []))
     claude_skills = sorted(Path(s).name for s in claude.get("skills", []))
@@ -147,45 +147,45 @@ def _render_orchestrator_skill_md(target: str) -> str:
     refs_block = _render_references_index()
     if target == "gemini":
         desc = (
-            "Coordinates the Principia R&D 6-stage scientific research and manuscript workflow inside Gemini Skills "
+            "Coordinates the Episteme R&D 6-stage scientific research and manuscript workflow inside Gemini Skills "
             "using Google Drive, Docs, Sheets, plain-chat Deep Research, four author strategies, a 3-way evidence "
-            "boundary, and local scripts/principia.py verification handoffs. Do NOT use for fabricating citations, "
+            "boundary, and local scripts/episteme.py verification handoffs. Do NOT use for fabricating citations, "
             "bypassing HCP 1-6 approval pauses, or executing scripts inside this script-free skill bundle."
         )
         surface_section = (
             "## Platform Execution: Gemini Web & Antigravity\n"
             "- **Native Connectors**: Google Drive, Google Docs, Google Sheets, and plain-chat Deep Research.\n"
             "- **Context Isolation**: Start a fresh chat for each isolated section packet (`discovery/packets/packet_<sec>.md`).\n"
-            "- **Local Verification Handoff**: This bundle is strictly script-free. After reasoning or structuring outputs in Docs/Sheets, instruct the author to run deterministic verification locally via `python3 scripts/principia.py <subcommand>`.\n"
+            "- **Local Verification Handoff**: This bundle is strictly script-free. After reasoning or structuring outputs in Docs/Sheets, instruct the author to run deterministic verification locally via `python3 scripts/episteme.py <subcommand>`.\n"
             "- **Cross-App Relay**: Update `state/ACTIVE_RESUME.md` when handing a stage to ChatGPT, Claude, or a local model.\n"
         )
     elif target == "claude":
         desc = (
-            "Coordinates the Principia R&D 6-stage scientific research and manuscript workflow across desktop "
+            "Coordinates the Episteme R&D 6-stage scientific research and manuscript workflow across desktop "
             "Cowork plugins and local coding sessions using stateless section packets, local stdio MCP tools "
             "(Zotero, PubMed, filesystem), four author strategies, a 3-way evidence boundary, and deterministic "
-            "scripts/principia.py checks. Do NOT use for inventing citations, skipping HCP 1-6 human sign-offs, "
+            "scripts/episteme.py checks. Do NOT use for inventing citations, skipping HCP 1-6 human sign-offs, "
             "or overwriting locked data/raw/ files."
         )
         surface_section = (
             "## Platform Execution: Cowork & Local Coding Sessions\n"
             "- **Native Connectors**: Local `stdio` MCP servers (`zotero_mcp`, `pubmed_mcp`, `filesystem`) when enabled, plus direct local CLI access.\n"
             "- **Context Isolation**: Run one stateless sub-task per section packet (`discovery/packets/packet_<sec>.md`).\n"
-            "- **Verification**: Execute deterministic gates directly via `python3 scripts/principia.py <subcommand>` or local MCP wrappers; keep `data/raw/` and `metadata-lock.yaml` strictly immutable.\n"
+            "- **Verification**: Execute deterministic gates directly via `python3 scripts/episteme.py <subcommand>` or local MCP wrappers; keep `data/raw/` and `metadata-lock.yaml` strictly immutable.\n"
             "- **Reference Binding**: Keep inline `(Author et al., Year)` tags until verified, then emit `mendeley_binding_checklist.csv` or the project workspace's `library.bib` for manual Mendeley/Zotero binding.\n"
         )
     elif target == "chatgpt":
         desc = (
-            "Coordinates the Principia R&D 6-stage scientific research and manuscript workflow in ChatGPT Projects "
+            "Coordinates the Episteme R&D 6-stage scientific research and manuscript workflow in ChatGPT Projects "
             "and Codex using native connectors (Consensus, Elicit, SciSpace, Undermind, Google Drive, GitHub, Deep "
-            "Research), ADA quick chunking, four author strategies, a 3-way evidence boundary, and scripts/principia.py "
+            "Research), ADA quick chunking, four author strategies, a 3-way evidence boundary, and scripts/episteme.py "
             "verification handoffs. Do NOT use for fabricating DOIs or skipping HCP 1-6 author approval pauses."
         )
         surface_section = (
             "## Platform Execution: ChatGPT Projects & Codex\n"
             "- **Discovery Surface**: Invoke via `@`-mention in ChatGPT Projects (`Plugins -> Skills`) or `$` / `/skills` auto-discovery in Codex.\n"
             "- **Native Connectors**: Consensus, Elicit, SciSpace, Undermind, Google Drive, GitHub, and Deep Research.\n"
-            "- **Chunking & Verification**: Use Python/ADA for quick CSV chunk inspection, and run authoritative deterministic gates locally (or via Codex/MCP) with `python3 scripts/principia.py <subcommand>`.\n"
+            "- **Chunking & Verification**: Use Python/ADA for quick CSV chunk inspection, and run authoritative deterministic gates locally (or via Codex/MCP) with `python3 scripts/episteme.py <subcommand>`.\n"
             "- **Context Isolation**: Open a project-scoped chat per section packet (`discovery/packets/packet_<sec>.md`).\n"
         )
     else:
@@ -196,7 +196,7 @@ def _render_orchestrator_skill_md(target: str) -> str:
         f"name: {ORCHESTRATOR_SKILL}\n"
         f"description: {desc}\n"
         f"---\n\n"
-        f"# Principia R&D Orchestrator (`{ORCHESTRATOR_SKILL}`)\n\n"
+        f"# Episteme R&D Orchestrator (`{ORCHESTRATOR_SKILL}`)\n\n"
         "Operates with senior professor and principal R&D engineer rigor. Never fabricate data, DOIs, "
         "quotes, or quantitative claims. Distinguish observed facts, reproduced computations, external literature, "
         "and hypotheses across provenance tiers `T1`–`T5`.\n\n"
@@ -218,12 +218,12 @@ def _render_orchestrator_skill_md(target: str) -> str:
         "- `strict_confirmed`: Matches required architecture/method criteria; eligible for strict headline tallies.\n"
         "- `adjacent_context`: Related baseline/context retained for framing only; excluded from strict tallies.\n"
         "- `opposite_question_exclude`: Keyword-collision category errors or inverse-question papers; blocked from positive citation.\n\n"
-        "## Local Verification CLI Handoffs (`scripts/principia.py`)\n"
-        "- `python3 scripts/principia.py route --platform <profile> --stage <1..6>`\n"
-        "- `python3 scripts/principia.py init --slug <slug> --strategy <strategy> --platform <profile>`\n"
-        "- `python3 scripts/principia.py probe` / `harvest` / `ideate` / `questions` / `screen` / `curate` / `packet`\n"
-        "- `python3 scripts/principia.py ingest-strategy` / `verify-refs` / `verify-compute` / `reverse-outline` / `preflight` / `disclosure`\n"
-        "- `python3 scripts/principia.py validate` / `check`\n\n"
+        "## Local Verification CLI Handoffs (`scripts/episteme.py`)\n"
+        "- `python3 scripts/episteme.py route --platform <profile> --stage <1..6>`\n"
+        "- `python3 scripts/episteme.py init --slug <slug> --strategy <strategy> --platform <profile>`\n"
+        "- `python3 scripts/episteme.py probe` / `harvest` / `ideate` / `questions` / `screen` / `curate` / `packet`\n"
+        "- `python3 scripts/episteme.py ingest-strategy` / `verify-refs` / `verify-compute` / `reverse-outline` / `preflight` / `disclosure`\n"
+        "- `python3 scripts/episteme.py validate` / `check`\n\n"
         f"{refs_block}\n"
     )
 
@@ -280,8 +280,8 @@ def _write_chatgpt_plugin_manifest(manifest_path: Path) -> None:
         "canonical_skills_dir": ".agents/skills",
         "orchestrator_skill": ORCHESTRATOR_SKILL,
         "modular_skills": list(MODULAR_SKILLS),
-        "cli_entrypoint": "scripts/principia.py",
-        "mcp_server": "scripts/principia_mcp.py",
+        "cli_entrypoint": "scripts/episteme.py",
+        "mcp_server": "scripts/episteme_mcp.py",
         "mcp_transport": "stdio",
         "supported_strategies": list(SUPPORTED_STRATEGIES),
         "supported_platforms": list(SUPPORTED_PLATFORMS),

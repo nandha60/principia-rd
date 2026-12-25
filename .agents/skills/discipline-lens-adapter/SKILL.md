@@ -1,6 +1,6 @@
 ---
 name: discipline-lens-adapter
-description: Adapts Principia R&D methodological standards, reporting checklists, and unit/statistical conventions across life/medical, physical/engineering, materials/chemical, social/behavioral, computational/AI, and interdisciplinary bridging profiles using references/discipline-profiles.yaml. Do NOT use this skill for workspace initialization, session checkpointing, or compliance PII/PHI screening.
+description: Adapts Episteme R&D methodological standards, reporting checklists, and unit/statistical conventions across life/medical, physical/engineering, materials/chemical, social/behavioral, computational/AI, and interdisciplinary bridging profiles using references/discipline-profiles.yaml. Do NOT use this skill for workspace initialization, session checkpointing, or compliance PII/PHI screening.
 ---
 
 # `discipline-lens-adapter` — Domain Methodology & Bridging Adapter

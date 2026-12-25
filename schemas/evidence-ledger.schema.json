@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://principia-rd.org/schemas/evidence-ledger.schema.json",
-  "title": "Principia R&D ACE Delta-Only Evidence Ledger",
+  "$id": "https://episteme-rd.org/schemas/evidence-ledger.schema.json",
+  "title": "Episteme R&D ACE Delta-Only Evidence Ledger",
   "description": "Append-only / delta-only evidence ledger schema enforcing 5-tier provenance (T1-T4 allowed; T5 prohibited) and Main->Sub->Nano attribution.",
   "type": "object",
   "additionalProperties": false,

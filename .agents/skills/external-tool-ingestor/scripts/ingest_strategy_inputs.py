@@ -365,7 +365,7 @@ def run_figures_first(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="ingest_strategy_inputs.py",
-        description="Ingest atomic Zettelkasten Markdown notes or Whitesides figures-first assets into canonical Principia R&D formats.",
+        description="Ingest atomic Zettelkasten Markdown notes or Whitesides figures-first assets into canonical Episteme R&D formats.",
     )
     parser.add_argument("--mode", required=True, choices=["atomic-notes", "figures-first"], help="Strategy ingest mode.")
     parser.add_argument("--input-dir", type=Path, default=None, help="Directory of atomic Markdown notes (--mode atomic-notes).")

@@ -1,13 +1,13 @@
-# Principia R&D Architecture (`principia-rd`)
+# Episteme R&D Architecture (`episteme-rd`)
 
 Single source of truth for the **4-Layer Pipeline**, **5-Stage Routing DAG**, **15 Canonical Skills**, **5 Context-Adaptive Article-Type Tracks**, and canonical **`workspace/<slug>/`** path contract.
 
 > Related docs: [WORKFLOW_V2_LEAN.md](WORKFLOW_V2_LEAN.md) (6-stage linear workflow & 6 Human Approval Checkpoints) · [UNIVERSAL_LLM_GUIDE.md](UNIVERSAL_LLM_GUIDE.md) (cross-LLM & Mendeley/Zotero/Word/LaTeX portability) · [DATA_SOVEREIGNTY.md](DATA_SOVEREIGNTY.md) (local-first storage, OA/licensing boundaries, secret hygiene) · [MD_HANDOFF_PROTOCOL.md](MD_HANDOFF_PROTOCOL.md) (human-facing briefs vs. direct JSON piping) · [AGENTS.md](../AGENTS.md) (`T1`–`T5` provenance, ACE delta-only memory, fail-closed & Repo-SHA sync rules).
 
-## 1. Repository Layout (`principia-rd/`)
+## 1. Repository Layout (`episteme-rd/`)
 
 ```text
-principia-rd/
+episteme-rd/
 ├── AGENTS.md                           # Kernel constitution, provenance T1-T5, fail-closed rules
 ├── docs/
 │   ├── ARCHITECTURE.md                 # This document (4-layer pipeline & 5 adaptive tracks)
@@ -25,8 +25,8 @@ principia-rd/
 │   ├── evidence-ledger.schema.json     # Canonical record schema
 │   └── nano-handoff.schema.json        # Optional cross-agent / CI handoff envelope
 ├── scripts/
-│   ├── principia.py                    # Unified single-entrypoint CLI facade (18 subcommands)
-│   ├── principia_mcp.py                # Zero-dependency local stdio MCP JSON-RPC 2.0 server (`mcp`)
+│   ├── episteme.py                    # Unified single-entrypoint CLI facade (18 subcommands)
+│   ├── episteme_mcp.py                # Zero-dependency local stdio MCP JSON-RPC 2.0 server (`mcp`)
 │   ├── route_platform.py               # Multi-platform routing & stage fallback resolver (`route`)
 │   ├── init_workspace.py               # Provisions canonical workspace/<slug>/ tree + strategy/platform + SHA
 │   ├── validate_kernel.py              # Immutability + schema + script-existence + portability guard
@@ -47,7 +47,7 @@ All script paths below are verified to exist on disk by `scripts/validate_kernel
 | **Layer 0: Kernel & Governance** | `global` | `coordinator-state-bus` | `main` | — | `state/handoff_queue.jsonl` |
 | **Layer 0: Kernel & Governance** | `global` | `session-checkpoint-handoff` | `guard` | — | `memory/working/ACTIVE_RESUME.md` |
 | **Layer 0: Kernel & Governance** | `global` | `public-research-compliance-guard` | `guard` | `.agents/skills/public-research-compliance-guard/scripts/optional_disclosure_note.py` | `state/ai_disclosure.jsonl` |
-| **Layer 0: Kernel & Governance** | `framing_discovery` | `setup-principia` | `main` | — | `manifest.yaml` |
+| **Layer 0: Kernel & Governance** | `framing_discovery` | `setup-episteme` | `main` | — | `manifest.yaml` |
 | **Layer 0: Kernel & Governance** | `framing_discovery` | `workspace-provisioner` | `sub` | `scripts/init_workspace.py` | `workspace/<project_slug>/` |
 | **Layer 1: Front-End Discovery** | `framing_discovery` | `discipline-lens-adapter` | `sub` | — | `protocol_spec.json` |
 | **Layer 1: Front-End Discovery** | `framing_discovery` | `epistemic-perspective-engine` | `main` | `.agents/skills/epistemic-perspective-engine/scripts/litmap_gap_analyzer.py`, `.agents/skills/epistemic-perspective-engine/scripts/question_matrix_builder.py` | `discovery/03_landscape_ideation.json` |

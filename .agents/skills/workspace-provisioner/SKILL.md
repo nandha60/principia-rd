@@ -6,14 +6,14 @@ description: Runs scripts/init_workspace.py to scaffold isolated, gitignored wor
 # `workspace-provisioner` — On-Demand Isolated Workspace Provisioning
 
 ## Purpose
-Keep the public `principia-rd` kernel repository completely free of user-specific projects, raw datasets, and active manuscripts by provisioning every study or sprint into an isolated, gitignored workspace (`workspace/<project_slug>/`).
+Keep the public `episteme-rd` kernel repository completely free of user-specific projects, raw datasets, and active manuscripts by provisioning every study or sprint into an isolated, gitignored workspace (`workspace/<project_slug>/`).
 
 ## 1. When to Invoke
 Run `scripts/init_workspace.py` whenever starting:
-- A **single-paper workspace** (after completing the 5-question intake in `setup-principia`).
+- A **single-paper workspace** (after completing the 5-question intake in `setup-episteme`).
 - A **multi-collaborator sprint workspace** (optionally with `--git-branch` for isolated branch tracking inside the workspace).
 
-Never create `projects/` or commit study data inside `main` of `principia-rd`.
+Never create `projects/` or commit study data inside `main` of `episteme-rd`.
 
 ## 2. Provisioning Command (`scripts/init_workspace.py`)
 ```bash

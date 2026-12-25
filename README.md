@@ -1,4 +1,6 @@
-# `principia-rd` (`principia-rd-kernel`)
+# `episteme-rd` (`episteme-rd-kernel`)
+
+> Formerly `principia-rd`.
 
 An open-source, cross-platform scientific and R&D agent kernel enforcing epistemic rigor, immutable raw data guards, provenance-tracked evidence ledgers, and deterministic verification across **Antigravity / Gemini**, **OpenAI Codex / ChatGPT Business**, and **Claude Code / Cowork**.
 
@@ -7,7 +9,7 @@ An open-source, cross-platform scientific and R&D agent kernel enforcing epistem
 ## Core Architecture (`Main -> Sub -> Nano` · 4 Layers · 4 Strategies · `v2.1.0`)
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the complete 4-layer file tree, 15-skill ownership map, canonical `workspace/<slug>/` path contract, and 5 context-adaptive article-type tracks, and [docs/UNIVERSAL_LLM_GUIDE.md](docs/UNIVERSAL_LLM_GUIDE.md) for drop-in usage across Claude Code, Codex/ChatGPT, Gemini, DeepSeek, Ollama, Cursor, Aider, and OpenClaw.
 
-**Unified CLI Facade & Local `stdio` MCP Server**: Every workflow command runs through `python3 scripts/principia.py <subcommand>` (`init`, `probe`, `harvest`, `ideate`, `questions`, `screen`, `curate`, `packet`, `ingest-strategy`, `verify-refs`, `verify-compute`, `reverse-outline`, `preflight`, `disclosure`, `route`, `mcp`, `validate`, `check`). MCP-capable clients (Claude Desktop/Cowork, Claude Code, Cursor, Codex CLI) can launch `scripts/principia_mcp.py` directly using the snippets in [adapters/mcp/mcp-config-examples.json](adapters/mcp/mcp-config-examples.json).
+**Unified CLI Facade & Local `stdio` MCP Server**: Every workflow command runs through `python3 scripts/episteme.py <subcommand>` (`init`, `probe`, `harvest`, `ideate`, `questions`, `screen`, `curate`, `packet`, `ingest-strategy`, `verify-refs`, `verify-compute`, `reverse-outline`, `preflight`, `disclosure`, `route`, `mcp`, `validate`, `check`). MCP-capable clients (Claude Desktop/Cowork, Claude Code, Cursor, Codex CLI) can launch `scripts/episteme_mcp.py` directly using the snippets in [adapters/mcp/mcp-config-examples.json](adapters/mcp/mcp-config-examples.json).
 
 **Four Author Workflow Strategies** (`schemas/workflow-strategies.yaml`, all converging on the same Scientific Truth Core):
 - `question-matrix-curated` — default review/SR lane ([docs/WORKFLOW_V2_LEAN.md](docs/WORKFLOW_V2_LEAN.md)): 70–100 landscape → 3-way boundary → `<=500`-char question matrix / Scopus chunks → isolated section packets → manual Mendeley binding.
@@ -42,9 +44,9 @@ All three AI platforms execute the same canonical `SKILL.md` bundles under `.age
 | **Anthropic** | Claude Code + Cowork / apps | `.claude-plugin/plugin.json` & `marketplace.json` | [adapters/claude/cowork-and-hooks-guide.md](adapters/claude/cowork-and-hooks-guide.md) | `.agents/skills/*/SKILL.md` |
 
 ## Cross-Platform Install Paths
-- **Google Antigravity / Gemini**: Load root `plugin.json` (`principia-rd-kernel`) and `adapters/google/orchestration-guide.md`, upload `dist/gemini-skills/principia-rd-orchestrator.zip` (or `modular/` ZIPs, strictly script-free) via **Customize → Skills → Upload**, or use legacy `<40`-file shards in `dist/gemini-app-bundles/`.
-- **OpenAI Codex / ChatGPT Business**: Register via `.agents/plugins/marketplace.json`, upload `dist/chatgpt-codex-skills/principia-rd-orchestrator.zip` (paired with `plugin-manifest.json`) in **Plugins → Skills**, and follow `adapters/openai/codex-cloud-and-projects.md`.
-- **Claude Code / Cowork**: Install via `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`, or upload `dist/claude-skills/principia-rd-orchestrator.zip` (and `modular/` ZIPs) to `claude.ai/plugins` / Cowork; see `adapters/claude/cowork-and-hooks-guide.md`.
+- **Google Antigravity / Gemini**: Load root `plugin.json` (`episteme-rd-kernel`) and `adapters/google/orchestration-guide.md`, upload `dist/gemini-skills/episteme-rd-orchestrator.zip` (or `modular/` ZIPs, strictly script-free) via **Customize → Skills → Upload**, or use legacy `<40`-file shards in `dist/gemini-app-bundles/`.
+- **OpenAI Codex / ChatGPT Business**: Register via `.agents/plugins/marketplace.json`, upload `dist/chatgpt-codex-skills/episteme-rd-orchestrator.zip` (paired with `plugin-manifest.json`) in **Plugins → Skills**, and follow `adapters/openai/codex-cloud-and-projects.md`.
+- **Claude Code / Cowork**: Install via `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`, or upload `dist/claude-skills/episteme-rd-orchestrator.zip` (and `modular/` ZIPs) to `claude.ai/plugins` / Cowork; see `adapters/claude/cowork-and-hooks-guide.md`.
 
 ## Data Sovereignty & Private Workspaces
 - Workspaces are provisioned on demand under gitignored `workspace/<project_slug>/` via `python3 scripts/init_workspace.py`.

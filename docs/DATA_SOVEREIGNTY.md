@@ -1,14 +1,14 @@
-# Data Sovereignty, Licensing Boundaries & Secret Hygiene (`principia-rd`)
+# Data Sovereignty, Licensing Boundaries & Secret Hygiene (`episteme-rd`)
 
 ## 1. Local-First Default
-`principia-rd` operates **local-first** by default:
+`episteme-rd` operates **local-first** by default:
 - All raw datasets (`data/raw/`), discovery/synthesis artifacts, canonical evidence ledgers (`synthesis/evidence_ledger.jsonl`), working checkpoints (`memory/working/ACTIVE_RESUME.md`), and manuscript drafts (`manuscript/manuscript.qmd`) live inside isolated, gitignored project workspaces under `workspace/<project_slug>/` (provisioned via `scripts/init_workspace.py`).
 - All kernel verification scripts (`validate_kernel.py`, `verify_sources.py`, `ingest_exports.py`, `corpus_search.py`, `audit_ledger_and_tables.py`, `lint_manuscript.py`, `score_review_gate.py`, `build_platform_bundles.py`, `run_all_checks.py`) run offline using Python 3.10+ stdlib with zero telemetry or external network calls.
 - Immutable raw paths (`data/raw/` and `metadata-lock.yaml`) are guarded locally via `PreToolUse` (`scripts/validate_kernel.py --guard-immutable`).
 
 ## 2. Optional User-Owned Cloud Vaults
 Cloud storage and hosted workspaces are **strictly opt-in** and must remain under user-owned or organization-controlled accounts:
-- **Private Git Remotes**: Users may mirror an isolated `workspace/<project_slug>/` directory to their own private Git repository; the public `principia-rd` repository remains kernel-only (`workspace/` is gitignored).
+- **Private Git Remotes**: Users may mirror an isolated `workspace/<project_slug>/` directory to their own private Git repository; the public `episteme-rd` repository remains kernel-only (`workspace/` is gitignored).
 - **User-Owned Drive / Object Storage**: `google-drive` in `mcp_config.json` and `schemas/connectors.template.yaml` ships disabled (`"disabled": true` / `enabled: false`) and read-only by default. Enable only for approved working manuscripts or non-raw syncs.
 - **Enterprise / Business Workspaces**: When running inside Google Workspace, ChatGPT Business / Codex Cloud, or Claude Cowork, store raw or pre-publication corpora inside user-controlled projects/vaults configured with enterprise data-protection terms.
 

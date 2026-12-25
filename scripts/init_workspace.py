@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""On-demand isolated workspace provisioner for principia-rd."""
+"""On-demand isolated workspace provisioner for episteme-rd."""
 
 from __future__ import annotations
 
@@ -334,7 +334,7 @@ def provision_workspace(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="init_workspace.py",
-        description="Provision an isolated Principia R&D project workspace from kernel templates.",
+        description="Provision an isolated Episteme R&D project workspace from kernel templates.",
     )
     parser.add_argument(
         "--slug",

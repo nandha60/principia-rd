@@ -1,9 +1,9 @@
-# Claude Code & Claude Cowork Adapter (`principia-rd-kernel`)
+# Claude Code & Claude Cowork Adapter (`episteme-rd-kernel`)
 
-This adapter documents how to run `principia-rd-kernel` in **Claude Code** and **Claude Cowork** (GUI-first workflows).
+This adapter documents how to run `episteme-rd-kernel` in **Claude Code** and **Claude Cowork** (GUI-first workflows).
 
 ## 1. Plugin & Hook Integration
-- Claude Code / Cowork loads `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` (`name: "principia-rd-kernel"`).
+- Claude Code / Cowork loads `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` (`name: "episteme-rd-kernel"`).
 - `hooks.json` enforces:
   - `SessionStart`: `python3 ./scripts/validate_kernel.py --quiet-check`
   - `PreToolUse`: `python3 ./scripts/validate_kernel.py --guard-immutable` (blocks writes to `data/raw/` and `metadata-lock.yaml` / `memory/semantic/metadata-lock.yaml`).
@@ -28,5 +28,5 @@ This guarantees the Review Board can inspect `evidence/ledger.json`, `synthesis/
 
 ## 3. GUI-First Claude Cowork Workflows
 1. Open the repository folder in Claude Cowork and verify `SessionStart` passes.
-2. Start new projects with `setup-principia` (5-question plain-language intake).
+2. Start new projects with `setup-episteme` (5-question plain-language intake).
 3. Track multi-step tasks via `coordinator-state-bus` (`state/handoff_queue.jsonl`) and generate `ACTIVE_RESUME.md` via `session-checkpoint-handoff` before switching accounts or tools.

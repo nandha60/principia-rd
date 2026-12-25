@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unified deterministic test runner for the principia-rd-kernel repository."""
+"""Unified deterministic test runner for the episteme-rd-kernel repository."""
 
 from __future__ import annotations
 
@@ -1272,26 +1272,26 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
                     "import subprocess, sys\n"
                     "for p in ['generic','elsevier','springer-nature','wiley','frontiers']:\n"
                     "    r=subprocess.run([sys.executable,'.agents/skills/public-research-compliance-guard/scripts/optional_disclosure_note.py',"
-                    "'--publisher',p,'--tools','principia-rd, local scripts'],capture_output=True,text=True)\n"
+                    "'--publisher',p,'--tools','episteme-rd, local scripts'],capture_output=True,text=True)\n"
                     "    assert r.returncode==0, (p, r.stderr)\n"
-                    "    assert 'verified' in r.stdout.lower() and 'principia-rd' in r.stdout, (p, r.stdout)\n"
+                    "    assert 'verified' in r.stdout.lower() and 'episteme-rd' in r.stdout, (p, r.stdout)\n"
                     "sys.exit(0)"
                 ),
             ),
             expected_exit=0,
         ),
         CheckSpec(
-            name="principia facade (help+parity)",
+            name="episteme facade (help+parity)",
             cmd=(
                 sys.executable,
                 "-c",
                 (
                     "import subprocess, sys; "
-                    "rh=subprocess.run([sys.executable,'scripts/principia.py','--help'],capture_output=True,text=True); "
+                    "rh=subprocess.run([sys.executable,'scripts/episteme.py','--help'],capture_output=True,text=True); "
                     "assert rh.returncode==0 and 'reverse-outline' in rh.stdout and 'ingest-strategy' in rh.stdout; "
-                    "rv=subprocess.run([sys.executable,'scripts/principia.py','validate'],capture_output=True,text=True); "
+                    "rv=subprocess.run([sys.executable,'scripts/episteme.py','validate'],capture_output=True,text=True); "
                     "assert rv.returncode==0, rv.stderr; "
-                    "rf=subprocess.run([sys.executable,'scripts/principia.py','verify-compute',"
+                    "rf=subprocess.run([sys.executable,'scripts/episteme.py','verify-compute',"
                     "'--raw-outputs','tests/fixtures/raw_compute_outputs.json',"
                     "'--input','tests/fixtures/compute_draft_invalid.md'],capture_output=True,text=True); "
                     "assert rf.returncode==1, rf.returncode; "
@@ -1302,7 +1302,7 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
         ),
         CheckSpec(
             name="route --list (v2.2.0-a)",
-            cmd=(sys.executable, "scripts/principia.py", "route", "--list"),
+            cmd=(sys.executable, "scripts/episteme.py", "route", "--list"),
             expected_exit=0,
         ),
         CheckSpec(
@@ -1312,7 +1312,7 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
                 "-c",
                 (
                     "import json, subprocess, sys; "
-                    "r=subprocess.run([sys.executable,'scripts/principia.py','route',"
+                    "r=subprocess.run([sys.executable,'scripts/episteme.py','route',"
                     "'--platform','gemini-web-antigravity','--stage','3','--json'],capture_output=True,text=True); "
                     "assert r.returncode==0, r.stderr; "
                     "d=json.loads(r.stdout); "
@@ -1320,7 +1320,7 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
                     "assert d['routing_slots']['skill_surface']=='gemini_skills_zip_or_cli'; "
                     "assert d['script_sandbox_network'] is False; "
                     "assert d['stage_fallback']['stage']==3 and d['stage_fallback']['stage_key']=='stage_3_collection'; "
-                    "assert 'principia.py' in d['stage_fallback']['invariant_cli']; "
+                    "assert 'episteme.py' in d['stage_fallback']['invariant_cli']; "
                     "sys.exit(0)"
                 ),
             ),
@@ -1330,7 +1330,7 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
             name="route chatgpt stage 1",
             cmd=(
                 sys.executable,
-                "scripts/principia.py",
+                "scripts/episteme.py",
                 "route",
                 "--platform",
                 "chatgpt-project-plugins",
@@ -1343,7 +1343,7 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
             name="route invalid-app (exit 1)",
             cmd=(
                 sys.executable,
-                "scripts/principia.py",
+                "scripts/episteme.py",
                 "route",
                 "--platform",
                 "invalid-app",
@@ -1357,9 +1357,9 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
                 "-c",
                 (
                     "import shutil, subprocess, sys; from pathlib import Path; "
-                    "base=Path('/tmp/principia_v220a_smoke'); "
+                    "base=Path('/tmp/episteme_v220a_smoke'); "
                     "shutil.rmtree(base, ignore_errors=True); "
-                    "r=subprocess.run([sys.executable,'scripts/principia.py','init',"
+                    "r=subprocess.run([sys.executable,'scripts/episteme.py','init',"
                     "'--slug','v220a-smoke','--base-dir',str(base),"
                     "'--platform','claude-cowork-code','--force'],capture_output=True,text=True); "
                     "assert r.returncode==0, r.stderr; "
@@ -1388,10 +1388,10 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
                 (
                     "import json, re, sys, zipfile\n"
                     "from pathlib import Path\n"
-                    "mods=['setup-principia','epistemic-perspective-engine','prisma-s-calibration','contradiction-and-reconciler','grounded-humanizer-and-linter']\n"
-                    "gemini_zips=[Path('dist/gemini-skills/principia-rd-orchestrator.zip')]+[Path(f'dist/gemini-skills/modular/{m}.zip') for m in mods]\n"
-                    "claude_zips=[Path('dist/claude-skills/principia-rd-orchestrator.zip')]+[Path(f'dist/claude-skills/modular/{m}.zip') for m in mods]\n"
-                    "codex_zips=[Path('dist/chatgpt-codex-skills/principia-rd-orchestrator.zip')]\n"
+                    "mods=['setup-episteme','epistemic-perspective-engine','prisma-s-calibration','contradiction-and-reconciler','grounded-humanizer-and-linter']\n"
+                    "gemini_zips=[Path('dist/gemini-skills/episteme-rd-orchestrator.zip')]+[Path(f'dist/gemini-skills/modular/{m}.zip') for m in mods]\n"
+                    "claude_zips=[Path('dist/claude-skills/episteme-rd-orchestrator.zip')]+[Path(f'dist/claude-skills/modular/{m}.zip') for m in mods]\n"
+                    "codex_zips=[Path('dist/chatgpt-codex-skills/episteme-rd-orchestrator.zip')]\n"
                     "all_zips=gemini_zips+claude_zips+codex_zips\n"
                     "assert len(all_zips)==13\n"
                     "bad_gem={'.py','.js','.sh','.pyc','.zip','.doc','.xls','.ppt'}\n"
@@ -1430,7 +1430,7 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
                     "        assert name_re.match(nm) and 1<=len(nm)<=64, (zp, nm)\n"
                     "        assert 'anthropic' not in nm and 'claude' not in nm, (zp, nm)\n"
                     "        assert ds and len(ds)<=1024 and '\\\\$' not in ds, (zp, len(ds))\n"
-                    "        if top=='principia-rd-orchestrator':\n"
+                    "        if top=='episteme-rd-orchestrator':\n"
                     "            refs=sorted(set(re.findall(r'references/[A-Za-z0-9._-]+', txt)))\n"
                     "            assert refs, (zp, 'no refs listed')\n"
                     "            for ref in refs:\n"
@@ -1440,9 +1440,9 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
                     "md=json.loads(mp.read_text(encoding='utf-8'))\n"
                     "assert md['modular_skills']==mods, md\n"
                     "assert set(md['supported_strategies'])=={'question-matrix-curated','figures-first-empirical','atomic-notes-zettelkasten','manuscript-rescue-revision'}, md\n"
-                    "assert md['orchestrator_skill']=='principia-rd-orchestrator'\n"
-                    "assert md['mcp_server']=='scripts/principia_mcp.py' and md['mcp_transport']=='stdio'\n"
-                    "assert len(md['mcp_tools'])==16 and 'principia_route' in md['mcp_tools']\n"
+                    "assert md['orchestrator_skill']=='episteme-rd-orchestrator'\n"
+                    "assert md['mcp_server']=='scripts/episteme_mcp.py' and md['mcp_transport']=='stdio'\n"
+                    "assert len(md['mcp_tools'])==16 and 'episteme_route' in md['mcp_tools']\n"
                     "sys.exit(0)\n"
                 ),
             ),
@@ -1461,22 +1461,22 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
                     "    json.dumps({'jsonrpc':'2.0','method':'notifications/initialized'}),\n"
                     "    json.dumps({'jsonrpc':'2.0','id':2,'method':'ping'}),\n"
                     "    json.dumps({'jsonrpc':'2.0','id':3,'method':'tools/list'}),\n"
-                    "    json.dumps({'jsonrpc':'2.0','id':4,'method':'tools/call','params':{'name':'principia_route','arguments':{'platform':'gemini-web-antigravity','stage':3,'json':True}}}),\n"
-                    "    json.dumps({'jsonrpc':'2.0','id':5,'method':'tools/call','params':{'name':'principia_validate','arguments':{}}}),\n"
-                    "    json.dumps({'jsonrpc':'2.0','id':6,'method':'tools/call','params':{'name':'principia_verify_compute','arguments':{'raw_outputs':'tests/fixtures/raw_compute_outputs.json','input':'tests/fixtures/compute_draft_valid.md'}}}),\n"
-                    "    json.dumps({'jsonrpc':'2.0','id':7,'method':'tools/call','params':{'name':'principia_verify_compute','arguments':{'raw_outputs':'tests/fixtures/raw_compute_outputs.json','input':'tests/fixtures/compute_draft_invalid.md'}}}),\n"
-                    "    json.dumps({'jsonrpc':'2.0','id':8,'method':'tools/call','params':{'name':'principia_reverse_outline','arguments':{'input':'tests/fixtures/reverse_outline_clean.md','out_json':'data/raw/forbidden.json'}}}),\n"
+                    "    json.dumps({'jsonrpc':'2.0','id':4,'method':'tools/call','params':{'name':'episteme_route','arguments':{'platform':'gemini-web-antigravity','stage':3,'json':True}}}),\n"
+                    "    json.dumps({'jsonrpc':'2.0','id':5,'method':'tools/call','params':{'name':'episteme_validate','arguments':{}}}),\n"
+                    "    json.dumps({'jsonrpc':'2.0','id':6,'method':'tools/call','params':{'name':'episteme_verify_compute','arguments':{'raw_outputs':'tests/fixtures/raw_compute_outputs.json','input':'tests/fixtures/compute_draft_valid.md'}}}),\n"
+                    "    json.dumps({'jsonrpc':'2.0','id':7,'method':'tools/call','params':{'name':'episteme_verify_compute','arguments':{'raw_outputs':'tests/fixtures/raw_compute_outputs.json','input':'tests/fixtures/compute_draft_invalid.md'}}}),\n"
+                    "    json.dumps({'jsonrpc':'2.0','id':8,'method':'tools/call','params':{'name':'episteme_reverse_outline','arguments':{'input':'tests/fixtures/reverse_outline_clean.md','out_json':'data/raw/forbidden.json'}}}),\n"
                     "    json.dumps({'jsonrpc':'2.0','id':9,'method':'tools/call','params':{'name':'nonexistent_tool','arguments':{}}}),\n"
                     "    json.dumps({'jsonrpc':'2.0','id':10,'method':'ping'}),\n"
                     "]\n"
-                    "proc = subprocess.run([sys.executable,'scripts/principia_mcp.py'], input='\\n'.join(req_lines)+'\\n', capture_output=True, text=True, check=False)\n"
+                    "proc = subprocess.run([sys.executable,'scripts/episteme_mcp.py'], input='\\n'.join(req_lines)+'\\n', capture_output=True, text=True, check=False)\n"
                     "assert proc.returncode==0, proc.stderr\n"
                     "lines=[ln for ln in proc.stdout.splitlines() if ln.strip()]\n"
                     "assert len(lines)==10, (len(lines), lines)\n"
                     "resps={json.loads(ln)['id']: json.loads(ln) for ln in lines}\n"
                     "# 1. initialize\n"
                     "init_r=resps[1]['result']\n"
-                    "assert init_r['serverInfo']['name']=='principia-rd' and 'tools' in init_r['capabilities']\n"
+                    "assert init_r['serverInfo']['name']=='episteme-rd' and 'tools' in init_r['capabilities']\n"
                     "# 2. notification emitted zero lines (verified by len(lines)==10 for 10 ids)\n"
                     "# 3. ping\n"
                     "assert resps[2]['result']=={}\n"
@@ -1484,13 +1484,13 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
                     "tool_names=[t['name'] for t in resps[3]['result']['tools']]\n"
                     "mf=json.loads(Path('dist/chatgpt-codex-skills/plugin-manifest.json').read_text(encoding='utf-8'))\n"
                     "assert tool_names==mf['mcp_tools'], (tool_names, mf['mcp_tools'])\n"
-                    "# 5. principia_route\n"
+                    "# 5. episteme_route\n"
                     "r4=resps[4]['result']; assert r4['isError'] is False\n"
                     "p4=json.loads(r4['content'][0]['text'])\n"
                     "assert json.loads(p4['stdout'])['platform']=='gemini-web-antigravity'\n"
-                    "# 6. principia_validate\n"
+                    "# 6. episteme_validate\n"
                     "assert resps[5]['result']['isError'] is False\n"
-                    "# 7. principia_verify_compute valid vs invalid\n"
+                    "# 7. episteme_verify_compute valid vs invalid\n"
                     "assert resps[6]['result']['isError'] is False\n"
                     "assert resps[7]['result']['isError'] is True\n"
                     "# 8. immutable path blocked\n"
