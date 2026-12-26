@@ -1,4 +1,4 @@
-# Episteme R&D Multi-Platform Orchestration & Cross-App Stage Relay (v2.2.0-a)
+# Episteme R&D Multi-Platform Orchestration & Cross-App Stage Relay (v2.5.0)
 # Pure YAML subset parsed strictly via Python 3.10+ stdlib (no PyYAML required).
 schema_version: "0.1.0"
 
@@ -13,7 +13,7 @@ platforms:
     verifier_runtime: "local_cli_antigravity"
     context_isolation: "fresh_chat_per_section_packet"
     script_sandbox_network: false
-    notes: "Upload dist/gemini-skills/episteme-rd-orchestrator.zip (or modular ZIPs in dist/gemini-skills/modular/) via Customize -> Skills -> Upload (Gems were replaced by Skills in Dec 2026); keep scripts/episteme.py as local verifier."
+    notes: "Upload dist/release-bundles/episteme-rd-orchestrator-gemini.zip via Customize -> Skills -> Upload; track state with `python3 scripts/episteme.py status --workspace workspace/<slug>` and `python3 scripts/episteme.py next --workspace workspace/<slug> --target-app gemini --write`."
 
   chatgpt-project-plugins:
     skill_surface: "chatgpt_plugins_skills_and_codex"
@@ -28,7 +28,7 @@ platforms:
     verifier_runtime: "python_ada_or_local_cli_or_mcp"
     context_isolation: "project_scoped_chat_per_section_packet"
     script_sandbox_network: false
-    notes: "Upload dist/chatgpt-codex-skills/episteme-rd-orchestrator.zip (paired with dist/chatgpt-codex-skills/plugin-manifest.json) in Plugins -> Skills or use native .agents/skills/ in Codex; verify locally or via Codex/ADA."
+    notes: "Upload dist/release-bundles/episteme-rd-orchestrator-chatgpt-codex.zip (paired with plugin-manifest.json) in Plugins -> Skills; track state with `python3 scripts/episteme.py status --workspace workspace/<slug>` and `python3 scripts/episteme.py next --workspace workspace/<slug> --target-app chatgpt --write`."
 
   claude-cowork-code:
     skill_surface: "claude_skills_and_claude_code"
@@ -40,7 +40,7 @@ platforms:
     verifier_runtime: "direct_local_cli_or_mcp"
     context_isolation: "stateless_subtask_per_section_packet"
     script_sandbox_network: true
-    notes: "Upload dist/claude-skills/episteme-rd-orchestrator.zip (or modular ZIPs in dist/claude-skills/modular/) to claude.ai/plugins or Cowork; use hooks.json guard and direct local CLI/MCP verification."
+    notes: "Upload dist/release-bundles/episteme-rd-orchestrator-claude.zip to claude.ai/plugins or Cowork; track state with `python3 scripts/episteme.py status --workspace workspace/<slug>` and `python3 scripts/episteme.py next --workspace workspace/<slug> --target-app claude --write`."
 
   open-local-stack:
     skill_surface: "agents_md_and_local_skills"
@@ -51,7 +51,7 @@ platforms:
     verifier_runtime: "local_cli_100pct_offline_capable"
     context_isolation: "fresh_session_per_section_packet"
     script_sandbox_network: true
-    notes: "Works with DeepSeek, Ollama, Cursor, Aider, and OpenClaw using AGENTS.md, SKILL.md, and offline-capable stdlib scripts."
+    notes: "Works with DeepSeek, Ollama, Cursor, Aider, and OpenClaw using AGENTS.md and SKILL.md; track state with `python3 scripts/episteme.py status --workspace workspace/<slug>` and `python3 scripts/episteme.py next --workspace workspace/<slug> --target-app local --write`."
 
   hybrid-relay:
     skill_surface: "cross_app_file_handoff"
@@ -62,7 +62,7 @@ platforms:
     verifier_runtime: "local_cli_or_mcp_invariant"
     context_isolation: "isolated_packet_across_any_llm"
     script_sandbox_network: true
-    notes: "Default relay profile: move cleanly between Gemini, ChatGPT, Claude, and local models via state/ACTIVE_RESUME.md and discovery/packets/."
+    notes: "Default relay profile: move cleanly between Gemini, ChatGPT, Claude, and local models using `python3 scripts/episteme.py status --workspace workspace/<slug>` and `python3 scripts/episteme.py next --workspace workspace/<slug> --target-app auto --write`."
 
 stage_fallbacks:
   stage_1_landscape:

@@ -6,10 +6,10 @@ An open-source, cross-platform scientific and R&D agent kernel enforcing epistem
 
 ---
 
-## Core Architecture (`Main -> Sub -> Nano` · 4 Layers · 4 Strategies · `v2.4.0`)
+## Core Architecture (`Main -> Sub -> Nano` · 4 Layers · 4 Strategies · `v2.5.0`)
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the complete 4-layer file tree, 15-skill ownership map, canonical `workspace/<slug>/` path contract, and 5 context-adaptive article-type tracks, and [docs/UNIVERSAL_LLM_GUIDE.md](docs/UNIVERSAL_LLM_GUIDE.md) for drop-in usage across Claude Code, Codex/ChatGPT, Gemini, DeepSeek, Ollama, Cursor, Aider, and OpenClaw.
 
-**Unified CLI Facade & Local `stdio` MCP Server**: Every workflow command runs through `python3 scripts/episteme.py <subcommand>` (`init`, `probe`, `harvest`, `ideate`, `questions`, `screen`, `curate`, `packet`, `ingest-strategy`, `verify-refs`, `verify-compute`, `reverse-outline`, `preflight`, `disclosure`, `validate`, `check`, `route`, `status`, `mcp`). Live `--source auto` retrieval falls back by `--discipline` (arXiv + Crossref for `computational-ai`, Crossref + Europe PMC for `materials-chemical`, Europe PMC for `life-medical`/default). MCP-capable clients (Claude Desktop/Cowork, Claude Code, Cursor, Codex CLI) can launch `scripts/episteme_mcp.py` (`17` tools, strict schema validation) using [adapters/mcp/mcp-config-examples.json](adapters/mcp/mcp-config-examples.json).
+**Unified CLI Facade & Local `stdio` MCP Server**: Every workflow command runs through `python3 scripts/episteme.py <subcommand>` (`20` subcommands: `init`, `status`, `next`, `route`, `probe`, `harvest`, `ideate`, `questions`, `screen`, `curate`, `packet`, `ingest-strategy`, `verify-refs`, `verify-compute`, `reverse-outline`, `preflight`, `disclosure`, `validate`, `check`, `mcp`). Live `--source auto` retrieval falls back by `--discipline` (arXiv + Crossref for `computational-ai`, Crossref + Europe PMC for `materials-chemical`, Europe PMC for `life-medical`/default). MCP-capable clients (Claude Desktop/Cowork, Claude Code, Cursor, Codex CLI) can launch `scripts/episteme_mcp.py` (`18` tools including `episteme_next`, strict schema validation) using [adapters/mcp/mcp-config-examples.json](adapters/mcp/mcp-config-examples.json).
 
 **Four Author Workflow Strategies** (`schemas/workflow-strategies.yaml`, all converging on the same Scientific Truth Core):
 - `question-matrix-curated` — default review/SR lane ([docs/WORKFLOW_V2_LEAN.md](docs/WORKFLOW_V2_LEAN.md)): 70–100 landscape → 3-way boundary → `<=500`-char question matrix / Scopus chunks → isolated section packets → manual Mendeley binding.
@@ -44,27 +44,30 @@ All three AI platforms execute the same canonical `SKILL.md` bundles under `.age
 | **Anthropic** | Claude Code + Cowork / apps | `.claude-plugin/plugin.json` & `marketplace.json` | [adapters/claude/cowork-and-hooks-guide.md](adapters/claude/cowork-and-hooks-guide.md) | `.agents/skills/*/SKILL.md` |
 
 ## Cross-Platform Install Paths
-- **Google Antigravity / Gemini**: Load root `plugin.json` (`episteme-rd-kernel`) and `adapters/google/orchestration-guide.md`, upload `dist/gemini-skills/episteme-rd-orchestrator.zip` (or `modular/` ZIPs, strictly script-free) via **Customize → Skills → Upload**, or use legacy `<40`-file shards in `dist/gemini-app-bundles/`.
-- **OpenAI Codex / ChatGPT Business**: Register via `.agents/plugins/marketplace.json`, upload `dist/chatgpt-codex-skills/episteme-rd-orchestrator.zip` (paired with `plugin-manifest.json`) in **Plugins → Skills**, and follow `adapters/openai/codex-cloud-and-projects.md`.
-- **Claude Code / Cowork**: Install via `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`, or upload `dist/claude-skills/episteme-rd-orchestrator.zip` (and `modular/` ZIPs) to `claude.ai/plugins` / Cowork; see `adapters/claude/cowork-and-hooks-guide.md`.
+- **Google Antigravity / Gemini**: Load root `plugin.json` (`episteme-rd-kernel`) and `adapters/google/orchestration-guide.md`, upload `dist/release-bundles/episteme-rd-orchestrator-gemini.zip` (also built at `dist/gemini-skills/episteme-rd-orchestrator.zip`, strictly script-free) via **Customize → Skills → Upload**, or use legacy `<40`-file shards in `dist/gemini-app-bundles/`.
+- **OpenAI Codex / ChatGPT Business**: Register via `.agents/plugins/marketplace.json`, upload `dist/release-bundles/episteme-rd-orchestrator-chatgpt-codex.zip` (paired with `dist/release-bundles/plugin-manifest.json`) in **Plugins → Skills**, and follow `adapters/openai/codex-cloud-and-projects.md`.
+- **Claude Code / Cowork**: Install via `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`, or upload `dist/release-bundles/episteme-rd-orchestrator-claude.zip` (and `dist/claude-skills/modular/` ZIPs) to `claude.ai/plugins` / Cowork; see `adapters/claude/cowork-and-hooks-guide.md`.
 
 ## Data Sovereignty & Private Workspaces
 - Workspaces are provisioned on demand under gitignored `workspace/<project_slug>/` via `python3 scripts/init_workspace.py`.
 - See [docs/DATA_SOVEREIGNTY.md](docs/DATA_SOVEREIGNTY.md) for local-first defaults, zero third-party retention, licensing boundaries, and secret hygiene.
 
-## Quickstart
+## Beginner Onboarding Quickstart (3 Commands)
 ```bash
-# 1. Validate the kernel and all skill registrations
-python3 scripts/episteme.py validate
-
-# 2. Run the full deterministic check suite
-python3 scripts/episteme.py check
-
-# 3. Provision an isolated private workspace
+# 1. Provision an isolated private workspace
 python3 scripts/episteme.py init --slug my-study-slug --article-type critical-review --discipline agricultural-nanobiotechnology
 
-# 4. Build cross-platform skill bundles (Gemini, Claude/Cowork, ChatGPT/Codex, legacy shards)
-python3 scripts/build_platform_bundles.py
+# 2. Generate your deterministic 4-Part Relay Card & next-chat prompt
+python3 scripts/episteme.py next --workspace my-study-slug --target-app auto --write
+
+# 3. Open workspace/my-study-slug/handoffs/next_prompt.md and paste it into your LLM chat
+```
+
+## Developer & Verification Commands
+```bash
+python3 scripts/episteme.py validate          # Validate kernel and all 15 skill registrations
+python3 scripts/episteme.py check             # Run the full deterministic regression suite
+python3 scripts/build_platform_bundles.py     # Build Gemini, Claude/Cowork, ChatGPT/Codex, release-bundles & legacy shards
 ```
 
 ## Contributing Adapters & Lenses

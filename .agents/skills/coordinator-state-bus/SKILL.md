@@ -54,3 +54,11 @@ A downstream `Sub` or `Nano` worker MUST trigger upstream re-entry to `Main` (ap
 - **Immutability breach attempt**: Any step attempts to mutate `data/raw/` or `memory/semantic/metadata-lock.yaml`.
 
 On re-entry, `Main` must record the falsified/superseded claim in `synthesis/evidence_ledger.jsonl` via an ACE delta entry before re-planning.
+
+## 5. Mandatory 4-Part Relay Card (`episteme.py status` / `next`)
+At the end of every substantive stage turn or HCP pause, run `python3 scripts/episteme.py status --workspace workspace/<slug>` and emit the 4-Part `## Next Move (Relay Card)` footer via `python3 scripts/episteme.py next --workspace workspace/<slug> --target-app <app> --write`:
+1. **Completed & Verified** — actual verified on-disk files/counts only.
+2. **Your Scientific Decision (`HCP Z`)** — explicit human gate decision.
+3. **Local Verification Command** — pre-filled `python3 scripts/episteme.py ...` command.
+4. **Where to Go Next & Copy-Paste Prompt** — `SAME CHAT` vs. `OPEN FRESH CHAT`, attachments (with `[UPLOAD_SIZE_WARNING]` if `>200 KB` / `>1,500` lines), and self-contained prompt.
+

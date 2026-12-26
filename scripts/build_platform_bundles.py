@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
 import zipfile
 from pathlib import Path
@@ -12,7 +13,7 @@ from typing import Any
 
 CANONICAL_PLUGIN_NAME = "episteme-rd-kernel"
 ORCHESTRATOR_SKILL = "episteme-rd-orchestrator"
-BUNDLE_VERSION = "2.4.0"
+BUNDLE_VERSION = "2.5.0"
 MAX_BUNDLE_FILES = 39
 
 INCLUDE_PATHS = (
@@ -83,6 +84,7 @@ MCP_TOOLS = (
     "episteme_disclosure",
     "episteme_validate",
     "episteme_status",
+    "episteme_next",
 )
 
 
@@ -219,12 +221,23 @@ def _render_orchestrator_skill_md(target: str) -> str:
         "- `strict_confirmed`: Matches required architecture/method criteria; eligible for strict headline tallies.\n"
         "- `adjacent_context`: Related baseline/context retained for framing only; excluded from strict tallies.\n"
         "- `opposite_question_exclude`: Keyword-collision category errors or inverse-question papers; blocked from positive citation.\n\n"
-        "## Local Verification CLI Handoffs (`scripts/episteme.py`)\n"
-        "- `python3 scripts/episteme.py route --platform <profile> --stage <1..6>`\n"
+        "## Mandatory 4-Part Relay Card (End Every Stage / HCP Pause)\n"
+        "Every stage summary and HCP 1–6 pause MUST end with this exact 4-part footer (or run `python3 scripts/episteme.py next --workspace <slug> --target-app <app>`):\n"
+        "```markdown\n"
+        "## Next Move (Relay Card — Stage X -> Stage Y | HCP Z)\n"
+        "- **Completed & Verified:** <exact artifact paths + gate exit status>\n"
+        "- **Your Scientific Decision (HCP Z):** <decision required, or 'None'>\n"
+        "- **Where to Go Next:** `SAME CHAT` | `OPEN FRESH CHAT` in **<Target App>** (+ exact attachment KB/lines or local CLI command)\n"
+        "- **Copy-Paste Prompt for Next Chat:**\n"
+        "  > <ready-to-paste prompt for the next stage/section>\n"
+        "```\n\n"
+        "## Local Verification CLI Handoffs (`scripts/episteme.py` — 20 Subcommands)\n"
         "- `python3 scripts/episteme.py init --slug <slug> --strategy <strategy> --platform <profile>`\n"
+        "- `python3 scripts/episteme.py status --workspace <slug>` / `next --workspace <slug> --target-app <auto|gemini|claude|chatgpt|local> --write`\n"
+        "- `python3 scripts/episteme.py route --workspace <slug> --stage <1..6>`\n"
         "- `python3 scripts/episteme.py probe` / `harvest` / `ideate` / `questions` / `screen` / `curate` / `packet`\n"
         "- `python3 scripts/episteme.py ingest-strategy` / `verify-refs` / `verify-compute` / `reverse-outline` / `preflight` / `disclosure`\n"
-        "- `python3 scripts/episteme.py validate` / `check`\n\n"
+        "- `python3 scripts/episteme.py validate` / `check` / `mcp`\n\n"
         f"{refs_block}\n"
     )
 
@@ -358,6 +371,22 @@ def build_native_skill_bundles(root: Path, dist_root: Path) -> list[tuple[Path, 
     return generated
 
 
+def build_release_bundles(dist_root: Path) -> list[Path]:
+    release_dir = dist_root / "release-bundles"
+    release_dir.mkdir(parents=True, exist_ok=True)
+    copies = (
+        (dist_root / "gemini-skills" / f"{ORCHESTRATOR_SKILL}.zip", release_dir / f"{ORCHESTRATOR_SKILL}-gemini.zip"),
+        (dist_root / "claude-skills" / f"{ORCHESTRATOR_SKILL}.zip", release_dir / f"{ORCHESTRATOR_SKILL}-claude.zip"),
+        (dist_root / "chatgpt-codex-skills" / f"{ORCHESTRATOR_SKILL}.zip", release_dir / f"{ORCHESTRATOR_SKILL}-chatgpt-codex.zip"),
+        (dist_root / "chatgpt-codex-skills" / "plugin-manifest.json", release_dir / "plugin-manifest.json"),
+    )
+    out: list[Path] = []
+    for src, dst in copies:
+        shutil.copy2(src, dst)
+        out.append(dst)
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="build_platform_bundles.py",
@@ -392,6 +421,10 @@ def main(argv: list[str] | None = None) -> int:
     for zip_path, count in native_bundles:
         print(f"SKILL_BUNDLE: {zip_path.relative_to(root).as_posix()} ({count} files)")
     print(f"MANIFEST: {(dist_root / 'chatgpt-codex-skills' / 'plugin-manifest.json').relative_to(root).as_posix()}")
+
+    release_files = build_release_bundles(dist_root)
+    for rf in release_files:
+        print(f"RELEASE_BUNDLE: {rf.relative_to(root).as_posix()}")
 
     return 0
 

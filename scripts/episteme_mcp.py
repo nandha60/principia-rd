@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 SERVER_NAME = "episteme-rd"
-SERVER_VERSION = "2.4.0"
+SERVER_VERSION = "2.5.0"
 DEFAULT_PROTOCOL_VERSION = "2025-03-26"
 SUBPROCESS_TIMEOUT_SEC = 120
 
@@ -359,6 +359,31 @@ TOOL_SPECS: list[dict[str, Any]] = [
             }
         ),
         "flag_map": {"workspace": "--workspace", "json": "--json"},
+    },
+    {
+        "name": "episteme_next",
+        "subcommand": "next",
+        "description": "Emit a deterministic 4-Part Relay Card for the next verified stage, HCP gate, attachment telemetry, and target app.",
+        "inputSchema": _base_schema(
+            {
+                "workspace": {"type": "string", "description": "Workspace path or slug under workspace/."},
+                "target_app": {
+                    "type": "string",
+                    "enum": ["auto", "gemini", "claude", "chatgpt", "local"],
+                    "description": "Target LLM surface (default: auto from manifest.yaml).",
+                },
+                "section": {"type": "string", "description": "Optional section ID for Stage 5 packet selection."},
+                "write": {"type": "boolean", "description": "Write handoffs/next_prompt.md and update state/ACTIVE_RESUME.md pointer."},
+                "json": {"type": "boolean", "description": "Emit structured JSON payload instead of Markdown."},
+            }
+        ),
+        "flag_map": {
+            "workspace": "--workspace",
+            "target_app": "--target-app",
+            "section": "--section",
+            "write": "--write",
+            "json": "--json",
+        },
     },
 ]
 

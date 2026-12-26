@@ -12,20 +12,21 @@ Resolve the 4-slot routing plan (`skill_surface`, `native_connectors`, `verifier
 python3 scripts/episteme.py route --list
 python3 scripts/episteme.py route --workspace workspace/<slug> --stage 3 --json
 python3 scripts/episteme.py status --workspace workspace/<slug>
+python3 scripts/episteme.py next --workspace workspace/<slug> --target-app auto --write
 python3 scripts/episteme.py init --slug my-study --platform claude-cowork-code
 ```
-Every provisioned workspace records `primary_platform` and `allow_cross_app_relay: true` in `manifest.yaml` and a `## Platform Relay State` block in `state/ACTIVE_RESUME.md` pointing to `discovery/packets/`.
+Every provisioned workspace records `primary_platform` and `allow_cross_app_relay: true` in `manifest.yaml`, a `## Platform Relay State` block in `state/ACTIVE_RESUME.md` pointing to `discovery/packets/`, and a copy-paste 4-Part Relay Card written to `handoffs/next_prompt.md` by `episteme.py next --write`.
 
 ### Native `SKILL.md` Bundle Outputs (`python3 scripts/build_platform_bundles.py`)
-Running `python3 scripts/build_platform_bundles.py` builds 3 native upload folders (plus legacy `<40`-file `dist/gemini-app-bundles/` shards):
-- **Gemini Skills (`dist/gemini-skills/`)** — strictly script-free (`.md`/`.yaml`/`.json`/`.csv`/`.txt`/`.pdf` only). On `gemini.google.com` or `chrome://skills`, open **Customize → Skills → Upload** and upload `episteme-rd-orchestrator.zip` (or individual ZIPs under `modular/`). Gems were replaced by Skills in Dec 2026.
-- **Claude / Cowork (`dist/claude-skills/`)** — upload `episteme-rd-orchestrator.zip` (or individual ZIPs under `modular/`) via `claude.ai/plugins` or Cowork, keeping local verification via `scripts/episteme.py` or `stdio` MCP.
-- **ChatGPT / Codex (`dist/chatgpt-codex-skills/`)** — upload `episteme-rd-orchestrator.zip` via **Plugins → Skills** (`@`-mentionable) or discover native `.agents/skills/` directly in Codex (`$` / `/skills`). Companion metadata lives in `plugin-manifest.json`.
+Running `python3 scripts/build_platform_bundles.py` builds 3 native upload folders, platform-suffixed release artifacts under `dist/release-bundles/` (`episteme-rd-orchestrator-gemini.zip`, `episteme-rd-orchestrator-claude.zip`, `episteme-rd-orchestrator-chatgpt-codex.zip`, and `plugin-manifest.json`), and legacy `<40`-file `dist/gemini-app-bundles/` shards:
+- **Gemini Skills (`dist/gemini-skills/` & `dist/release-bundles/episteme-rd-orchestrator-gemini.zip`)** — strictly script-free (`.md`/`.yaml`/`.json`/`.csv`/`.txt`/`.pdf` only). On `gemini.google.com` or `chrome://skills`, open **Customize → Skills → Upload** and upload `episteme-rd-orchestrator-gemini.zip` (or individual ZIPs under `modular/`). Gems were replaced by Skills in Dec 2026.
+- **Claude / Cowork (`dist/claude-skills/` & `dist/release-bundles/episteme-rd-orchestrator-claude.zip`)** — upload `episteme-rd-orchestrator-claude.zip` (or individual ZIPs under `modular/`) via `claude.ai/plugins` or Cowork, keeping local verification via `scripts/episteme.py` or `stdio` MCP.
+- **ChatGPT / Codex (`dist/chatgpt-codex-skills/` & `dist/release-bundles/episteme-rd-orchestrator-chatgpt-codex.zip`)** — upload `episteme-rd-orchestrator-chatgpt-codex.zip` via **Plugins → Skills** (`@`-mentionable) or discover native `.agents/skills/` directly in Codex (`$` / `/skills`). Companion metadata lives in `plugin-manifest.json`.
 
 ### Zero-Dependency Local `stdio` MCP Server (`scripts/episteme_mcp.py`)
-Any MCP-capable client (Claude Desktop/Cowork, Claude Code, Cursor, Codex CLI) can invoke all 17 deterministic gates over newline-delimited JSON-RPC 2.0 `stdio` with strict `additionalProperties: false` validation and built-in immutable-path enforcement:
+Any MCP-capable client (Claude Desktop/Cowork, Claude Code, Cursor, Codex CLI) can invoke all 18 deterministic gates (including `episteme_next`) over newline-delimited JSON-RPC 2.0 `stdio` with strict `additionalProperties: false` validation and built-in immutable-path enforcement:
 ```bash
-python3 scripts/episteme.py mcp --list-tools   # inspect all 17 MCP tool schemas
+python3 scripts/episteme.py mcp --list-tools   # inspect all 18 MCP tool schemas
 python3 scripts/episteme.py mcp                # launch stdio MCP server
 ```
 Ready-to-paste client snippets live in [adapters/mcp/mcp-config-examples.json](../adapters/mcp/mcp-config-examples.json).

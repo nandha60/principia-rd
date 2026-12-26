@@ -1442,7 +1442,7 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
                     "assert set(md['supported_strategies'])=={'question-matrix-curated','figures-first-empirical','atomic-notes-zettelkasten','manuscript-rescue-revision'}, md\n"
                     "assert md['orchestrator_skill']=='episteme-rd-orchestrator'\n"
                     "assert md['mcp_server']=='scripts/episteme_mcp.py' and md['mcp_transport']=='stdio'\n"
-                    "assert len(md['mcp_tools'])==17 and 'episteme_route' in md['mcp_tools'] and 'episteme_status' in md['mcp_tools'], md\n"
+                    "assert len(md['mcp_tools'])==18 and 'episteme_route' in md['mcp_tools'] and 'episteme_status' in md['mcp_tools'] and 'episteme_next' in md['mcp_tools'], md\n"
                     "sys.exit(0)\n"
                 ),
             ),
@@ -1837,6 +1837,105 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
                     "    assert res[1]['error']['code']==-32602 and 'bogus_key' in res[1]['error']['message'], res[1]\n"
                     "    assert res[2]['result']['isError'] is True and 'IMMUTABLE_PATH_BLOCKED' in res[2]['result']['content'][0]['text'], res[2]\n"
                     "    assert res[3]['result']['isError'] is False, res[3]\n"
+                    "sys.exit(0)\n"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="v250_relay_conductor_stages_and_strategies",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys, tempfile\n"
+                    "from pathlib import Path\n"
+                    "with tempfile.TemporaryDirectory() as td:\n"
+                    "    tp=Path(td)\n"
+                    "    ri=subprocess.run([sys.executable,'scripts/episteme.py','init','--slug','rc-demo','--base-dir',str(tp),'--article-type','critical-review','--discipline','agricultural-nanobiotechnology','--strategy','question-matrix-curated','--platform','gemini-web-antigravity'],capture_output=True,text=True,check=False)\n"
+                    "    assert ri.returncode==0, ri.stderr\n"
+                    "    ws=tp/'rc-demo'\n"
+                    "    rn=subprocess.run([sys.executable,'scripts/episteme.py','next','--workspace',str(ws),'--target-app','gemini','--write'],capture_output=True,text=True,check=False)\n"
+                    "    assert rn.returncode==0, rn.stderr\n"
+                    "    out=rn.stdout\n"
+                    "    assert '## Next Move (Relay Card' in out and 'Completed & Verified:' in out and 'Your Scientific Decision' in out and 'Where to Go Next & Copy-Paste Prompt:' in out and 'Copy-Paste Prompt:' in out, out\n"
+                    "    np=ws/'handoffs'/'next_prompt.md'\n"
+                    "    assert np.is_file() and '## Next Move (Relay Card' in np.read_text(encoding='utf-8')\n"
+                    "    ar=(ws/'state'/'ACTIVE_RESUME.md').read_text(encoding='utf-8')\n"
+                    "    assert '## Next Move Pointer' in ar, ar\n"
+                    "    rj=subprocess.run([sys.executable,'scripts/episteme.py','next','--workspace',str(ws),'--target-app','claude','--json'],capture_output=True,text=True,check=False)\n"
+                    "    assert rj.returncode==0, rj.stderr\n"
+                    "    jd=json.loads(rj.stdout)\n"
+                    "    assert jd['target_app']=='claude' and 'stage_from' in jd and 'stage_to' in jd and 'copy_paste_prompt' in jd, jd.keys()\n"
+                    "    rm=subprocess.run([sys.executable,'scripts/episteme.py','next','--workspace',str(tp/'missing-ws')],capture_output=True,text=True,check=False)\n"
+                    "    assert rm.returncode==1, rm.returncode\n"
+                    "    rf=subprocess.run([sys.executable,'scripts/episteme.py','init','--slug','rc-ff','--base-dir',str(tp),'--article-type','original-research-empirical','--discipline','materials-chemical','--strategy','figures-first-empirical','--platform','open-local-stack'],capture_output=True,text=True,check=False)\n"
+                    "    assert rf.returncode==0, rf.stderr\n"
+                    "    rnf=subprocess.run([sys.executable,'scripts/episteme.py','next','--workspace',str(tp/'rc-ff'),'--json'],capture_output=True,text=True,check=False)\n"
+                    "    assert rnf.returncode==0 and json.loads(rnf.stdout)['profile']['workflow_strategy']=='figures-first-empirical', rnf.stdout\n"
+                    "sys.exit(0)\n"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="v250_orchestrator_skill_and_release_bundles",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, sys, zipfile\n"
+                    "from pathlib import Path\n"
+                    "rel=Path('dist/release-bundles')\n"
+                    "expected=['episteme-rd-orchestrator-gemini.zip','episteme-rd-orchestrator-claude.zip','episteme-rd-orchestrator-chatgpt-codex.zip','plugin-manifest.json']\n"
+                    "for fn in expected:\n"
+                    "    assert (rel/fn).is_file(), f'Missing {rel/fn}'\n"
+                    "mf=json.loads((rel/'plugin-manifest.json').read_text(encoding='utf-8'))\n"
+                    "assert mf['bundle_version']=='2.5.0', mf\n"
+                    "assert len(mf['mcp_tools'])==18 and 'episteme_next' in mf['mcp_tools'], mf\n"
+                    "for zname in expected[:3]:\n"
+                    "    zp=rel/zname\n"
+                    "    with zipfile.ZipFile(zp) as zf:\n"
+                    "        assert zf.testzip() is None, zp\n"
+                    "        md=zf.read('episteme-rd-orchestrator/SKILL.md').decode('utf-8')\n"
+                    "        assert '## Next Move (Relay Card' in md, zname\n"
+                    "        assert 'OPEN FRESH CHAT' in md and 'SAME CHAT' in md, zname\n"
+                    "        for cmd in ['init','status','next','route','probe','harvest','ideate','questions','screen','curate','packet','ingest-strategy','verify-refs','verify-compute','reverse-outline','preflight','disclosure','validate','check','mcp']:\n"
+                    "            assert cmd in md, (zname, cmd)\n"
+                    "sys.exit(0)\n"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="v250_mcp_next_and_arxiv_hyphen_filter",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys, tempfile\n"
+                    "from pathlib import Path\n"
+                    "with tempfile.TemporaryDirectory() as td:\n"
+                    "    tp=Path(td)\n"
+                    "    ri=subprocess.run([sys.executable,'scripts/episteme.py','init','--slug','mcp-next','--base-dir',str(tp),'--article-type','critical-review','--discipline','computational-ai'],capture_output=True,text=True,check=False)\n"
+                    "    assert ri.returncode==0, ri.stderr\n"
+                    "    ws=tp/'mcp-next'\n"
+                    "    reqs=[\n"
+                    "        json.dumps({'jsonrpc':'2.0','id':1,'method':'tools/call','params':{'name':'episteme_next','arguments':{'workspace':str(ws),'target_app':'gemini','json':True}}}),\n"
+                    "        json.dumps({'jsonrpc':'2.0','id':2,'method':'tools/call','params':{'name':'episteme_next','arguments':{'workspace':str(ws),'bogus':1}}}),\n"
+                    "    ]\n"
+                    "    pm=subprocess.run([sys.executable,'scripts/episteme_mcp.py'],input='\\n'.join(reqs)+'\\n',capture_output=True,text=True,check=False)\n"
+                    "    assert pm.returncode==0, pm.stderr\n"
+                    "    res={json.loads(ln)['id']:json.loads(ln) for ln in pm.stdout.splitlines() if ln.strip()}\n"
+                    "    assert res[1]['result']['isError'] is False, res[1]\n"
+                    "    p1=json.loads(res[1]['result']['content'][0]['text'])\n"
+                    "    assert json.loads(p1['stdout'])['target_app']=='gemini'\n"
+                    "    assert res[2]['error']['code']==-32602, res[2]\n"
+                    "    sys.path.insert(0,'.agents/skills/epistemic-perspective-engine/scripts')\n"
+                    "    import litmap_gap_analyzer as lga\n"
+                    "    for code in ['quant-ph','hep-th','hep-ph','cond-mat','astro-ph','gr-qc','q-bio','q-fin']:\n"
+                    "        assert lga._is_noise_concept(code) is True, code\n"
+                    "    assert lga._is_noise_concept('retrieval-augmented generation') is False\n"
                     "sys.exit(0)\n"
                 ),
             ),

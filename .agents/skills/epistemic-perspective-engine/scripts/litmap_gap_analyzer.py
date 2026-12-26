@@ -140,6 +140,11 @@ def load_corpus(input_path: Path) -> list[dict[str, Any]]:
 
 
 ARXIV_CATEGORY_RE = re.compile(r"^[a-z]{2,6}\.[a-z]{2,4}(?:-[a-z]{2})?$", re.IGNORECASE)
+ARXIV_HYPHEN_CODES = frozenset({
+    "quant-ph", "hep-th", "hep-ph", "hep-ex", "hep-lat",
+    "cond-mat", "astro-ph", "gr-qc", "math-ph", "nlin",
+    "nucl-th", "nucl-ex", "q-bio", "q-fin",
+})
 GENERIC_CONCEPT_NOISE = {
     "emulsion", "emulsions", "nanoemulsion", "nanoemulsions", "nanotechnology",
     "nanoparticle", "nanoparticles", "nanostructures", "nanomaterial", "nanosystems",
@@ -157,7 +162,7 @@ GENERIC_CONCEPT_NOISE = {
 
 def _is_noise_concept(concept: str) -> bool:
     c = concept.strip().lower()
-    if not c or c in GENERIC_CONCEPT_NOISE:
+    if not c or c in GENERIC_CONCEPT_NOISE or c in ARXIV_HYPHEN_CODES:
         return True
     if ARXIV_CATEGORY_RE.match(c):
         return True

@@ -40,6 +40,7 @@ REQUIRED_FILES = (
     "schemas/platform-routing.yaml",
     "scripts/validate_kernel.py",
     "scripts/workspace_status.py",
+    "scripts/relay_conductor.py",
 )
 
 

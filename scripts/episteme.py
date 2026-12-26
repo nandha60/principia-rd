@@ -99,6 +99,11 @@ SUBCOMMANDS: dict[str, tuple[str, tuple[str, ...], str]] = {
         (),
         "Inspect workspace profile, stage/HCP progress, and exact next command",
     ),
+    "next": (
+        "scripts/relay_conductor.py",
+        (),
+        "Emit deterministic 4-Part Relay Card for next verified stage and HCP gate",
+    ),
     "mcp": (
         "scripts/episteme_mcp.py",
         (),
