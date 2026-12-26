@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-USER_AGENT = "episteme-rd/2.4.0"
+USER_AGENT = "episteme-rd/2.5.0"
 DOI_PREFIX_RE = re.compile(r"^(?:https?://(?:dx\.)?doi\.org/|doi:)", re.IGNORECASE)
 DEPRECATED_UNPAYWALL_SEARCH_RE = re.compile(r"/v2/search(?:\b|/|\?|$)", re.IGNORECASE)
 OA_OPEN_VALUES = {"open", "gold", "green", "hybrid", "bronze", "oa", "true"}

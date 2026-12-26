@@ -52,7 +52,7 @@ Exits `0` with compact JSON buckets (`novel_candidates`, `already_screened`, `pr
 Run context-adaptive TF-IDF+BM25 triage (`exhaustive_prisma` / `broad_mapping_prisma` / `purposive_snowball` / `targeted_comparator` / `targeted_benchmark`) emitting `discovery/04_screening_triage.json` and exact PRISMA conservation counts:
 
 ```bash
-python3 .agents/skills/prisma-s-calibration/scripts/screen_corpus_funnel.py \
+python3 scripts/episteme.py screen \
   --input discovery/02_corpus_unified.jsonl --article-type systematic-review \
   --out-funnel discovery/04_screening_triage.json --out-prisma discovery/prisma_counts.json
 ```

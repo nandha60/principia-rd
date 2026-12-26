@@ -29,7 +29,7 @@ Load formatting rules from `profiles/publisher_profiles.yaml`:
 Validate `.md`/`.qmd` manuscripts against `profiles/quarto_profiles.yaml` (or `profiles/publisher_profiles.yaml`) caps (`max_words`, `max_abstract_words`, `max_references`, `max_figures`, `max_tables`), heading hierarchy, image alt-text, and retracted/withdrawn ledger keys:
 
 ```bash
-python3 .agents/skills/publisher-compiler/scripts/preflight_check.py \
+python3 scripts/episteme.py preflight \
   --input tests/fixtures/preflight_valid.qmd \
   --profile ieee \
   --ledger tests/fixtures/cite_slots_ledger.jsonl

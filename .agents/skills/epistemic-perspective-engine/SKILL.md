@@ -56,7 +56,7 @@ Bridges Stage 1 scoping (`01_scoping-map_*.md`) and `fetch_open_metadata.py` out
 - Excludes retracted records, tracks `review_saturation_ratio`, blocks `systematic-review` on thin/review-heavy pools, and emits 5 ranked blueprints with Stratum A/B targets.
 
 ```bash
-python3 .agents/skills/epistemic-perspective-engine/scripts/litmap_gap_analyzer.py \
+python3 scripts/episteme.py ideate \
   --input discovery/02_corpus_unified.jsonl \
   --article-type systematic-review \
   --seed-idea "botanical nanoemulsion stability" \

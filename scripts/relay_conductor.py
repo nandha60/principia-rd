@@ -10,14 +10,25 @@ import sys
 from pathlib import Path
 from typing import Any
 
-# Reuse canonical state-detection helpers so `status` and `next` stay 100% consistent
+# Reuse canonical state-detection engine so `status` and `next` stay 100% consistent
 _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
-from workspace_status import inspect_workspace, _first_draft  # noqa: E402
+from workspace_status import (  # noqa: E402
+    _discover_figures_outline,
+    _discover_harvest_path,
+    _discover_packets,
+    _is_locked_evidence_boundary,
+    _is_real_draft,
+    _is_valid_gold_seeds,
+    _is_valid_outline,
+    inspect_workspace,
+)
 
-TARGET_APPS = ("auto", "gemini", "claude", "chatgpt", "local")
+TARGET_APPS = ("auto", "gemini", "claude", "chatgpt", "notebooklm", "local")
+WEB_CHAT_APPS = frozenset({"gemini", "claude", "chatgpt", "notebooklm"})
+NON_NOTEBOOKLM_EXTS = frozenset({".json", ".jsonl", ".csv", ".yaml", ".yml"})
 UPLOAD_MAX_KB = 200.0
 UPLOAD_MAX_LINES = 1500
 
@@ -25,6 +36,7 @@ APP_LABELS: dict[str, str] = {
     "gemini": "Gemini Skills",
     "claude": "Claude / Cowork",
     "chatgpt": "ChatGPT / Codex",
+    "notebooklm": "NotebookLM",
     "local": "Local CLI / Antigravity",
 }
 
@@ -46,6 +58,8 @@ def _resolve_workspace_strict(raw: str) -> Path:
 
 def _map_platform_to_app(primary_platform: str) -> str:
     plat = primary_platform.strip().lower()
+    if "notebooklm" in plat:
+        return "notebooklm"
     if "gemini" in plat:
         return "gemini"
     if "claude" in plat or "cowork" in plat:
@@ -88,7 +102,7 @@ def _json_record_count(path: Path) -> int | None:
             if isinstance(data, list):
                 return len(data)
             if isinstance(data, dict):
-                for key in ("records", "entries", "items", "questions", "display_assets", "simulated_ideas"):
+                for key in ("records", "entries", "items", "questions", "display_assets", "simulated_ideas", "sections"):
                     if isinstance(data.get(key), list):
                         return len(data[key])
     except (OSError, json.JSONDecodeError):
@@ -96,46 +110,24 @@ def _json_record_count(path: Path) -> int | None:
     return None
 
 
-def _discover_packets(ws: Path) -> list[tuple[str, Path]]:
-    pdir = ws / "discovery" / "packets"
-    if not pdir.is_dir():
-        return []
-    found: list[tuple[str, Path]] = []
-    for p in sorted(pdir.glob("packet_*.md")):
-        sec_id = p.stem.replace("packet_", "", 1).strip()
-        if sec_id:
-            found.append((sec_id, p))
-    return found
-
-
-def _next_undrafted_packet(ws: Path, explicit_section: str | None = None) -> tuple[str, Path] | None:
-    packets = _discover_packets(ws)
-    if not packets:
-        return None
-    if explicit_section:
-        target = explicit_section.strip()
-        for sid, p in packets:
-            if sid == target:
-                return (sid, p)
-        raise FileNotFoundError(
-            f"Requested packet for section '{target}' not found under {ws / 'discovery' / 'packets'}. "
-            f"Available sections: {', '.join(s for s, _ in packets)}."
-        )
-    mdir = ws / "manuscript"
-    for sid, p in packets:
-        drafted = (mdir / f"section_{sid}.md").is_file() or (mdir / f"section_{sid}.qmd").is_file()
-        if not drafted:
-            return (sid, p)
-    return packets[0]
-
-
 def _tailor_prompt(app: str, body: str) -> str:
     if app == "gemini":
         return f"/episteme-rd-orchestrator\n{body}"
+    if app == "notebooklm":
+        return (
+            "[NotebookLM — upload ONLY .md/.txt/.pdf sources (do not upload raw .json/.jsonl/.csv); "
+            "ground every answer strictly in uploaded sources with passage citations]\n" + body
+        )
     if app == "claude":
-        return f"[Claude / Cowork — use local stdio MCP tools (`episteme_status`, `episteme_next`, `episteme_verify_refs`, `episteme_verify_compute`) when available]\n{body}"
+        return (
+            "[Claude / Cowork — use local stdio MCP tools (`episteme_status`, `episteme_next`, "
+            "`episteme_verify_refs`, `episteme_verify_compute`) when available]\n" + body
+        )
     if app == "chatgpt":
-        return f"[ChatGPT / Codex — invoke via `episteme-rd-orchestrator` plugin/skill or Codex `.agents/skills/`]\n{body}"
+        return (
+            "[ChatGPT / Codex — invoke via `episteme-rd-orchestrator` plugin/skill or Codex `.agents/skills/`]\n"
+            + body
+        )
     return f"[Local CLI / Antigravity — execute via `AGENTS.md` + `scripts/episteme.py`]\n{body}"
 
 
@@ -151,37 +143,41 @@ def build_relay_card(
     art = prof["article_type"]
     disc = prof["discipline"]
     strategy = prof["workflow_strategy"]
+    state_key = status["state_key"]
     app = _map_platform_to_app(prof["primary_platform"]) if target_app == "auto" else target_app
     app_label = APP_LABELS[app]
 
-    # Inspect verified artifacts & counts on disk
+    # Artifact paths for accurate telemetry & .md-preferred attachment resolution
     raw_dir = ws / "data" / "raw"
     raw_files = sorted(p for p in raw_dir.rglob("*") if p.is_file() and not p.name.startswith(".")) if raw_dir.is_dir() else []
-    harvest_json = ws / "discovery" / "02_harvest_report.json"
-    harvest_jsonl = ws / "discovery" / "02_corpus_unified.jsonl"
-    harvest_alt = sorted((ws / "discovery").glob("02_*.json")) if (ws / "discovery").is_dir() else []
-    harvest_path = harvest_json if harvest_json.is_file() else (harvest_jsonl if harvest_jsonl.is_file() else (harvest_alt[0] if harvest_alt else None))
-    ideate_path = ws / "discovery" / "03_landscape_ideation.json"
+    harvest_path = _discover_harvest_path(ws)
+    ideate_json = ws / "discovery" / "03_landscape_ideation.json"
+    ideate_md = ws / "handoffs" / f"02_problem-options_{slug}.md"
+    if not ideate_md.is_file():
+        alts = sorted((ws / "handoffs").glob("02_problem-options*.md")) if (ws / "handoffs").is_dir() else []
+        if alts:
+            ideate_md = alts[0]
     eb_path = ws / "discovery" / "evidence_boundary.json"
     outline_path = ws / "discovery" / "outline.json"
+    gold_seeds_path = ws / "discovery" / "gold_seeds.json"
+    screen_path = ws / "discovery" / "04_screening_triage.json"
     qm_path = ws / "discovery" / "01_question_matrix.json"
     sb_path = ws / "discovery" / "section_batches.json"
-    screen_path = ws / "discovery" / "04_screening_triage.json"
     pool_path = ws / "synthesis" / "master_reference_pool.json"
     fig_dir = ws / "manuscript" / "figures"
     tbl_dir = ws / "manuscript" / "tables"
     fig_files = sorted(p for p in fig_dir.glob("*") if p.is_file() and not p.name.startswith(".")) if fig_dir.is_dir() else []
     tbl_files = sorted(p for p in tbl_dir.glob("*") if p.is_file() and not p.name.startswith(".")) if tbl_dir.is_dir() else []
-    fig_outline_path = ws / "discovery" / "figures_outline.json"
-    if not fig_outline_path.is_file():
-        alt_fo = ws / "discovery" / "outline_figures_first.json"
-        fig_outline_path = alt_fo if alt_fo.is_file() else fig_outline_path
+    fig_outline_json = _discover_figures_outline(ws)
+    fig_outline_md = ws / "handoffs" / "01_figures-outline.md"
     notes_dir = ws / "notes"
     note_files = sorted(p for p in notes_dir.glob("*.md") if p.is_file() and not p.name.startswith(".")) if notes_dir.is_dir() else []
-    draft_path = _first_draft(ws)
-    mendeley_path = ws / "references" / "mendeley_binding_checklist.csv"
     packets = _discover_packets(ws)
+    packet_map = {sid: p for sid, p in packets}
+    draft_path = Path(status["assembled_draft"]) if status["assembled_draft"] else None
+    mendeley_path = ws / "references" / "mendeley_binding_checklist.csv"
 
+    # Build verified-artifacts list (explicitly flagging template stubs as NOT verified)
     verified: list[str] = [f"`manifest.yaml` (`{art}`, `{disc}`, `{strategy}`)"]
     if raw_files:
         verified.append(f"`data/raw/` ({len(raw_files)} immutable file(s))")
@@ -189,306 +185,273 @@ def build_relay_card(
         cnt = _json_record_count(harvest_path)
         lbl = f" ({cnt} records)" if cnt is not None else ""
         verified.append(f"`{harvest_path.relative_to(ws).as_posix()}`{lbl}")
-    if ideate_path.is_file():
-        cnt = _json_record_count(ideate_path)
-        verified.append(f"`discovery/03_landscape_ideation.json`" + (f" ({cnt} items)" if cnt is not None else ""))
-    if eb_path.is_file():
-        verified.append("`discovery/evidence_boundary.json`")
+    if ideate_json.is_file():
+        cnt = _json_record_count(ideate_json)
+        verified.append("`discovery/03_landscape_ideation.json`" + (f" ({cnt} ideas)" if cnt is not None else ""))
+    if _is_locked_evidence_boundary(eb_path):
+        verified.append("`discovery/evidence_boundary.json` (locked)")
+    if _is_valid_outline(outline_path):
+        cnt = _json_record_count(outline_path)
+        verified.append("`discovery/outline.json`" + (f" ({cnt} sections)" if cnt is not None else ""))
+    if _is_valid_gold_seeds(gold_seeds_path):
+        verified.append("`discovery/gold_seeds.json`")
+    if screen_path.is_file():
+        verified.append("`discovery/04_screening_triage.json`")
     if qm_path.is_file():
         cnt = _json_record_count(qm_path)
         verified.append("`discovery/01_question_matrix.json`" + (f" ({cnt} questions)" if cnt is not None else ""))
-    if screen_path.is_file():
-        verified.append("`discovery/04_screening_triage.json`")
+    if sb_path.is_file():
+        verified.append("`discovery/section_batches.json`")
     if pool_path.is_file():
         cnt = _json_record_count(pool_path)
         verified.append("`synthesis/master_reference_pool.json`" + (f" ({cnt} records)" if cnt is not None else ""))
     if packets:
         verified.append(f"`discovery/packets/` ({len(packets)} packet(s): {', '.join(s for s, _ in packets)})")
+    if status["drafted_sections"]:
+        verified.append(f"`manuscript/section_*.md` ({len(status['drafted_sections'])} drafted: {', '.join(status['drafted_sections'])})")
     if fig_files:
         verified.append(f"`manuscript/figures/` ({len(fig_files)} file(s))")
     if tbl_files:
         verified.append(f"`manuscript/tables/` ({len(tbl_files)} file(s))")
-    if fig_outline_path.is_file():
-        verified.append(f"`{fig_outline_path.relative_to(ws).as_posix()}`")
-    if draft_path is not None:
+    if fig_outline_json is not None:
+        verified.append(f"`{fig_outline_json.relative_to(ws).as_posix()}`")
+    if draft_path is not None and _is_real_draft(draft_path):
         verified.append(f"`{draft_path.relative_to(ws).as_posix()}`")
     if mendeley_path.is_file():
         verified.append("`references/mendeley_binding_checklist.csv`")
 
-    # Deterministic stage transition selection (NEVER emit a prompt for nonexistent files)
+    # Determine decision, attachments (.md-preferred), missing prereq, and prompt body per state_key
     missing_prereq: str | None = None
     attachments: list[Path] = []
-    chat_mode = "SAME CHAT"
-    stage_from = 0
-    stage_to = 1
-    hcp = "HCP 1"
     decision = ""
-    local_cmd = ""
     prompt_body = ""
+    local_cmd = status["next_command"]
 
-    if strategy == "figures-first-empirical":
-        if not raw_files:
-            stage_from, stage_to, hcp = 0, 1, "HCP 1"
-            chat_mode = "SAME CHAT"
-            missing_prereq = "data/raw/* (immutable experimental or computational outputs)"
-            decision = "Archive locked raw data/computation outputs into `data/raw/` before generating figures or drafting."
-            local_cmd = f"python3 scripts/episteme.py status --workspace {ws_disp}"
-            prompt_body = (
-                f"Workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`) is initialized at Stage 0.\n"
-                "Do NOT fabricate measurements or outputs. Help define the locked `data/raw/` archive checklist and "
-                "reproducible analysis script contract, then pause at HCP 1."
-            )
-        elif not fig_files:
-            stage_from, stage_to, hcp = 1, 2, "HCP 2"
-            chat_mode = "SAME CHAT"
-            missing_prereq = "manuscript/figures/* (locked display assets)"
-            decision = "Approve the planned figure/table display list anchored to `data/raw/` before drafting prose."
-            local_cmd = (
-                f"python3 scripts/episteme.py route --workspace {ws_disp} --stage 2 "
-                f"--strategy {strategy} --article-type {art} --discipline {disc}"
-            )
-            prompt_body = (
-                f"Workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`) has locked raw files in `data/raw/`.\n"
-                "Propose the exact locked figures and summary tables required from `data/raw/` (no AI-generated data images), "
-                "and pause at HCP 2."
-            )
-        elif not fig_outline_path.is_file():
-            stage_from, stage_to, hcp = 2, 3, "HCP 2"
-            chat_mode = "SAME CHAT"
-            missing_prereq = "discovery/figures_outline.json (Whitesides skeletal outline)"
-            decision = "Run `ingest-strategy --mode figures-first` and approve the Methods -> Results -> Discussion -> Intro -> Abstract outline."
-            local_cmd = (
-                f"python3 scripts/episteme.py ingest-strategy --mode figures-first "
-                f"--figures-dir {ws_disp}/manuscript/figures --raw-data-dir {ws_disp}/data/raw "
-                f"--out-outline {ws_disp}/discovery/figures_outline.json "
-                f"--out-md {ws_disp}/handoffs/01_figures-outline.md"
-            )
-            attachments = [p for p in [*fig_files[:3], *tbl_files[:2]] if p.is_file()]
-            prompt_body = (
-                f"Workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`) has locked figures/tables on disk.\n"
-                "Confirm the Whitesides drafting order (Methods -> Results -> Discussion -> Introduction -> Abstract) "
-                "and list comparator papers needed before drafting. Pause at HCP 2."
-            )
-        elif draft_path is None:
-            stage_from, stage_to, hcp = 3, 4, "HCP 4"
-            chat_mode = "OPEN FRESH CHAT"
-            decision = "Verify comparator pool (if external citations are needed) and approve drafting Methods -> Results -> Discussion from locked display assets."
-            local_cmd = (
-                f"python3 scripts/episteme.py harvest --live --source auto --discipline {disc} "
-                f"--mailto you@example.org --query \"<comparator topic>\" "
-                f"--out-json {ws_disp}/discovery/02_comparator_harvest.json "
-                f"--queue-csv {ws_disp}/requests/author_pdf_queue.csv"
-            )
-            attachments = [fig_outline_path] + ([pool_path] if pool_path.is_file() else [])
-            prompt_body = (
-                f"HCP 2/3 approved for workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`).\n"
-                "Draft Methods, Results, and Discussion strictly from the attached locked outline and verified raw metrics "
-                "(no invented numbers or DOIs). End with the Stage 4 -> Stage 5 Relay Card pausing at HCP 5."
-            )
-        elif not mendeley_path.is_file() and pool_path.is_file():
-            stage_from, stage_to, hcp = 4, 5, "HCP 5"
-            chat_mode = "SAME CHAT"
-            decision = "Verify exact compute/numeric parity, comparator citations, and empirical voice ownership."
-            local_cmd = (
-                f"python3 scripts/episteme.py verify-refs --input {draft_path.as_posix()} "
-                f"--master-pool {ws_disp}/synthesis/master_reference_pool.json "
-                f"--discipline {disc} --out-mendeley-csv {ws_disp}/references/mendeley_binding_checklist.csv"
-            )
-            attachments = [draft_path, pool_path]
-            prompt_body = (
-                f"Verify workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`) draft `{draft_path.name}` against "
-                "the attached comparator pool and locked raw outputs. Flag any numeric, unit, or citation mismatches and pause at HCP 5."
-            )
-        else:
-            stage_from, stage_to, hcp = 5, 6, "HCP 6"
-            chat_mode = "OPEN FRESH CHAT"
-            dstr = draft_path.as_posix() if draft_path else f"{ws_disp}/manuscript/manuscript.qmd"
-            decision = "Approve final track-specific preflight, reverse-outline unit check, AI-use disclosure, and manual reference binding."
-            local_cmd = (
-                f"python3 scripts/episteme.py preflight --input {dstr} "
-                f"--profile elsevier --article-type {art}"
-            )
-            attachments = [p for p in [draft_path, mendeley_path if mendeley_path.is_file() else None] if p is not None]
-            prompt_body = (
-                f"Perform a read-only Stage 6 adversarial review and preflight sign-off check on `{draft_path.name if draft_path else 'manuscript.qmd'}` "
-                f"for workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`). Never rewrite the author's thesis; pause at HCP 6."
-            )
-    elif strategy == "manuscript-rescue-revision" and draft_path is not None and not mendeley_path.is_file():
-        stage_from, stage_to, hcp = 1, 5, "HCP 5"
-        chat_mode = "SAME CHAT"
-        decision = "Review non-destructive reverse-outline redundancy, uncited-number, and SI unit-drift findings before revising."
-        local_cmd = (
-            f"python3 scripts/episteme.py reverse-outline --input {draft_path.as_posix()} --strict"
+    if state_key == "ff_lock_raw":
+        missing_prereq = "data/raw/* (immutable experimental or computational outputs)"
+        decision = "Archive locked raw data or computation outputs (`raw_compute_outputs.json` / CSVs) into `data/raw/` before generating figures or drafting."
+        prompt_body = (
+            f"Workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`) is initialized at Stage 0.\n"
+            "Do NOT fabricate measurements or outputs. Define the locked `data/raw/` archive checklist and "
+            "reproducible script contract (see `references/artifact-contracts.md` for `raw_compute_outputs.json`), then pause at HCP 1."
         )
-        attachments = [draft_path]
+    elif state_key == "ff_ingest_figures":
+        missing_prereq = "discovery/outline_figures_first.json (Whitesides skeletal outline)"
+        decision = "Place locked figures/tables under `manuscript/figures/`, run `ingest-strategy --mode figures-first`, and approve the Methods -> Results -> Discussion -> Intro -> Abstract outline."
+        attachments = [p for p in [*fig_files[:3], *tbl_files[:2]] if p.is_file()]
+        prompt_body = (
+            f"Workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`) has locked raw files in `data/raw/`.\n"
+            "Confirm the Whitesides drafting order (Methods -> Results -> Discussion -> Introduction -> Abstract) "
+            "and list comparator papers needed before drafting. Pause at HCP 2."
+        )
+    elif state_key == "ff_comparator_pool":
+        missing_prereq = "synthesis/master_reference_pool.json (comparator literature pool)"
+        decision = "Approve comparator search query and curate verified comparator references into `synthesis/master_reference_pool.json`."
+        attachments = [fig_outline_md] if fig_outline_md.is_file() else ([fig_outline_json] if fig_outline_json else [])
+        prompt_body = (
+            f"Workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`) has its locked figures-first outline.\n"
+            "Propose the targeted comparator query (no fabricated DOIs) to build `synthesis/master_reference_pool.json`, then pause at HCP 3."
+        )
+    elif state_key == "ff_draft":
+        missing_prereq = "manuscript/draft_assembled.md (real draft >=80 body words)"
+        decision = "Approve drafting Methods, Results, and Discussion strictly from locked display assets, raw compute outputs, and verified comparator pool."
+        pref_outline = fig_outline_md if fig_outline_md.is_file() else fig_outline_json
+        raw_comp = ws / "data" / "raw" / "raw_compute_outputs.json"
+        attachments = [p for p in [pref_outline, raw_comp if raw_comp.is_file() else None, pool_path if pool_path.is_file() else None] if p is not None and p.is_file()]
+        prompt_body = (
+            f"HCP 2/3 approved for workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`).\n"
+            "Draft Methods, Results, and Discussion strictly from the attached locked outline and verified raw metrics "
+            "(exact numeric parity required for `verify-compute`; no invented numbers or DOIs). Save as `manuscript/draft_assembled.md` and pause at HCP 5."
+        )
+    elif state_key == "ff_verify_preflight":
+        decision = "Approve final compute/numeric parity, comparator citation verification, SI unit check, and track-specific preflight."
+        attachments = [p for p in [draft_path, mendeley_path if mendeley_path.is_file() else None] if p is not None and p.is_file()]
+        prompt_body = (
+            f"Perform a read-only Stage 6 adversarial review and preflight sign-off on `{draft_path.name if draft_path else 'draft_assembled.md'}` "
+            f"for workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`). Never rewrite the author's thesis; pause at HCP 6."
+        )
+    elif state_key == "mr_await_draft":
+        missing_prereq = "manuscript/*.md|.qmd (existing draft >=80 body words)"
+        decision = "Place the existing manuscript draft under `manuscript/` before running reverse-outline audit."
+        prompt_body = (
+            f"Workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`) is awaiting the existing draft inside `manuscript/`. "
+            "Do NOT generate a replacement manuscript. Pause at HCP 1."
+        )
+    elif state_key == "mr_reverse_outline":
+        decision = "Review non-destructive reverse-outline redundancy, uncited-number, and SI unit-drift findings before revising."
+        attachments = [draft_path] if draft_path else []
         prompt_body = (
             f"Workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`) is in manuscript-rescue mode.\n"
             "Audit the attached draft non-destructively for structure, redundancy, uncited numbers, and SI unit drift, "
             "then propose minimal diffs without ghostwriting. Pause at HCP 5."
         )
-    elif strategy == "atomic-notes-zettelkasten" and not pool_path.is_file():
-        stage_from, stage_to, hcp = 2, 4, "HCP 3"
-        chat_mode = "SAME CHAT"
+    elif state_key == "mr_preflight":
+        decision = "Sign off on final preflight gates and read-only Senior-Professor audit."
+        attachments = [p for p in [draft_path, mendeley_path if mendeley_path.is_file() else None] if p is not None and p.is_file()]
+        prompt_body = (
+            f"Perform a strictly read-only Stage 6 adversarial review of `{draft_path.name if draft_path else 'draft_assembled.md'}` "
+            f"for workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`). Pause at HCP 6."
+        )
+    elif state_key == "an_ingest_notes":
         missing_prereq = "notes/*.md (page-pinned atomic notes)" if not note_files else "synthesis/master_reference_pool.json"
         decision = "Confirm page-pinned atomic note frontmatter (`title`, `year`, `doi`, `authors`, `section_id`) and ingest into master pool."
-        local_cmd = (
-            f"python3 scripts/episteme.py ingest-strategy --mode atomic-notes "
-            f"--input-dir {ws_disp}/notes --out-master {ws_disp}/synthesis "
-            f"--out-sections-dir {ws_disp}/discovery/sections"
-        )
         attachments = note_files[:3]
         prompt_body = (
             f"Workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`) uses atomic Zettelkasten notes.\n"
             "Validate note frontmatter and propose section clusters before running `ingest-strategy --mode atomic-notes`. Pause at HCP 3."
         )
-    else:
-        # Default review/SR linear lane (`question-matrix-curated` or downstream shared stages)
-        if harvest_path is None:
-            stage_from, stage_to, hcp = 0, 1, "HCP 1"
-            chat_mode = "SAME CHAT"
-            missing_prereq = "discovery/02_harvest_report.json or discovery/02_corpus_unified.jsonl"
-            decision = "Confirm topic search query, year range, and open-access vs. institutional source policy before harvesting."
-            local_cmd = (
-                f"python3 scripts/episteme.py harvest --live --source auto --discipline {disc} "
-                f"--mailto you@example.org --year-min 2018 --year-max 2026 --query \"<topic>\" "
-                f"--out-json {ws_disp}/discovery/02_harvest_report.json "
-                f"--out-jsonl {ws_disp}/discovery/02_corpus_unified.jsonl "
-                f"--queue-csv {ws_disp}/requests/author_pdf_queue.csv"
-            )
-            prompt_body = (
-                f"Workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`) is initialized at Stage 0.\n"
-                "Propose the exact Boolean/semantic query string and year window for live harvesting (no fabricated citations), then pause at HCP 1."
-            )
-        elif not ideate_path.is_file():
-            stage_from, stage_to, hcp = 1, 1, "HCP 1"
-            chat_mode = "SAME CHAT"
-            missing_prereq = "discovery/03_landscape_ideation.json"
-            decision = "Run 5-signal ideation on the harvested corpus and select your target research angle (`selected_idea_id`)."
-            local_cmd = (
-                f"python3 scripts/episteme.py ideate --input {harvest_path.as_posix()} "
-                f"--article-type {art} --discipline {disc} "
-                f"--out-json {ws_disp}/discovery/03_landscape_ideation.json "
-                f"--out-md {ws_disp}/handoffs/02_problem-options_{slug}.md"
-            )
+    elif state_key == "an_build_packet":
+        missing_prereq = "discovery/packets/packet_<id>.md"
+        sec_id = (section or (status["outline_sections"][0] if status["outline_sections"] else "1")).strip()
+        decision = f"Compile isolated drafting packet for Section `{sec_id}` from verified Zettelkasten pool."
+        attachments = [pool_path] if pool_path.is_file() else []
+        prompt_body = (
+            f"Compile `discovery/packets/packet_{sec_id}.md` locally for workspace `{slug}`, confirm zero misclassified notes, and pause at HCP 4."
+        )
+    elif state_key == "an_draft":
+        sec_id = (section or (status["undrafted_sections"][0] if status["undrafted_sections"] else packets[0][0])).strip()
+        pkt = packet_map.get(sec_id, packets[0][1])
+        decision = f"Draft Section `{sec_id}` strictly from allow-listed citations in `{pkt.name}`."
+        attachments = [pkt]
+        prompt_body = (
+            f"HCP 4 approved for workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`).\n"
+            f"Draft ONLY Section {sec_id} from `{pkt.name}` into `manuscript/section_{sec_id}.md` with a <=10-line continuity brief. Pause at HCP 5."
+        )
+    elif state_key == "an_verify_preflight":
+        decision = "Sign off on verified citations, reverse-outline audit, and final preflight."
+        attachments = [p for p in [draft_path, mendeley_path if mendeley_path.is_file() else None] if p is not None and p.is_file()]
+        prompt_body = (
+            f"Perform a read-only Stage 6 adversarial review of `{draft_path.name if draft_path else 'draft_assembled.md'}` "
+            f"for workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`). Pause at HCP 6."
+        )
+    elif state_key == "qm_harvest":
+        missing_prereq = "discovery/02_corpus_unified.jsonl"
+        decision = "Confirm topic search query, year range, and open-access vs. institutional source policy before harvesting."
+        prompt_body = (
+            f"Workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`) is initialized at Stage 0.\n"
+            "Propose the exact Boolean/semantic query string and year window for live harvesting (no fabricated citations), then pause at HCP 1."
+        )
+    elif state_key == "qm_ideate":
+        missing_prereq = "discovery/03_landscape_ideation.json"
+        decision = "Run 5-signal ideation on the harvested corpus and select your target research angle (`selected_idea_id`)."
+        if ideate_md.is_file():
+            attachments = [ideate_md]
+        elif harvest_path is not None:
             attachments = [harvest_path]
-            prompt_body = (
-                f"Run Stage 1 ideation review for workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`).\n"
-                "Review the harvested corpus landscape, flag review saturation or OA shortages, and pause at HCP 1 for author idea selection."
+        prompt_body = (
+            f"Run Stage 1 ideation review for workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`).\n"
+            "Review the harvested corpus landscape, flag review saturation or OA shortages, and pause at HCP 1 for author idea selection."
+        )
+    elif state_key == "qm_lock_boundary_outline":
+        missing_parts = []
+        if not _is_locked_evidence_boundary(eb_path):
+            missing_parts.append("locked discovery/evidence_boundary.json (status='locked')")
+        if not _is_valid_outline(outline_path):
+            missing_parts.append("valid discovery/outline.json")
+        if art == "systematic-review" and not _is_valid_gold_seeds(gold_seeds_path):
+            missing_parts.append("optional/recommended discovery/gold_seeds.json (>=3 real DOIs)")
+        missing_prereq = ", ".join(missing_parts)
+        decision = (
+            "Approve and lock the 3-way evidence boundary (`status: \"locked\"`, crisp multi-word exclusion phrases) "
+            "AND create valid `discovery/outline.json` (`sections: [{id, title, focus}]`)"
+            + (" plus `discovery/gold_seeds.json` (>=3 real seed DOIs from `02_corpus_unified.jsonl`)." if art == "systematic-review" else ".")
+        )
+        attachments = [ideate_md] if ideate_md.is_file() else ([ideate_json] if ideate_json.is_file() else [])
+        extra_sr = (
+            " Also select >=3 real seed DOIs present in `02_corpus_unified.jsonl` for `discovery/gold_seeds.json`."
+            if art == "systematic-review" else ""
+        )
+        prompt_body = (
+            f"HCP 1 approved for workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`).\n"
+            "Using `references/artifact-contracts.md` and `references/outline.schema.json`, draft:\n"
+            "1) `discovery/evidence_boundary.json` with `\"status\": \"locked\"` and crisp multi-word exclusion phrases (no template placeholders).\n"
+            "2) `discovery/outline.json` with numbered `sections` (`id`, `title`, `focus`)."
+            f"{extra_sr}\nPause at HCP 2 for author lock before Stage 3."
+        )
+    elif state_key == "qm_sr_screen":
+        missing_prereq = "discovery/04_screening_triage.json" + ("" if _is_valid_gold_seeds(gold_seeds_path) else " (requires discovery/gold_seeds.json with >=3 real DOIs)")
+        decision = (
+            "Confirm >=3 real gold-seed DOIs from `02_corpus_unified.jsonl` in `discovery/gold_seeds.json` and run dual-screening PRISMA triage."
+            if not _is_valid_gold_seeds(gold_seeds_path)
+            else "Run SR dual-screening triage (`04_screening_triage.json` + `04_prisma_counts.json`) and verify 100% gold-seed recall."
+        )
+        attachments = [ideate_md] if ideate_md.is_file() else ([harvest_path] if harvest_path else [])
+        prompt_body = (
+            f"HCP 2 approved for systematic review workspace `{slug}` (`{art}`, `{disc}`).\n"
+            + (
+                "Select at least 3 real seed DOIs directly from `02_corpus_unified.jsonl` for `discovery/gold_seeds.json` "
+                "(no fabricated DOIs), then run `episteme.py screen` for PRISMA triage. Pause at HCP 3."
+                if not _is_valid_gold_seeds(gold_seeds_path)
+                else "Review the SR screening triage command and gold-seed recall check before generating the Question Matrix. Pause at HCP 3."
             )
-        elif not eb_path.is_file():
-            stage_from, stage_to, hcp = 1, 2, "HCP 2"
-            chat_mode = "SAME CHAT"
-            missing_prereq = "discovery/evidence_boundary.json"
-            decision = "Approve the 3-way evidence boundary (`strict_confirmed` / `adjacent_context` / `opposite_question_exclude`) and `writability_verdict`."
-            local_cmd = f"python3 scripts/episteme.py validate"
-            attachments = [ideate_path]
-            prompt_body = (
-                f"HCP 1 approved for workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`).\n"
-                "Draft crisp phrase-level `discovery/evidence_boundary.json` criteria and a numbered `discovery/outline.json` from the attached ideation map. Pause at HCP 2."
-            )
-        elif not qm_path.is_file():
-            stage_from, stage_to, hcp = 2, 3, "HCP 3"
-            chat_mode = "SAME CHAT"
-            missing_prereq = "discovery/01_question_matrix.json"
-            decision = "Approve the deduplicated <=500-char subsection question matrix (and outline) before batch retrieval."
-            local_cmd = (
-                f"python3 scripts/episteme.py questions --outline {ws_disp}/discovery/outline.json "
-                f"--evidence-boundary {ws_disp}/discovery/evidence_boundary.json --discipline {disc} "
-                f"--prune-duplicates --out-json {ws_disp}/discovery/01_question_matrix.json "
-                f"--out-csv {ws_disp}/discovery/01_leapspace_batches.csv"
-            )
-            attachments = [p for p in [eb_path, outline_path] if p.is_file()]
-            prompt_body = (
-                f"HCP 2 approved for workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`).\n"
-                "Validate the <=500-char subsection question matrix and discipline-adapted angles before Stage 3 retrieval. Pause at HCP 3."
-            )
-        elif not pool_path.is_file():
-            stage_from, stage_to, hcp = 3, 4, "HCP 4"
-            chat_mode = "SAME CHAT"
-            missing_prereq = "synthesis/master_reference_pool.json"
-            decision = "Approve batch curation, resolve `Q3_Q4_flagged` / contradiction rows, and verify Section 1..N boundaries."
-            if sb_path.is_file():
-                local_cmd = (
-                    f"python3 scripts/episteme.py curate --mode section-batches --input {sb_path.as_posix()} "
-                    f"--evidence-boundary {ws_disp}/discovery/evidence_boundary.json --discipline {disc} "
-                    f"--out-sections-dir {ws_disp}/discovery/sections "
-                    f"--out-master {ws_disp}/synthesis/master_reference_pool"
-                )
-                attachments = [qm_path, eb_path]
-            else:
-                local_cmd = (
-                    f"python3 scripts/episteme.py harvest --input-records {harvest_path.as_posix()} "
-                    f"--from-question-matrix {qm_path.as_posix()} --discipline {disc} "
-                    f"--out-section-batches {ws_disp}/discovery/section_batches.json "
-                    f"--queue-csv {ws_disp}/requests/author_pdf_queue.csv"
-                )
-                attachments = [qm_path, eb_path]
-            prompt_body = (
-                f"HCP 3 approved for workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`).\n"
-                "Review section-batch mapping and boundary classification into `synthesis/master_reference_pool.json`. Pause at HCP 4."
-            )
-        elif not packets:
-            stage_from, stage_to, hcp = 4, 4, "HCP 4"
-            chat_mode = "SAME CHAT"
-            missing_prereq = "discovery/packets/packet_<id>.md"
-            sec_id = (section or "1").strip()
-            decision = "Build isolated section drafting packet(s) and approve conceptual figure blueprints (no AI image generation)."
-            local_cmd = (
-                f"python3 scripts/episteme.py packet --section-id {sec_id} "
-                f"--master-pool {pool_path.as_posix()} --discipline {disc} "
-                f"--out-packet {ws_disp}/discovery/packets/packet_{sec_id}.md"
-            )
-            attachments = [pool_path]
-            prompt_body = (
-                f"Workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`) has `master_reference_pool.json` verified.\n"
-                f"Build `discovery/packets/packet_{sec_id}.md` locally first, then confirm there are no misclassified papers before drafting. Pause at HCP 4."
-            )
-        elif draft_path is None:
-            sel = _next_undrafted_packet(ws, section)
-            assert sel is not None
-            sec_id, pkt_path = sel
-            stage_from, stage_to, hcp = 4, 5, "HCP 5"
-            chat_mode = "OPEN FRESH CHAT"
-            decision = f"Confirm no misclassified papers in Section `{sec_id}` packet and approve drafting strictly from allow-listed citations."
-            local_cmd = (
-                f"python3 scripts/episteme.py verify-refs --input {ws_disp}/manuscript/section_{sec_id}.md "
-                f"--master-pool {pool_path.as_posix()} --discipline {disc} "
-                f"--out-mendeley-csv {ws_disp}/references/mendeley_binding_checklist.csv"
-            )
-            attachments = [pkt_path]
-            prompt_body = (
-                f"HCP 4 approved for workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`).\n"
-                f"Draft ONLY Section {sec_id} from the attached `{pkt_path.name}` using plain scientific English and "
-                "allow-listed `(Author et al., Year)` tags. Include 1 manual Figure callout if applicable, emit a continuity brief "
-                "of at most 10 lines for the next section, and end with the Stage 5 Relay Card pausing at HCP 5."
-            )
-        elif not mendeley_path.is_file():
-            stage_from, stage_to, hcp = 5, 5, "HCP 5"
-            chat_mode = "SAME CHAT"
-            decision = "Verify thesis voice, zero unmatched/retracted citations, and emit appearance-order Mendeley binding CSV."
-            local_cmd = (
-                f"python3 scripts/episteme.py verify-refs --input {draft_path.as_posix()} "
-                f"--master-pool {pool_path.as_posix()} --discipline {disc} "
-                f"--out-mendeley-csv {ws_disp}/references/mendeley_binding_checklist.csv"
-            )
-            attachments = [draft_path, pool_path]
-            prompt_body = (
-                f"Audit `{draft_path.name}` for workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`) against "
-                "the attached master reference pool. Flag any ungrounded claim, opposite-question leak, or unit drift. Pause at HCP 5."
+        )
+    elif state_key == "qm_questions":
+        missing_prereq = "discovery/01_question_matrix.json"
+        decision = "Approve the deduplicated <=500-char subsection question matrix before Stage 3 batch retrieval."
+        attachments = [p for p in [outline_path, eb_path] if p.is_file()]
+        prompt_body = (
+            f"HCP 2 approved for workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`).\n"
+            "Validate the <=500-char subsection question matrix and discipline-adapted angles before Stage 3 retrieval. Pause at HCP 3."
+        )
+    elif state_key == "qm_section_batches":
+        missing_prereq = "discovery/section_batches.json"
+        decision = "Map the harvested corpus to the locked question matrix to emit `discovery/section_batches.json`."
+        attachments = [qm_path] if qm_path.is_file() else []
+        prompt_body = (
+            f"Run Stage 3B section-batch mapping for workspace `{slug}` (`{art}`, `{disc}`), inspect batch coverage per subsection, and pause at HCP 3."
+        )
+    elif state_key == "qm_curate":
+        missing_prereq = "synthesis/master_reference_pool.json"
+        decision = "Approve batch curation, resolve `Q3_Q4_flagged` / contradiction rows, and verify Section 1..N boundaries."
+        attachments = [qm_path, eb_path]
+        prompt_body = (
+            f"HCP 3 approved for workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`).\n"
+            "Review section-batch mapping and boundary classification into `synthesis/master_reference_pool.json`. Pause at HCP 4."
+        )
+    elif state_key == "qm_packet":
+        sec_id = (section or (status["unpacked_sections"][0] if status["unpacked_sections"] else (status["outline_sections"][0] if status["outline_sections"] else "1"))).strip()
+        missing_prereq = f"discovery/packets/packet_{sec_id}.md"
+        decision = f"Build isolated drafting packet for Section `{sec_id}` and approve conceptual figure blueprints (no AI image generation)."
+        attachments = [pool_path] if pool_path.is_file() else []
+        prompt_body = (
+            f"Workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`) has `master_reference_pool.json` verified.\n"
+            f"Build `discovery/packets/packet_{sec_id}.md` locally first, then confirm there are no misclassified papers before drafting. Pause at HCP 4."
+        )
+    elif state_key == "qm_draft_section":
+        if section and section.strip() in packet_map:
+            sec_id = section.strip()
+        elif section:
+            raise FileNotFoundError(
+                f"Requested packet for section '{section.strip()}' not found under {ws / 'discovery' / 'packets'}. "
+                f"Available sections: {', '.join(s for s, _ in packets)}."
             )
         else:
-            stage_from, stage_to, hcp = 5, 6, "HCP 6"
-            chat_mode = "OPEN FRESH CHAT"
-            decision = "Sign off on Review Board scorecard, preflight gates, AI-use disclosure, and manual Mendeley/Zotero Word binding."
-            local_cmd = (
-                f"python3 scripts/episteme.py preflight --input {draft_path.as_posix()} "
-                f"--profile elsevier --article-type {art}"
-            )
-            attachments = [draft_path, mendeley_path]
-            prompt_body = (
-                f"Perform a strictly read-only Stage 6 adversarial review of `{draft_path.name}` for workspace `{slug}` "
-                f"(`{art}`, `{disc}`, strategy `{strategy}`). Score all 8 axes, list blockers without ghostwriting, and pause at HCP 6."
-            )
+            sec_id = status["undrafted_sections"][0] if status["undrafted_sections"] else packets[0][0]
+        pkt_path = packet_map[sec_id]
+        decision = f"Confirm no misclassified papers in Section `{sec_id}` packet and draft strictly from allow-listed citations."
+        attachments = [pkt_path]
+        cont_note = f"`handoffs/continuity_{sec_id}.md` (`<=10` lines)"
+        prompt_body = (
+            f"HCP 4 approved for workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`).\n"
+            f"Draft ONLY Section {sec_id} from the attached `{pkt_path.name}` into `manuscript/section_{sec_id}.md` "
+            f"using plain scientific English and allow-listed `(Author et al., Year)` tags. Include 1 manual Figure callout "
+            f"if applicable, emit {cont_note} for the next section, and end with the Stage 5 Relay Card pausing at HCP 5."
+        )
+    elif state_key == "qm_assemble_draft":
+        missing_prereq = "manuscript/draft_assembled.md"
+        decision = "Assemble all drafted `manuscript/section_*.md` files into `manuscript/draft_assembled.md` and run citation verification."
+        attachments = [ws / "manuscript" / f"section_{s}.md" for s in status["drafted_sections"][:4] if (ws / "manuscript" / f"section_{s}.md").is_file()]
+        prompt_body = (
+            f"All outline sections are drafted for workspace `{slug}`. Assemble them verbatim into `manuscript/draft_assembled.md` "
+            "without altering thesis voice or inventing citations, then run Stage 5 verification. Pause at HCP 5."
+        )
+    else:
+        decision = "Sign off on Review Board scorecard, `verify-refs`, `reverse-outline --strict`, `preflight`, and manual Mendeley/Zotero binding."
+        attachments = [p for p in [draft_path, mendeley_path if mendeley_path.is_file() else None] if p is not None and p.is_file()]
+        prompt_body = (
+            f"Perform a strictly read-only Stage 6 adversarial review of `{draft_path.name if draft_path else 'draft_assembled.md'}` "
+            f"for workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`). Score all 8 axes, list blockers without ghostwriting, and pause at HCP 6."
+        )
 
     attachment_info = [_file_telemetry(p, ws) for p in attachments if p.is_file()]
     upload_warnings = [
@@ -501,23 +464,41 @@ def build_relay_card(
         if a["oversize_warning"]
     ]
 
+    format_notes: list[str] = []
+    if app in WEB_CHAT_APPS:
+        for a in attachment_info:
+            ext = Path(a["relative_path"]).suffix.lower()
+            if ext in NON_NOTEBOOKLM_EXTS:
+                if app == "notebooklm":
+                    format_notes.append(
+                        f"[FORMAT_NOTE] NotebookLM accepts `.md`/`.txt`/`.pdf` (not raw `{ext}`). "
+                        f"Convert or summarize `{a['relative_path']}` into a compact `.md` digest before uploading."
+                    )
+                else:
+                    format_notes.append(
+                        f"[FORMAT_NOTE] `{a['relative_path']}` is `{ext}`; prefer a companion `.md` brief "
+                        "(e.g., `handoffs/*.md` or `discovery/packets/*.md`) when uploading to web chat."
+                    )
+
     full_prompt = _tailor_prompt(app, prompt_body)
     return {
-        "schema_version": "0.1.0",
+        "schema_version": "0.2.0",
         "workspace": ws_disp,
         "profile": prof,
+        "state_key": state_key,
         "target_app": app,
         "target_app_label": app_label,
-        "stage_from": stage_from,
-        "stage_to": stage_to,
-        "hcp_gate": hcp,
-        "chat_mode": chat_mode,
+        "stage_from": status["stage_from"],
+        "stage_to": status["stage_to"],
+        "hcp_gate": status["active_hcp_gate"],
+        "chat_mode": status["chat_mode"],
         "verified_artifacts": verified,
         "missing_prerequisite": missing_prereq,
         "scientific_decision": decision,
         "local_verification_command": local_cmd,
         "attachments": attachment_info,
         "upload_warnings": upload_warnings,
+        "format_notes": format_notes,
         "copy_paste_prompt": full_prompt,
     }
 
@@ -545,6 +526,8 @@ def render_relay_card(card: dict[str, Any]) -> str:
     ]
     for warn in card["upload_warnings"]:
         lines.append(f"   - {warn}")
+    for note in card.get("format_notes", []):
+        lines.append(f"   - {note}")
     lines.append("   - Copy-Paste Prompt:")
     for pline in card["copy_paste_prompt"].splitlines():
         lines.append(f"     > {pline}")
@@ -599,7 +582,6 @@ def main(argv: list[str] | None = None) -> int:
             out_path.parent.mkdir(parents=True, exist_ok=True)
             out_path.write_text(rendered, encoding="utf-8")
             _update_active_resume_pointer(ws, card, "handoffs/next_prompt.md")
-            card["written_next_prompt"] = out_path.as_posix()
     except Exception as exc:  # noqa: BLE001
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

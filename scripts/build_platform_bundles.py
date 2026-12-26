@@ -47,6 +47,7 @@ ORCHESTRATOR_REFERENCES: tuple[tuple[str, str], ...] = (
     ("schemas/workflow-strategies.yaml", "workflow-strategies.yaml"),
     ("schemas/platform-routing.yaml", "platform-routing.yaml"),
     ("schemas/evidence-boundary.schema.json", "evidence-boundary.schema.json"),
+    ("schemas/outline.schema.json", "outline.schema.json"),
     (".agents/skills/discipline-lens-adapter/references/article-type-protocols.yaml", "article-type-protocols.yaml"),
     (".agents/skills/discipline-lens-adapter/references/discipline-profiles.yaml", "discipline-profiles.yaml"),
 )
@@ -143,7 +144,67 @@ def _render_references_index() -> str:
     ]
     for _, dest_name in ORCHESTRATOR_REFERENCES:
         lines.append(f"- `references/{dest_name}`")
+    lines.append("- `references/artifact-contracts.md`")
     return "\n".join(lines)
+
+
+def _render_artifact_contracts_md() -> str:
+    return (
+        "# Episteme R&D Blind-App Artifact Contracts\n\n"
+        "Use these minimal valid schemas when generating artifacts inside Gemini Skills, Claude/Cowork, ChatGPT/Codex, or NotebookLM.\n\n"
+        "## 1. `discovery/evidence_boundary.json` (Locked at HCP 2)\n"
+        "Must set `\"status\": \"locked\"` and use crisp multi-word phrases (no template placeholders like `TODO` / `Replace with`):\n"
+        "```json\n"
+        "{\n"
+        "  \"schema_version\": \"1.0.0\",\n"
+        "  \"status\": \"locked\",\n"
+        "  \"study_id\": \"my-study-slug\",\n"
+        "  \"strict_confirmed_criteria\": [\"biopolymer nanoemulsion foliar assay\"],\n"
+        "  \"adjacent_context_criteria\": [\"stored-product essential oil carrier\"],\n"
+        "  \"opposite_question_exclusions\": [\"perovskite solar cell baseline\"],\n"
+        "  \"writability_verdict\": \"critical_narrative_ready\",\n"
+        "  \"control_equivalence_checks\": [\"blank-vehicle control reported\"]\n"
+        "}\n"
+        "```\n\n"
+        "## 2. `discovery/outline.json` (See `references/outline.schema.json`)\n"
+        "```json\n"
+        "{\n"
+        "  \"schema_version\": \"1.0.0\",\n"
+        "  \"sections\": [\n"
+        "    {\"id\": \"1\", \"title\": \"Scope and Mechanisms\", \"focus\": \"Compare core mechanisms and controls\"},\n"
+        "    {\"id\": \"2\", \"title\": \"Field Translation Gaps\", \"focus\": \"Audit canopy stability and dose limits\"}\n"
+        "  ]\n"
+        "}\n"
+        "```\n\n"
+        "## 3. `discovery/gold_seeds.json` (`episteme.py screen --gold-seeds`)\n"
+        "Must contain at least 3 **real** seed DOIs present in `discovery/02_corpus_unified.jsonl`:\n"
+        "```json\n"
+        "{\n"
+        "  \"gold_seeds\": [\n"
+        "    \"10.1000/real-doi-1\",\n"
+        "    \"10.1000/real-doi-2\",\n"
+        "    \"10.1000/real-doi-3\"\n"
+        "  ]\n"
+        "}\n"
+        "```\n\n"
+        "## 4. `data/raw/raw_compute_outputs.json` (`episteme.py verify-compute`)\n"
+        "```json\n"
+        "{\n"
+        "  \"run_id\": \"bench-001\",\n"
+        "  \"metrics\": {\n"
+        "    \"bm25_ndcg10\": {\"value\": 0.842, \"unit\": \"\"},\n"
+        "    \"compressive_strength\": {\"value\": 35.8, \"unit\": \"MPa\"}\n"
+        "  },\n"
+        "  \"versions\": {\"python\": \"3.12\"},\n"
+        "  \"seeds\": {\"random_seed\": 42},\n"
+        "  \"entities\": [\"ModelA\", \"MixB\"]\n"
+        "}\n"
+        "```\n\n"
+        "## 5. NotebookLM & Web-Chat Upload Rules\n"
+        "- **NotebookLM**: Upload ONLY `.md`, `.txt`, or `.pdf` sources (never upload raw `.json`, `.jsonl`, `.yaml`, or `.csv`).\n"
+        "- **Gemini / Claude / ChatGPT Web**: Prefer Markdown handoffs (`handoffs/02_problem-options_*.md`, `handoffs/01_figures-outline.md`, `discovery/packets/packet_<id>.md`) and keep uploads under `200 KB` / `1,500` lines.\n"
+        "- **Local Verification**: Always run `python3 scripts/episteme.py next --workspace <slug> --target-app <app>` after editing workspace artifacts.\n"
+    )
 
 
 def _render_orchestrator_skill_md(target: str) -> str:
@@ -212,8 +273,8 @@ def _render_orchestrator_skill_md(target: str) -> str:
         "## Six-Stage Linear Workflow & Mandatory Human Approval Checkpoints (HCP 1–6)\n"
         "Pause explicitly at every HCP gate and wait for human author approval before advancing:\n"
         "1. **Stage 1 — Theme & 70–100 Landscape** (`ideate`) → **HCP 1**: Author picks `selected_idea_id` and target scope.\n"
-        "2. **Stage 2 — Writability Gate & 3-Way Evidence Boundary** (`validate`) → **HCP 2**: Author locks `evidence_boundary.json` and `writability_verdict`.\n"
-        "3. **Stage 3 — Question Matrix / Chunked Scopus + DOI Audit** (`questions`, `harvest`, `curate --mode scopus-chunks`) → **HCP 3**: Author approves <=500-char deduplicated questions and retraction/PDF queues.\n"
+        "2. **Stage 2 — Writability Gate & 3-Way Evidence Boundary** (`validate`) → **HCP 2**: Author locks `evidence_boundary.json` (`\"status\": \"locked\"`) and `outline.json` (plus `gold_seeds.json` for SR); see `references/artifact-contracts.md` and `references/outline.schema.json`.\n"
+        "3. **Stage 3 — Screen / Question Matrix / Chunked Scopus + DOI Audit** (`screen`, `questions`, `harvest`, `curate --mode scopus-chunks`) → **HCP 3**: Author approves <=500-char deduplicated questions and retraction/PDF queues.\n"
         "4. **Stage 4 — Isolated Section Curation & Figure Blueprints** (`curate --mode section-batches`, `packet`) → **HCP 4**: Author resolves `Q3_Q4_flagged` / control-gap rows and approves manual conceptual figures (no AI image generation).\n"
         "5. **Stage 5 — Isolated Section Drafting & Live Output Check** (`verify-refs`, `verify-compute`) → **HCP 5**: Author verifies thesis voice, live numeric parity, and zero unmatched/retracted citations.\n"
         "6. **Stage 6 — Two-Tier Audit & Manual Mendeley/Zotero Handoff** (`preflight`, `reverse-outline`, optional `disclosure`) → **HCP 6**: Author signs off on Review Board scorecard and binds final citations manually.\n\n"
@@ -233,7 +294,7 @@ def _render_orchestrator_skill_md(target: str) -> str:
         "```\n\n"
         "## Local Verification CLI Handoffs (`scripts/episteme.py` — 20 Subcommands)\n"
         "- `python3 scripts/episteme.py init --slug <slug> --strategy <strategy> --platform <profile>`\n"
-        "- `python3 scripts/episteme.py status --workspace <slug>` / `next --workspace <slug> --target-app <auto|gemini|claude|chatgpt|local> --write`\n"
+        "- `python3 scripts/episteme.py status --workspace <slug>` / `next --workspace <slug> --target-app <auto|gemini|claude|chatgpt|notebooklm|local> --write`\n"
         "- `python3 scripts/episteme.py route --workspace <slug> --stage <1..6>`\n"
         "- `python3 scripts/episteme.py probe` / `harvest` / `ideate` / `questions` / `screen` / `curate` / `packet`\n"
         "- `python3 scripts/episteme.py ingest-strategy` / `verify-refs` / `verify-compute` / `reverse-outline` / `preflight` / `disclosure`\n"
@@ -245,6 +306,7 @@ def _render_orchestrator_skill_md(target: str) -> str:
 def _write_orchestrator_zip(root: Path, zip_path: Path, target: str) -> int:
     zip_path.parent.mkdir(parents=True, exist_ok=True)
     skill_md = _render_orchestrator_skill_md(target)
+    contracts_md = _render_artifact_contracts_md()
     count = 0
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.writestr(f"{ORCHESTRATOR_SKILL}/SKILL.md", skill_md.encode("utf-8"))
@@ -257,6 +319,8 @@ def _write_orchestrator_zip(root: Path, zip_path: Path, target: str) -> int:
                 raise ValueError(f"Disallowed extension in orchestrator reference: {src_rel}")
             zf.write(src_path, arcname=f"{ORCHESTRATOR_SKILL}/references/{dest_name}")
             count += 1
+        zf.writestr(f"{ORCHESTRATOR_SKILL}/references/artifact-contracts.md", contracts_md.encode("utf-8"))
+        count += 1
     return count
 
 

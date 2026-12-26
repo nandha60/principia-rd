@@ -41,7 +41,7 @@ Supports offline fixture mode (`--input-records`) and polite-pool OpenAlex/Europ
 - Prioritizes XML-first full text (`T2_XML_CANDIDATE`), routes paywalled items to `requests/author_pdf_queue.csv`, and quarantines `T4_ABSTRACT_ONLY` records.
 
 ```bash
-python3 .agents/skills/source-acquisition-and-doi-gate/scripts/fetch_open_metadata.py \
+python3 scripts/episteme.py harvest \
   --input-records tests/fixtures/open_metadata_records.json \
   --max-candidates 10 \
   --queue-csv requests/author_pdf_queue.csv

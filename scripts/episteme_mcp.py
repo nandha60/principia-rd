@@ -369,7 +369,7 @@ TOOL_SPECS: list[dict[str, Any]] = [
                 "workspace": {"type": "string", "description": "Workspace path or slug under workspace/."},
                 "target_app": {
                     "type": "string",
-                    "enum": ["auto", "gemini", "claude", "chatgpt", "local"],
+                    "enum": ["auto", "gemini", "claude", "chatgpt", "notebooklm", "local"],
                     "description": "Target LLM surface (default: auto from manifest.yaml).",
                 },
                 "section": {"type": "string", "description": "Optional section ID for Stage 5 packet selection."},

@@ -74,7 +74,7 @@ Defined canonically in `.agents/skills/discipline-lens-adapter/references/articl
 
 ## 4. Canonical `workspace/<slug>/` Path Contract
 
-Provisioned by `python3 scripts/init_workspace.py --slug <slug> --article-type <track> --discipline <profile>`:
+Provisioned by `python3 scripts/episteme.py init --slug <slug> --article-type <track> --discipline <profile>`:
 
 ```text
 workspace/<slug>/

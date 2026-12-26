@@ -17,7 +17,7 @@ Never create `projects/` or commit study data inside `main` of `episteme-rd`.
 
 ## 2. Provisioning Command (`scripts/init_workspace.py`)
 ```bash
-python3 scripts/init_workspace.py \
+python3 scripts/episteme.py init \
   --slug climate-catalyst-sr \
   --base-dir workspace \
   --article-type systematic-review \
