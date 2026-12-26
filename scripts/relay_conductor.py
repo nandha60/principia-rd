@@ -228,12 +228,16 @@ def build_relay_card(
     local_cmd = status["next_command"]
 
     if state_key == "ff_lock_raw":
-        missing_prereq = "data/raw/* (immutable experimental or computational outputs)"
-        decision = "Archive locked raw data or computation outputs (`raw_compute_outputs.json` / CSVs) into `data/raw/` before generating figures or drafting."
+        missing_prereq = "data/raw/* (immutable outputs) and manuscript/figures/* (display assets)"
+        decision = (
+            "Archive locked raw data or computation outputs (`data/raw/raw_compute_outputs.json` or raw CSVs) "
+            "AND create display assets (`manuscript/figures/*.svg|png`, `manuscript/tables/*.csv`) before advancing to `ff_ingest_figures`."
+        )
         prompt_body = (
             f"Workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`) is initialized at Stage 0.\n"
-            "Do NOT fabricate measurements or outputs. Define the locked `data/raw/` archive checklist and "
-            "reproducible script contract (see `references/artifact-contracts.md` for `raw_compute_outputs.json`), then pause at HCP 1."
+            "Do NOT fabricate measurements or outputs. Define the locked `data/raw/` archive checklist, "
+            "reproducible script contract (see `references/artifact-contracts.md` for `raw_compute_outputs.json`), "
+            "and planned display assets (`manuscript/figures/`, `manuscript/tables/`), then pause at HCP 1."
         )
     elif state_key == "ff_ingest_figures":
         missing_prereq = "discovery/outline_figures_first.json (Whitesides skeletal outline)"
@@ -244,13 +248,21 @@ def build_relay_card(
             "Confirm the Whitesides drafting order (Methods -> Results -> Discussion -> Introduction -> Abstract) "
             "and list comparator papers needed before drafting. Pause at HCP 2."
         )
-    elif state_key == "ff_comparator_pool":
-        missing_prereq = "synthesis/master_reference_pool.json (comparator literature pool)"
-        decision = "Approve comparator search query and curate verified comparator references into `synthesis/master_reference_pool.json`."
+    elif state_key == "ff_comparator_harvest":
+        missing_prereq = "discovery/02_corpus_unified.jsonl (comparator literature harvest)"
+        decision = "Approve comparator search query and run `episteme.py harvest --live` to fetch real peer-reviewed/arXiv comparator records."
         attachments = [fig_outline_md] if fig_outline_md.is_file() else ([fig_outline_json] if fig_outline_json else [])
         prompt_body = (
             f"Workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`) has its locked figures-first outline.\n"
-            "Propose the targeted comparator query (no fabricated DOIs) to build `synthesis/master_reference_pool.json`, then pause at HCP 3."
+            "Propose the targeted comparator query (no fabricated DOIs) for `episteme.py harvest --live`, then pause at HCP 3."
+        )
+    elif state_key == "ff_comparator_curate":
+        missing_prereq = "synthesis/master_reference_pool.json (curated comparator pool)"
+        decision = "Run `episteme.py curate --mode flat-corpus` to convert `discovery/02_corpus_unified.jsonl` into `synthesis/master_reference_pool.json`."
+        attachments = [harvest_path] if harvest_path is not None else []
+        prompt_body = (
+            f"Workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`) has harvested comparator records.\n"
+            "Curate them into `synthesis/master_reference_pool.json` using `episteme.py curate --mode flat-corpus`, then pause at HCP 3."
         )
     elif state_key == "ff_draft":
         missing_prereq = "manuscript/draft_assembled.md (real draft >=80 body words)"
@@ -258,10 +270,21 @@ def build_relay_card(
         pref_outline = fig_outline_md if fig_outline_md.is_file() else fig_outline_json
         raw_comp = ws / "data" / "raw" / "raw_compute_outputs.json"
         attachments = [p for p in [pref_outline, raw_comp if raw_comp.is_file() else None, pool_path if pool_path.is_file() else None] if p is not None and p.is_file()]
+        if art == "original-research-computational":
+            or_checklist = (
+                "Required preflight checklist: Methods/Results/Discussion/Abstract, exact metrics + `random_seed` + software versions matching `data/raw/raw_compute_outputs.json`, "
+                "explicit **Validation Boundary (`in silico`)** statement, >=1 Markdown figure embed (`![Figure 1](...)`), Markdown summary table (or `Table 1:` caption), **Funding**, and **AI Disclosure**."
+            )
+        else:
+            or_checklist = (
+                "Required preflight checklist: Methods/Results/Discussion/Abstract, exact stats/units matching `data/raw/`, "
+                ">=1 figure + >=1 table, **Funding**, and **AI Disclosure**."
+            )
         prompt_body = (
             f"HCP 2/3 approved for workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`).\n"
             "Draft Methods, Results, and Discussion strictly from the attached locked outline and verified raw metrics "
-            "(exact numeric parity required for `verify-compute`; no invented numbers or DOIs). Save as `manuscript/draft_assembled.md` and pause at HCP 5."
+            "(exact numeric parity required for `verify-compute`; no invented numbers or DOIs). "
+            f"{or_checklist} Save as `manuscript/draft_assembled.md` and pause at HCP 5."
         )
     elif state_key == "ff_verify_preflight":
         decision = "Approve final compute/numeric parity, comparator citation verification, SI unit check, and track-specific preflight."
@@ -409,9 +432,12 @@ def build_relay_card(
             "Review section-batch mapping and boundary classification into `synthesis/master_reference_pool.json`. Pause at HCP 4."
         )
     elif state_key == "qm_packet":
-        sec_id = (section or (status["unpacked_sections"][0] if status["unpacked_sections"] else (status["outline_sections"][0] if status["outline_sections"] else "1"))).strip()
+        sec_id = (
+            section
+            or (status["undrafted_sections"][0] if status["undrafted_sections"] else (status["outline_sections"][0] if status["outline_sections"] else "1"))
+        ).strip()
         missing_prereq = f"discovery/packets/packet_{sec_id}.md"
-        decision = f"Build isolated drafting packet for Section `{sec_id}` and approve conceptual figure blueprints (no AI image generation)."
+        decision = f"Build isolated drafting packet for Section `{sec_id}` (chaining prior continuity if available) and approve conceptual figure blueprints (no AI image generation)."
         attachments = [pool_path] if pool_path.is_file() else []
         prompt_body = (
             f"Workspace `{slug}` (`{art}`, `{disc}`, strategy `{strategy}`) has `master_reference_pool.json` verified.\n"
@@ -439,11 +465,17 @@ def build_relay_card(
         )
     elif state_key == "qm_assemble_draft":
         missing_prereq = "manuscript/draft_assembled.md"
-        decision = "Assemble all drafted `manuscript/section_*.md` files into `manuscript/draft_assembled.md` and run citation verification."
+        decision = "Assemble all drafted `manuscript/section_*.md` files into `manuscript/draft_assembled.md` with required track preflight sections and run citation verification."
         attachments = [ws / "manuscript" / f"section_{s}.md" for s in status["drafted_sections"][:4] if (ws / "manuscript" / f"section_{s}.md").is_file()]
+        sr_checklist = (
+            " Required `systematic-review` preflight checklist: Title, Abstract, PRISMA screening counts (`screened`, `excluded`, `included`), "
+            "dedicated **Risk of Bias** subsection, >=1 Markdown figure/diagram reference (`![Figure 1](...)`), **Funding**, and **AI Disclosure**."
+            if art == "systematic-review"
+            else " Include Title, Abstract, **Funding**, and **AI Disclosure**."
+        )
         prompt_body = (
-            f"All outline sections are drafted for workspace `{slug}`. Assemble them verbatim into `manuscript/draft_assembled.md` "
-            "without altering thesis voice or inventing citations, then run Stage 5 verification. Pause at HCP 5."
+            f"All outline sections are drafted for workspace `{slug}`. Assemble them into `manuscript/draft_assembled.md` "
+            f"without altering thesis voice or inventing citations.{sr_checklist} Then run Stage 5 verification and pause at HCP 5."
         )
     else:
         decision = "Sign off on Review Board scorecard, `verify-refs`, `reverse-outline --strict`, `preflight`, and manual Mendeley/Zotero binding."

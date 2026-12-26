@@ -330,6 +330,7 @@ def inspect_workspace(ws: Path) -> dict[str, Any]:
             ("raw_data_locked", raw_present, "data/raw/*"),
             ("display_assets", fig_present, "manuscript/figures/*"),
             ("figures_outline", fig_outline_present, "discovery/outline_figures_first.json"),
+            ("comparator_harvest", harvest_present, "discovery/02_corpus_unified.jsonl"),
             ("comparator_pool", pool_present, "synthesis/master_reference_pool.json"),
             ("manuscript_draft", draft_present, "manuscript/draft_assembled.md|.qmd"),
             ("mendeley_checklist", mendeley_present, "references/mendeley_binding_checklist.csv"),
@@ -337,7 +338,7 @@ def inspect_workspace(ws: Path) -> dict[str, Any]:
         if not raw_present:
             state_key = "ff_lock_raw"
             stage_from, stage_to = 0, 1
-            stage, hcp = "Stage 0 -> 1 — Lock Raw Data / Outputs", "HCP 1"
+            stage, hcp = "Stage 0 -> 1 — Lock Raw Data & Display Assets", "HCP 1"
             nxt = f"python3 scripts/episteme.py status --workspace {ws_disp}"
         elif not fig_outline_present:
             state_key = "ff_ingest_figures"
@@ -349,16 +350,25 @@ def inspect_workspace(ws: Path) -> dict[str, Any]:
                 f"--out-outline {ws_disp}/discovery/outline_figures_first.json "
                 f"--out-md {ws_disp}/handoffs/01_figures-outline.md"
             )
-        elif not pool_present:
-            state_key = "ff_comparator_pool"
+        elif not pool_present and not harvest_present:
+            state_key = "ff_comparator_harvest"
             stage_from, stage_to = 2, 3
-            stage, hcp = "Stage 2 -> 3 — Harvest & Curate Comparator Pool", "HCP 3"
+            stage, hcp = "Stage 2 -> 3 — Harvest Comparator Literature", "HCP 3"
             nxt = (
                 f"python3 scripts/episteme.py harvest --live --source auto --discipline {disc} "
                 f"--mailto you@example.org --year-min 2018 --year-max 2026 --query \"<comparator topic>\" "
                 f"--out-json {ws_disp}/discovery/02_comparator_harvest.json "
                 f"--out-jsonl {ws_disp}/discovery/02_corpus_unified.jsonl "
                 f"--queue-csv {ws_disp}/requests/author_pdf_queue.csv"
+            )
+        elif not pool_present and harvest_present:
+            state_key = "ff_comparator_curate"
+            stage_from, stage_to = 2, 3
+            stage, hcp = "Stage 2 -> 3 — Curate Comparator Pool", "HCP 3"
+            nxt = (
+                f"python3 scripts/episteme.py curate --mode flat-corpus "
+                f"--input-jsonl {harvest_path.as_posix()} --discipline {disc} "
+                f"--out-master {ws_disp}/synthesis/master_reference_pool.json"
             )
         elif not draft_present:
             state_key = "ff_draft"
@@ -384,21 +394,27 @@ def inspect_workspace(ws: Path) -> dict[str, Any]:
             state_key = "ff_verify_preflight"
             stage_from, stage_to = 5, 6
             chat_mode = "OPEN FRESH CHAT"
-            stage, hcp = "Stage 5 -> 6 — Verify Compute, Refs & Preflight", "HCP 6"
+            stage, hcp = "Stage 5 -> 6 — Unified Verification & Preflight Gates", "HCP 6"
             dstr = draft_path.as_posix()
             raw_compute = ws / "data" / "raw" / "raw_compute_outputs.json"
-            if raw_compute.is_file() and not mendeley_present:
-                nxt = (
-                    f"python3 scripts/episteme.py verify-compute --raw-outputs {raw_compute.as_posix()} --input {dstr} && "
+            cmds = []
+            if raw_compute.is_file():
+                cmds.append(
+                    f"python3 scripts/episteme.py verify-compute --raw-outputs {raw_compute.as_posix()} --input {dstr}"
+                )
+            if pool_present:
+                cmds.append(
                     f"python3 scripts/episteme.py verify-refs --input {dstr} "
                     f"--master-pool {ws_disp}/synthesis/master_reference_pool.json --discipline {disc} "
                     f"--out-mendeley-csv {ws_disp}/references/mendeley_binding_checklist.csv"
                 )
-            else:
-                nxt = (
-                    f"python3 scripts/episteme.py reverse-outline --input {dstr} --strict --allow-empirical-uncited && "
-                    f"python3 scripts/episteme.py preflight --input {dstr} --profile elsevier --article-type {art}"
-                )
+            cmds.append(
+                f"python3 scripts/episteme.py reverse-outline --input {dstr} --strict --allow-empirical-uncited"
+            )
+            cmds.append(
+                f"python3 scripts/episteme.py preflight --input {dstr} --profile elsevier --article-type {art}"
+            )
+            nxt = " && ".join(cmds)
     elif strategy == "manuscript-rescue-revision":
         checks = [
             ("manuscript_draft", draft_present, "manuscript/*.md|.qmd"),
@@ -521,20 +537,19 @@ def inspect_workspace(ws: Path) -> dict[str, Any]:
             state_key = "qm_sr_screen"
             stage_from, stage_to = 2, 3
             stage, hcp = "Stage 2 -> 3 — SR Dual-Screening & PRISMA Triage", "HCP 3"
-            if gold_seeds_valid:
-                nxt = (
-                    f"python3 scripts/episteme.py screen --input {harvest_path.as_posix()} "
-                    f"--gold-seeds {gold_seeds_path.as_posix()} --article-type {art} "
-                    f"--out-funnel {ws_disp}/discovery/04_screening_triage.json "
-                    f"--out-prisma {ws_disp}/discovery/04_prisma_counts.json"
-                )
-            else:
-                nxt = (
-                    f"python3 scripts/episteme.py screen --input {harvest_path.as_posix()} "
-                    f"--gold-seeds {ws_disp}/discovery/gold_seeds.json --article-type {art} "
-                    f"--out-funnel {ws_disp}/discovery/04_screening_triage.json "
-                    f"--out-prisma {ws_disp}/discovery/04_prisma_counts.json"
-                )
+            try:
+                corpus_n = sum(1 for ln in harvest_path.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()) if harvest_path.suffix.lower() == ".jsonl" else 40
+            except OSError:
+                corpus_n = 40
+            dyn_fit_max = max(40, corpus_n)
+            gs_arg = gold_seeds_path.as_posix() if gold_seeds_valid else f"{ws_disp}/discovery/gold_seeds.json"
+            nxt = (
+                f"python3 scripts/episteme.py screen --input {harvest_path.as_posix()} "
+                f"--evidence-boundary {eb_path.as_posix()} "
+                f"--gold-seeds {gs_arg} --article-type {art} --target-fit-max {dyn_fit_max} "
+                f"--out-funnel {ws_disp}/discovery/04_screening_triage.json "
+                f"--out-prisma {ws_disp}/discovery/04_prisma_counts.json"
+            )
         elif not qm_present:
             state_key = "qm_questions"
             stage_from, stage_to = 2, 3
@@ -566,10 +581,40 @@ def inspect_workspace(ws: Path) -> dict[str, Any]:
                 f"--out-sections-dir {ws_disp}/discovery/sections "
                 f"--out-master {ws_disp}/synthesis/master_reference_pool.json"
             )
-        elif not packets_present or unpacked_sections:
+        elif not draft_present and undrafted_sections:
+            # Interleaved packet -> draft -> continuity chaining per section in outline order
+            target_sec = undrafted_sections[0]
+            if target_sec not in packet_map:
+                state_key = "qm_packet"
+                stage_from, stage_to = 4, 5
+                stage, hcp = f"Stage 4 -> 5 — Compile Drafting Packet (Section {target_sec})", "HCP 4"
+                cont_arg = ""
+                if target_sec in expected_secs:
+                    idx = expected_secs.index(target_sec)
+                    if idx > 0:
+                        prev_sec = expected_secs[idx - 1]
+                        prev_cont = ws / "handoffs" / f"continuity_{prev_sec}.md"
+                        if prev_cont.is_file():
+                            cont_arg = f" --continuity-file {prev_cont.as_posix()}"
+                nxt = (
+                    f"python3 scripts/episteme.py packet --section-id {target_sec} "
+                    f"--master-pool {pool_path.as_posix()} --discipline {disc}{cont_arg} "
+                    f"--out-packet {ws_disp}/discovery/packets/packet_{target_sec}.md"
+                )
+            else:
+                state_key = "qm_draft_section"
+                stage_from, stage_to = 4, 5
+                chat_mode = "OPEN FRESH CHAT"
+                stage, hcp = f"Stage 4 -> 5 — Isolated Section Drafting (Section {target_sec})", "HCP 5"
+                nxt = (
+                    f"python3 scripts/episteme.py verify-refs --input {ws_disp}/manuscript/section_{target_sec}.md "
+                    f"--master-pool {pool_path.as_posix()} --discipline {disc} "
+                    f"--out-mendeley-csv {ws_disp}/references/mendeley_binding_checklist.csv"
+                )
+        elif not draft_present and not packets_present:
             state_key = "qm_packet"
             stage_from, stage_to = 4, 5
-            sec_id = unpacked_sections[0] if unpacked_sections else (outline_ids[0] if outline_ids else "1")
+            sec_id = outline_ids[0] if outline_ids else "1"
             stage, hcp = f"Stage 4 -> 5 — Compile Drafting Packet (Section {sec_id})", "HCP 4"
             nxt = (
                 f"python3 scripts/episteme.py packet --section-id {sec_id} "
@@ -577,26 +622,14 @@ def inspect_workspace(ws: Path) -> dict[str, Any]:
                 f"--out-packet {ws_disp}/discovery/packets/packet_{sec_id}.md"
             )
         elif not draft_present:
-            if undrafted_sections:
-                state_key = "qm_draft_section"
-                stage_from, stage_to = 4, 5
-                chat_mode = "OPEN FRESH CHAT"
-                sec_id = undrafted_sections[0]
-                stage, hcp = f"Stage 4 -> 5 — Isolated Section Drafting (Section {sec_id})", "HCP 5"
-                nxt = (
-                    f"python3 scripts/episteme.py verify-refs --input {ws_disp}/manuscript/section_{sec_id}.md "
-                    f"--master-pool {pool_path.as_posix()} --discipline {disc} "
-                    f"--out-mendeley-csv {ws_disp}/references/mendeley_binding_checklist.csv"
-                )
-            else:
-                state_key = "qm_assemble_draft"
-                stage_from, stage_to = 5, 5
-                stage, hcp = "Stage 5 — Assemble Full Draft (manuscript/draft_assembled.md)", "HCP 5"
-                nxt = (
-                    f"python3 scripts/episteme.py verify-refs --input {ws_disp}/manuscript/draft_assembled.md "
-                    f"--master-pool {pool_path.as_posix()} --discipline {disc} "
-                    f"--out-mendeley-csv {ws_disp}/references/mendeley_binding_checklist.csv"
-                )
+            state_key = "qm_assemble_draft"
+            stage_from, stage_to = 5, 5
+            stage, hcp = "Stage 5 — Assemble Full Draft (manuscript/draft_assembled.md)", "HCP 5"
+            nxt = (
+                f"python3 scripts/episteme.py verify-refs --input {ws_disp}/manuscript/draft_assembled.md "
+                f"--master-pool {pool_path.as_posix()} --discipline {disc} "
+                f"--out-mendeley-csv {ws_disp}/references/mendeley_binding_checklist.csv"
+            )
         else:
             state_key = "qm_verify_preflight"
             stage_from, stage_to = 5, 6

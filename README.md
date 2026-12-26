@@ -6,7 +6,7 @@ An open-source, cross-platform scientific and R&D agent kernel enforcing epistem
 
 ---
 
-## Core Architecture (`Main -> Sub -> Nano` · 4 Layers · 4 Strategies · `v2.5.0`)
+## Core Architecture (`Main -> Sub -> Nano` · 4 Layers · 4 Strategies · `v2.5.1`)
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the complete 4-layer file tree, 15-skill ownership map, canonical `workspace/<slug>/` path contract, and 5 context-adaptive article-type tracks, and [docs/UNIVERSAL_LLM_GUIDE.md](docs/UNIVERSAL_LLM_GUIDE.md) for drop-in usage across Claude Code, Codex/ChatGPT, Gemini, DeepSeek, Ollama, Cursor, Aider, and OpenClaw.
 
 **Unified CLI Facade & Local `stdio` MCP Server**: Every workflow command runs through `python3 scripts/episteme.py <subcommand>` (`20` subcommands: `init`, `status`, `next`, `route`, `probe`, `harvest`, `ideate`, `questions`, `screen`, `curate`, `packet`, `ingest-strategy`, `verify-refs`, `verify-compute`, `reverse-outline`, `preflight`, `disclosure`, `validate`, `check`, `mcp`). Live `--source auto` retrieval falls back by `--discipline` (arXiv + Crossref for `computational-ai`, Crossref + Europe PMC for `materials-chemical`, Europe PMC for `life-medical`/default). MCP-capable clients (Claude Desktop/Cowork, Claude Code, Cursor, Codex CLI) can launch `scripts/episteme_mcp.py` (`18` tools including `episteme_next`, strict schema validation) using [adapters/mcp/mcp-config-examples.json](adapters/mcp/mcp-config-examples.json).

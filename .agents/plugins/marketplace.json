@@ -5,7 +5,7 @@
   "plugins": [
     {
       "name": "episteme-rd-kernel",
-      "version": "2.5.0",
+      "version": "2.5.1",
       "description": "Universal scientific & R&D constitution, provenance schemas, immutable-path guards, and deterministic validator.",
       "source": {
         "type": "local",

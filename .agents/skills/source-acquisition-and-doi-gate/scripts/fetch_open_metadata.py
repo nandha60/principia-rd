@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-USER_AGENT = "episteme-rd/2.5.0"
+USER_AGENT = "episteme-rd/2.5.1"
 DOI_PREFIX_RE = re.compile(r"^(?:https?://(?:dx\.)?doi\.org/|doi:)", re.IGNORECASE)
 DEPRECATED_UNPAYWALL_SEARCH_RE = re.compile(r"/v2/search(?:\b|/|\?|$)", re.IGNORECASE)
 OA_OPEN_VALUES = {"open", "gold", "green", "hybrid", "bronze", "oa", "true"}
@@ -795,14 +795,24 @@ def _live_fetch_europepmc(
     per_page: int = 100,
     checkpoint_path: Path | None = None,
     probe: bool = False,
+    primary_only: bool = False,
+    discipline: str = "",
 ) -> list[dict[str, Any]]:
     records: list[dict[str, Any]] = []
     page_size = max(1, min(100, per_page))
-    q_parts = [query.strip()]
+    base_query = query.strip()
+    q_parts = [base_query]
     if year_min is not None or year_max is not None:
         lo = year_min if year_min is not None else 1900
         hi = year_max if year_max is not None else 2100
         q_parts.append(f"(PUB_YEAR:[{lo} TO {hi}])")
+    is_rct_q = bool(re.search(r"\b(randomized controlled trial|randomised controlled trial|rct)\b", base_query, re.IGNORECASE))
+    apply_primary_filter = (
+        "pub_type:" not in base_query.lower()
+        and (primary_only or (discipline.strip().lower() == "life-medical" and is_rct_q))
+    )
+    if apply_primary_filter:
+        q_parts.append('NOT PUB_TYPE:"Review"')
     epmc_query = " AND ".join(q_parts)
     cursor = "*"
     pages_fetched = 0
@@ -817,6 +827,19 @@ def _live_fetch_europepmc(
         url = "https://www.ebi.ac.uk/europepmc/webservices/rest/search?" + urllib.parse.urlencode(params)
         data = _fetch_json(url, mailto, timeout=25)
         batch = ((data.get("resultList") or {}).get("result") or [])
+        if not batch and pages_fetched == 0 and apply_primary_filter:
+            # Automatic fallback to unfiltered query if NOT PUB_TYPE:"Review" returned zero hits
+            unfiltered_parts = [base_query]
+            if year_min is not None or year_max is not None:
+                lo = year_min if year_min is not None else 1900
+                hi = year_max if year_max is not None else 2100
+                unfiltered_parts.append(f"(PUB_YEAR:[{lo} TO {hi}])")
+            epmc_query = " AND ".join(unfiltered_parts)
+            params["query"] = epmc_query
+            url = "https://www.ebi.ac.uk/europepmc/webservices/rest/search?" + urllib.parse.urlencode(params)
+            data = _fetch_json(url, mailto, timeout=25)
+            batch = ((data.get("resultList") or {}).get("result") or [])
+            apply_primary_filter = False
         pages_fetched += 1
         if not batch:
             break
@@ -850,6 +873,7 @@ def _live_fetch_records(
     year_min: int | None = None,
     year_max: int | None = None,
     discipline: str = "",
+    primary_only: bool = False,
 ) -> list[dict[str, Any]]:
     assert_unpaywall_url_allowed(unpaywall_base)
     if source == "europepmc":
@@ -862,6 +886,8 @@ def _live_fetch_records(
             per_page=per_page,
             checkpoint_path=checkpoint_path,
             probe=probe,
+            primary_only=primary_only,
+            discipline=discipline,
         )
     if source == "arxiv":
         return _live_fetch_arxiv(
@@ -1066,6 +1092,8 @@ def _live_fetch_records(
             per_page=per_page,
             checkpoint_path=checkpoint_path,
             probe=probe,
+            primary_only=primary_only,
+            discipline=discipline,
         )
 
     if probe:
@@ -1864,6 +1892,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Disable XML-first full-text prioritization.",
     )
     parser.add_argument(
+        "--primary-only",
+        action="store_true",
+        help="Exclude review articles (PUB_TYPE:'Review') in Europe PMC live queries when available.",
+    )
+    parser.add_argument(
         "--queue-csv",
         type=Path,
         default=Path("requests/author_pdf_queue.csv"),
@@ -1966,6 +1999,7 @@ def main(argv: list[str] | None = None) -> int:
                     year_min=args.year_min,
                     year_max=args.year_max,
                     discipline=args.discipline,
+                    primary_only=args.primary_only,
                 )
                 report = process_metadata(
                     raw_records=raw_records,

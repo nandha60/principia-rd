@@ -13,6 +13,7 @@ python3 scripts/episteme.py route --list
 python3 scripts/episteme.py route --workspace workspace/<slug> --stage 3 --json
 python3 scripts/episteme.py status --workspace workspace/<slug>
 python3 scripts/episteme.py next --workspace workspace/<slug> --target-app auto --write
+python3 scripts/episteme.py curate --mode flat-corpus --input-jsonl workspace/<slug>/discovery/02_corpus_unified.jsonl --out-master workspace/<slug>/synthesis/master_reference_pool.json
 python3 scripts/episteme.py init --slug my-study --platform claude-cowork-code
 ```
 Every provisioned workspace records `primary_platform` and `allow_cross_app_relay: true` in `manifest.yaml`, a `## Platform Relay State` block in `state/ACTIVE_RESUME.md` pointing to `discovery/packets/`, and a copy-paste 4-Part Relay Card written to `handoffs/next_prompt.md` by `episteme.py next --write`.

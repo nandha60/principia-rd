@@ -602,6 +602,10 @@ def run_funnel(
     funnel_mode, eff_min, eff_max = _resolve_funnel_mode(
         article_type, target_fit_min, target_fit_max, len(candidates)
     )
+    if target_fit_max is None and gold_set:
+        present_gold = sum(1 for rec in candidates if rec["_doi"] in gold_set)
+        if present_gold > 0:
+            eff_max = max(eff_max, len(candidates))
 
     query_tokens: list[str] = []
     for term in seed_terms:
@@ -972,6 +976,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seed-dois", default="", help="Comma-separated positive seed DOIs.")
     parser.add_argument("--seed-concepts", default="", help="Comma-separated positive seed concepts.")
     parser.add_argument("--gold-seeds", default="", help="Comma-separated DOIs or JSON/TXT path for 100%% recall calibration.")
+    parser.add_argument("--query", default="", help="Optional query text whose terms boost lexical relevance scoring.")
+    parser.add_argument("--evidence-boundary", type=Path, default=None, help="Optional evidence_boundary.json supplying inclusion/exclusion terms.")
     parser.add_argument("--negative-terms", default="", help="Comma-separated negative exclusion terms.")
     parser.add_argument("--target-fit-min", type=int, default=None, help="Optional SAFE minimum target included pool.")
     parser.add_argument("--target-fit-max", type=int, default=None, help="Optional SAFE maximum target included pool.")
@@ -1032,8 +1038,19 @@ def main(argv: list[str] | None = None) -> int:
     try:
         raw_records = load_records(args.input)
         seed_dois, seed_terms = load_seeds(args.seeds, args.seed_dois, args.seed_concepts)
-        gold_seed_set = load_gold_seeds(args.gold_seeds)
+        if args.query.strip():
+            seed_terms = list(seed_terms) + [args.query.strip()]
         neg_terms = [t.strip() for t in args.negative_terms.split(",") if t.strip()]
+        if args.evidence_boundary is not None and args.evidence_boundary.is_file():
+            eb = json.loads(args.evidence_boundary.read_text(encoding="utf-8"))
+            if isinstance(eb, dict):
+                for inc in eb.get("strict_confirmed_criteria") or []:
+                    if str(inc).strip():
+                        seed_terms.append(str(inc).strip())
+                for exc_t in eb.get("opposite_question_exclusions") or []:
+                    if str(exc_t).strip():
+                        neg_terms.append(str(exc_t).strip())
+        gold_seed_set = load_gold_seeds(args.gold_seeds)
         funnel, prisma_counts, ok = run_funnel(
             raw_records=raw_records,
             seed_dois=seed_dois,

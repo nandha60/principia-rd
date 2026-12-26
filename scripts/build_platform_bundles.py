@@ -13,7 +13,7 @@ from typing import Any
 
 CANONICAL_PLUGIN_NAME = "episteme-rd-kernel"
 ORCHESTRATOR_SKILL = "episteme-rd-orchestrator"
-BUNDLE_VERSION = "2.5.0"
+BUNDLE_VERSION = "2.5.1"
 MAX_BUNDLE_FILES = 39
 
 INCLUDE_PATHS = (
@@ -203,7 +203,12 @@ def _render_artifact_contracts_md() -> str:
         "## 5. NotebookLM & Web-Chat Upload Rules\n"
         "- **NotebookLM**: Upload ONLY `.md`, `.txt`, or `.pdf` sources (never upload raw `.json`, `.jsonl`, `.yaml`, or `.csv`).\n"
         "- **Gemini / Claude / ChatGPT Web**: Prefer Markdown handoffs (`handoffs/02_problem-options_*.md`, `handoffs/01_figures-outline.md`, `discovery/packets/packet_<id>.md`) and keep uploads under `200 KB` / `1,500` lines.\n"
-        "- **Local Verification**: Always run `python3 scripts/episteme.py next --workspace <slug> --target-app <app>` after editing workspace artifacts.\n"
+        "- **Local Verification**: Always run `python3 scripts/episteme.py next --workspace <slug> --target-app <app>` after editing workspace artifacts.\n\n"
+        "## 6. Track-Specific Preflight Checklists & Flat-Corpus Curation\n"
+        "- **Flat-Corpus Comparator Curation (`figures-first-empirical`)**: `python3 scripts/episteme.py curate --mode flat-corpus --input-jsonl discovery/02_corpus_unified.jsonl --discipline <disc> --out-master synthesis/master_reference_pool.json`.\n"
+        "- **`systematic-review`**: Title, Abstract, PRISMA screening counts (`screened`, `excluded`, `included`), dedicated **Risk of Bias** subsection, >=1 Markdown figure/diagram (`![Figure 1](...)`), **Funding**, **AI Disclosure**.\n"
+        "- **`original-research-computational`**: Methods/Results/Discussion/Abstract, exact metrics + `random_seed` + software versions matching `data/raw/raw_compute_outputs.json`, explicit **Validation Boundary (`in silico`)** statement, >=1 Markdown figure embed, Markdown table or `Table 1:` caption, **Funding**, **AI Disclosure**.\n"
+        "- **`original-research-empirical`**: Methods/Results/Discussion/Abstract, exact stats/units matching `data/raw/`, >=1 figure + >=1 table, **Funding**, **AI Disclosure**.\n"
     )
 
 

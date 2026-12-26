@@ -1063,6 +1063,23 @@ def analyze_gaps(
             "low_oa_concepts": low_oa_concepts,
             "retracted_excluded_count": len(retracted_dois),
         },
+        "candidate_gold_seeds": [
+            {
+                "doi": normalize_doi(str(r.get("doi") or "")),
+                "citation_tag": (
+                    f"({str((r.get('authors') or ['Unknown'])[0]).split(',')[0].split()[-1]} et al., {r.get('year') or ''})"
+                    if isinstance(r.get("authors"), list) and r.get("authors")
+                    else f"(Ref, {r.get('year') or ''})"
+                ),
+                "year": r.get("year") or "",
+                "study_type": str(r.get("study_type") or r.get("type") or "").strip(),
+                "title": str(r.get("title") or "").strip(),
+            }
+            for r in sorted(
+                (x for x in active if normalize_doi(str(x.get("doi") or ""))),
+                key=lambda x: (1 if _is_review(x) else 0, -_safe_int(x.get("cited_by_count"), 0)),
+            )[:15]
+        ],
         "simulated_ideas": simulated_ideas,
     }
 
@@ -1147,6 +1164,21 @@ def render_author_brief_md(gap_map: dict[str, Any]) -> str:
             )
     else:
         lines.append("- **Low-OA Concepts (<50% open, freq>=3)**: None detected.")
+    cand_seeds = gap_map.get("candidate_gold_seeds") or []
+    if cand_seeds:
+        lines.extend(
+            [
+                "",
+                "## Candidate Gold-Seed DOIs (Real Corpus Records)",
+                "| DOI | Citation Tag | Year | Study Type | Title |",
+                "| --- | --- | ---: | --- | --- |",
+            ]
+        )
+        for cs in cand_seeds[:15]:
+            t_clean = str(cs.get("title") or "").replace("|", "/").strip()[:110]
+            lines.append(
+                f"| `{cs['doi']}` | {cs.get('citation_tag', '')} | {cs.get('year', '')} | `{cs.get('study_type', '')}` | {t_clean} |"
+            )
     lines.extend(
         [
             "",

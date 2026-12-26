@@ -1891,7 +1891,7 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
                     "for fn in expected:\n"
                     "    assert (rel/fn).is_file(), f'Missing {rel/fn}'\n"
                     "mf=json.loads((rel/'plugin-manifest.json').read_text(encoding='utf-8'))\n"
-                    "assert mf['bundle_version']=='2.5.0', mf\n"
+                    "assert mf['bundle_version']=='2.5.1', mf\n"
                     "assert len(mf['mcp_tools'])==18 and 'episteme_next' in mf['mcp_tools'], mf\n"
                     "for zname in expected[:3]:\n"
                     "    zp=rel/zname\n"
@@ -1954,21 +1954,17 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
                     "    subprocess.run([sys.executable,'scripts/episteme.py','init','--slug','sr-v251','--base-dir',str(tp),'--article-type','systematic-review','--discipline','life-medical','--strategy','question-matrix-curated'],check=True,stdout=subprocess.DEVNULL)\n"
                     "    sr=tp/'sr-v251'\n"
                     "    def nxt(ws): return json.loads(subprocess.check_output([sys.executable,'scripts/episteme.py','next','--workspace',str(ws),'--json'],text=True))\n"
-                    "    # Stage 0 -> 1 harvest\n"
                     "    assert nxt(sr)['state_key']=='qm_harvest'\n"
                     "    (sr/'discovery/02_corpus_unified.jsonl').write_text('{\"doi\":\"10.1/a\"}\\n',encoding='utf-8')\n"
-                    "    # Stage 1 -> 2 ideate\n"
                     "    assert nxt(sr)['state_key']=='qm_ideate'\n"
                     "    (sr/'discovery/03_landscape_ideation.json').write_text('{\"simulated_ideas\":[]}',encoding='utf-8')\n"
-                    "    # Stub evidence_boundary.json & missing outline.json MUST stay at HCP 2 (NEVER emit questions)\n"
                     "    c_hcp2=nxt(sr)\n"
                     "    assert c_hcp2['state_key']=='qm_lock_boundary_outline' and c_hcp2['hcp_gate']=='HCP 2', c_hcp2\n"
                     "    assert ' questions ' not in c_hcp2['local_verification_command'], c_hcp2\n"
-                    "    # Lock EB + valid outline -> SR MUST emit screen BEFORE questions\n"
                     "    (sr/'discovery/evidence_boundary.json').write_text(json.dumps({'status':'locked','strict_confirmed_criteria':['randomized controlled trial']}),encoding='utf-8')\n"
                     "    (sr/'discovery/outline.json').write_text(json.dumps({'sections':[{'id':'1','title':'Methods'},{'id':'2','title':'Results'}]}),encoding='utf-8')\n"
                     "    c_scr=nxt(sr)\n"
-                    "    assert c_scr['state_key']=='qm_sr_screen' and 'screen ' in c_scr['local_verification_command'], c_scr\n"
+                    "    assert c_scr['state_key']=='qm_sr_screen' and 'screen ' in c_scr['local_verification_command'] and '--target-fit-max' in c_scr['local_verification_command'], c_scr\n"
                     "    (sr/'discovery/04_screening_triage.json').write_text('{}',encoding='utf-8')\n"
                     "    assert nxt(sr)['state_key']=='qm_questions'\n"
                     "    (sr/'discovery/01_question_matrix.json').write_text('{\"questions\":[]}',encoding='utf-8')\n"
@@ -1977,24 +1973,33 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
                     "    c_cur=nxt(sr)\n"
                     "    assert c_cur['state_key']=='qm_curate' and 'master_reference_pool.json' in c_cur['local_verification_command'], c_cur\n"
                     "    (sr/'synthesis/master_reference_pool.json').write_text('{\"records\":[]}',encoding='utf-8')\n"
-                    "    assert nxt(sr)['state_key']=='qm_packet'\n"
+                    "    # Interleaved packet_1 -> draft_1 -> packet_2(--continuity-file) -> draft_2 -> assemble\n"
+                    "    assert nxt(sr)['state_key']=='qm_packet' and 'packet_1.md' in nxt(sr)['local_verification_command']\n"
                     "    (sr/'discovery/packets').mkdir(parents=True,exist_ok=True)\n"
                     "    (sr/'discovery/packets/packet_1.md').write_text('# P1\\n',encoding='utf-8')\n"
-                    "    (sr/'discovery/packets/packet_2.md').write_text('# P2\\n',encoding='utf-8')\n"
-                    "    # Stub manuscript/manuscript.qmd MUST NOT skip Stage 4->5 isolated drafting\n"
-                    "    c_d=nxt(sr)\n"
-                    "    assert c_d['state_key']=='qm_draft_section' and c_d['chat_mode']=='OPEN FRESH CHAT', c_d\n"
+                    "    c_d1=nxt(sr)\n"
+                    "    assert c_d1['state_key']=='qm_draft_section' and c_d1['chat_mode']=='OPEN FRESH CHAT', c_d1\n"
                     "    real_body=' '.join(['evidence']*90)+'\\n'\n"
+                    "    (sr/'manuscript/section_1.md').write_text(real_body,encoding='utf-8')\n"
+                    "    (sr/'handoffs').mkdir(parents=True,exist_ok=True)\n"
+                    "    (sr/'handoffs/continuity_1.md').write_text('- prior line 1\\n',encoding='utf-8')\n"
+                    "    c_p2=nxt(sr)\n"
+                    "    assert c_p2['state_key']=='qm_packet' and 'packet_2.md' in c_p2['local_verification_command'] and '--continuity-file' in c_p2['local_verification_command'], c_p2\n"
+                    "    (sr/'discovery/packets/packet_2.md').write_text('# P2\\n',encoding='utf-8')\n"
+                    "    assert nxt(sr)['state_key']=='qm_draft_section'\n"
+                    "    (sr/'manuscript/section_2.md').write_text(real_body,encoding='utf-8')\n"
+                    "    assert nxt(sr)['state_key']=='qm_assemble_draft'\n"
                     "    (sr/'manuscript/draft_assembled.md').write_text(real_body,encoding='utf-8')\n"
                     "    assert nxt(sr)['state_key']=='qm_verify_preflight'\n"
-                    "    # OR figures-first stub check\n"
                     "    subprocess.run([sys.executable,'scripts/episteme.py','init','--slug','or-v251','--base-dir',str(tp),'--article-type','original-research-empirical','--discipline','materials-chemical','--strategy','figures-first-empirical'],check=True,stdout=subprocess.DEVNULL)\n"
                     "    orw=tp/'or-v251'\n"
                     "    assert nxt(orw)['state_key']=='ff_lock_raw'\n"
                     "    (orw/'data/raw/exp.csv').write_text('a,b\\n1,2\\n',encoding='utf-8')\n"
                     "    assert nxt(orw)['state_key']=='ff_ingest_figures'\n"
                     "    (orw/'discovery/outline_figures_first.json').write_text('{\"display_assets\":[]}',encoding='utf-8')\n"
-                    "    assert nxt(orw)['state_key']=='ff_comparator_pool'\n"
+                    "    assert nxt(orw)['state_key']=='ff_comparator_harvest'\n"
+                    "    (orw/'discovery/02_corpus_unified.jsonl').write_text('{\"doi\":\"10.1/c\"}\\n',encoding='utf-8')\n"
+                    "    assert nxt(orw)['state_key']=='ff_comparator_curate'\n"
                     "    (orw/'synthesis/master_reference_pool.json').write_text('{\"records\":[]}',encoding='utf-8')\n"
                     "    c_ofd=nxt(orw)\n"
                     "    assert c_ofd['state_key']=='ff_draft' and c_ofd['chat_mode']=='OPEN FRESH CHAT', c_ofd\n"
@@ -2024,7 +2029,6 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
                     "        assert st['state_key']==nx['state_key'], (strat, st['state_key'], nx['state_key'])\n"
                     "        assert st['next_command']==nx['local_verification_command'], (strat, st['next_command'], nx['local_verification_command'])\n"
                     "        assert nx['target_app']=='notebooklm'\n"
-                    "    # Trigger [FORMAT_NOTE] on NotebookLM when a .json file is attached\n"
                     "    qm=tp/'p-questi'\n"
                     "    (qm/'discovery/02_corpus_unified.jsonl').write_text('{\"doi\":\"10.1/x\"}\\n',encoding='utf-8')\n"
                     "    nb=json.loads(subprocess.check_output([sys.executable,'scripts/episteme.py','next','--workspace',str(qm),'--target-app','notebooklm','--json'],text=True))\n"
@@ -2052,10 +2056,80 @@ def build_checks(tmp_dir: Path) -> list[CheckSpec]:
                     "        assert 'episteme-rd-orchestrator/references/outline.schema.json' in names, (zname, names)\n"
                     "        assert 'episteme-rd-orchestrator/references/artifact-contracts.md' in names, (zname, names)\n"
                     "        ac=zf.read('episteme-rd-orchestrator/references/artifact-contracts.md').decode('utf-8')\n"
-                    "        for tok in ['raw_compute_outputs.json','gold_seeds.json','NotebookLM','evidence_boundary.json','outline.json']:\n"
+                    "        for tok in ['raw_compute_outputs.json','gold_seeds.json','NotebookLM','evidence_boundary.json','outline.json','flat-corpus','Risk of Bias','Validation Boundary']:\n"
                     "            assert tok in ac, (zname, tok)\n"
                     "        if 'gemini' in zname:\n"
                     "            assert not any(n.endswith('.py') or n.endswith('.sh') for n in names), names\n"
+                    "sys.exit(0)\n"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="v251_packet_abstracts_and_gold_seed_table",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys, tempfile\n"
+                    "from pathlib import Path\n"
+                    "with tempfile.TemporaryDirectory() as td:\n"
+                    "    tp=Path(td)\n"
+                    "    corp=tp/'c.jsonl'; gj=tp/'g.json'; gmd=tp/'g.md'; mp=tp/'mp.json'; pkt=tp/'p1.md'\n"
+                    "    rows=[\n"
+                    "        {'doi':f'10.1000/sglt.{i}','title':f'Randomized trial {i} of SGLT2 inhibitor','abstract':f'Patients had eGFR <60 mL/min and HR 0.8{i}.','year':2025,'authors':['Smith J'],'journal':'Lancet','study_type':'research-article','is_oa':True,'concepts':['sglt2','heart failure']}\n"
+                    "        for i in range(1,16)\n"
+                    "    ]\n"
+                    "    corp.write_text('\\n'.join(json.dumps(r) for r in rows)+'\\n',encoding='utf-8')\n"
+                    "    subprocess.run([sys.executable,'scripts/episteme.py','ideate','--input',str(corp),'--article-type','critical-review','--discipline','life-medical','--out-json',str(gj),'--out-md',str(gmd)],check=True,stdout=subprocess.DEVNULL)\n"
+                    "    md_txt=gmd.read_text(encoding='utf-8')\n"
+                    "    assert '## Candidate Gold-Seed DOIs' in md_txt and md_txt.count('10.1000/sglt.')>=3, md_txt\n"
+                    "    subprocess.run([sys.executable,'scripts/episteme.py','curate','--mode','flat-corpus','--input-jsonl',str(corp),'--discipline','life-medical','--out-master',str(mp)],check=True,stdout=subprocess.DEVNULL)\n"
+                    "    subprocess.run([sys.executable,'scripts/episteme.py','packet','--section-id','1','--master-pool',str(mp),'--discipline','life-medical','--out-packet',str(pkt)],check=True,stdout=subprocess.DEVNULL)\n"
+                    "    ptxt=pkt.read_text(encoding='utf-8')\n"
+                    "    assert '## Grounded Evidence Snippets' in ptxt and 'Randomized trial 1 of SGLT2 inhibitor' in ptxt and 'eGFR <60 mL/min' in ptxt, ptxt\n"
+                    "    assert 'vehicle/bulk/comparator' not in ptxt, ptxt\n"
+                    "sys.exit(0)\n"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="v251_or_comparator_split_and_preflight_regex",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, subprocess, sys, tempfile\n"
+                    "from pathlib import Path\n"
+                    "with tempfile.TemporaryDirectory() as td:\n"
+                    "    tp=Path(td)\n"
+                    "    draft=tp/'or.md'\n"
+                    "    draft.write_text('# Title\\n\\n## Abstract\\nBenchmark test.\\n\\n## Methods\\nPython 3.12 with random_seed = 42 comparing BM25 baseline.\\n\\n## Results\\nSee Table 1: metrics in tables/table1_ir.csv.\\n\\n![Chart](fig1.svg)\\n\\n## Discussion\\n**Limitations & Validation Boundary**: heuristic labels only.\\n\\n## Declarations\\nFunding: none. AI disclosure: local checks.\\n',encoding='utf-8')\n"
+                    "    rp=subprocess.run([sys.executable,'scripts/episteme.py','preflight','--input',str(draft),'--profile','elsevier','--article-type','original-research-computational'],capture_output=True,text=True,check=False)\n"
+                    "    assert rp.returncode==0, (rp.stdout, rp.stderr)\n"
+                    "    pd=json.loads(rp.stdout)\n"
+                    "    assert pd['metrics']['tables']>=1, pd['metrics']\n"
+                    "sys.exit(0)\n"
+                ),
+            ),
+            expected_exit=0,
+        ),
+        CheckSpec(
+            name="v251_version_sync_and_release_bundles",
+            cmd=(
+                sys.executable,
+                "-c",
+                (
+                    "import json, sys, zipfile\n"
+                    "from pathlib import Path\n"
+                    "for mp in ['plugin.json','.claude-plugin/plugin.json']:\n"
+                    "    assert json.loads(Path(mp).read_text(encoding='utf-8'))['version']=='2.5.1', mp\n"
+                    "mf=json.loads(Path('dist/release-bundles/plugin-manifest.json').read_text(encoding='utf-8'))\n"
+                    "assert mf['bundle_version']=='2.5.1' and len(mf['mcp_tools'])==18, mf\n"
+                    "for fn in ['episteme-rd-orchestrator-gemini.zip','episteme-rd-orchestrator-claude.zip','episteme-rd-orchestrator-chatgpt-codex.zip']:\n"
+                    "    with zipfile.ZipFile(Path('dist/release-bundles')/fn) as zf:\n"
+                    "        assert zf.testzip() is None, fn\n"
                     "sys.exit(0)\n"
                 ),
             ),

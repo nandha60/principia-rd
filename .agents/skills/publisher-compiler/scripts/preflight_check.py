@@ -520,7 +520,10 @@ def _check_article_type_gates(
                 f"article_type '{article_type}': missing software/version/parameter reproducibility lock."
             )
         has_seed_conv = bool(
-            re.search(r"\b(seed\w*|random state|convergence|tolerance|stopping criterion|deterministic)\b", lower)
+            re.search(
+                r"(?:^|[^a-z0-9])seed\w*|random[_\s\-]*seed|seed[_\s\-]*value|random[_\s\-]*state|convergence|tolerance|stopping criterion|deterministic",
+                lower,
+            )
         )
         if not has_seed_conv:
             violations.append(
@@ -535,7 +538,7 @@ def _check_article_type_gates(
             )
         has_boundary = bool(
             re.search(
-                r"\b(in[\s\-]silico|computational limitation\w*|simulation boundar\w*|experimental validation|not experimentally validated|requires wet[\s\-]lab|model limitation\w*|external validation)\b",
+                r"\b(in[\s\-]silico|computational limitation\w*|computational validation|simulation boundar\w*|validation[\s\-]boundar\w*|limitations?\s*(?:&|and)\s*validation|experimental validation|not experimentally validated|requires wet[\s\-]lab|model limitation\w*|external validation)\b",
                 lower,
             )
         )
@@ -619,7 +622,17 @@ def run_preflight(
     # 4. Figure and table count caps
     images = list(IMAGE_RE.finditer(body_no_code))
     figure_count = len(images) + quarto_fig_count
-    table_count = len(TABLE_SEP_RE.findall(body_no_code)) + quarto_tbl_count
+    pipe_tables = len(TABLE_SEP_RE.findall(body_no_code)) + quarto_tbl_count
+    csv_or_caption_tables = len(
+        set(
+            re.findall(
+                r"(?:\*{0,2}\btable\s+(\d+)\s*[:.]|tables/table(\d+)|table(\d+)[_-][A-Za-z0-9_-]*\.csv)",
+                body_no_code,
+                re.IGNORECASE,
+            )
+        )
+    )
+    table_count = pipe_tables if pipe_tables > 0 else csv_or_caption_tables
     if figure_count > limits["max_figures"]:
         violations.append(
             f"Figure count {figure_count} exceeds max_figures={limits['max_figures']} ({profile_name})."

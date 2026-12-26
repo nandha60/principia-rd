@@ -12,7 +12,7 @@
       "name": "episteme-rd-kernel",
       "source": "./",
       "description": "Universal scientific & R&D constitution, provenance schemas, immutable-path guards, and deterministic validator.",
-      "version": "2.5.0",
+      "version": "2.5.1",
       "category": "research"
     }
   ]

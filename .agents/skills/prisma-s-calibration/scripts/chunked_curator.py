@@ -80,6 +80,30 @@ def clean_html_text(raw: Any) -> str:
     return re.sub(r"\s+", " ", out).strip()
 
 
+def _discipline_control_gap_note(discipline: str) -> str:
+    d = discipline.strip().lower()
+    if d == "life-medical":
+        return "missing explicit placebo/comparator, blinding, or ITT control"
+    if d == "computational-ai":
+        return "missing explicit baseline/ablation or deterministic seed control"
+    if d == "materials-chemical":
+        return "missing explicit reference-standard or characterization control"
+    return "missing explicit vehicle/bulk/comparator control"
+
+
+def _excerpt_text(raw: Any, limit: int = 500) -> str:
+    """Collapse whitespace/tabs and truncate cleanly on a sentence or word boundary preserving '<'."""
+    text = clean_html_text(raw)
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    sent_end = max(cut.rfind(". "), cut.rfind("; "))
+    if sent_end >= int(limit * 0.55):
+        return cut[: sent_end + 1].strip()
+    sp = cut.rfind(" ")
+    return (cut[:sp] if sp > 0 else cut).rstrip(" ,;:-") + "…"
+
+
 def normalize_doi(raw: str) -> str:
     return DOI_PREFIX_RE.sub("", raw.strip()).strip().lower()
 
@@ -794,7 +818,7 @@ def run_section_batches(
             ctrl_gap = str(ctrl_raw).lower() in {"true", "1", "yes"}
         else:
             ctrl_gap = (role == "primary_evidence") and not bool(CONTROL_PRESENT_RE.search(text))
-        ctrl_note = str(rec.get("control_equivalence_note") or ("missing explicit vehicle/bulk/comparator control" if ctrl_gap else "")).strip()
+        ctrl_note = str(rec.get("control_equivalence_note") or (_discipline_control_gap_note(discipline) if ctrl_gap else "")).strip()
 
         if is_bad:
             excl_code = f"EXCL_{bad_reason.upper()}"
@@ -813,8 +837,10 @@ def run_section_batches(
             "author_year_tag": _make_author_year_tag(rec),
             "doi": doi,
             "title": clean_title,
+            "abstract": _excerpt_text(rec.get("abstract") or "", limit=600),
             "journal": clean_html_text(rec.get("journal") or rec.get("venue") or ""),
             "year": yr,
+            "study_type": str(rec.get("study_type") or rec.get("type") or "").strip(),
             "is_preprint": is_prep,
             "evidence_role": role,
             "evidence_boundary": eb,
@@ -989,8 +1015,10 @@ def build_section_packet(
             note = str(r.get("internal_contradiction_note") or "internal contradiction/correction signal").strip()
             warnings.append(f"- **Contradiction Warning** `{tag}`: {note}")
         if r.get("control_equivalence_gap") is True or str(r.get("control_equivalence_gap") or "").lower() == "true":
-            note = str(r.get("control_equivalence_note") or "control equivalence gap").strip()
-            warnings.append(f"- **Control-Equivalence Gap** `{tag}`: {note}")
+            raw_note = str(r.get("control_equivalence_note") or "").strip()
+            if not raw_note or raw_note == "missing explicit vehicle/bulk/comparator control":
+                raw_note = _discipline_control_gap_note(discipline)
+            warnings.append(f"- **Control-Equivalence Gap** `{tag}`: {raw_note}")
 
     lines = [
         f"# Isolated Section Drafting Packet — Section `{sec_target}`",
@@ -1032,6 +1060,25 @@ def build_section_packet(
                 f"| {tag}{marker} | `{r.get('doi', '')}` | `{r.get('evidence_role', '')}` | "
                 f"`{r.get('evidence_boundary', '')}` | `{r.get('quality_tier', '')}` |"
             )
+
+    lines.extend(["", "## Grounded Evidence Snippets (Title + Abstract Excerpt)"])
+    if active:
+        for r in active:
+            tag = str(r.get("author_year_tag") or _make_author_year_tag(r))
+            doi = normalize_doi(str(r.get("doi") or ""))
+            yr = str(r.get("year") or "").strip()
+            venue = clean_html_text(r.get("journal") or r.get("venue") or "").strip() or "n/a"
+            stype = str(r.get("study_type") or r.get("type") or "").strip() or "unspecified"
+            role = str(r.get("evidence_role") or "").strip()
+            title = clean_html_text(r.get("title") or "").strip()
+            excerpt = _excerpt_text(r.get("abstract") or "", limit=480)
+            lines.append(
+                f"- **{tag}** | `{doi}` | {yr} | {venue} | `{stype}` | `{role}`\n"
+                f"  - **Title:** {title}\n"
+                f"  - **Excerpt:** {excerpt if excerpt else 'Abstract unavailable in local metadata.'}"
+            )
+    else:
+        lines.append("- None.")
 
     if quarantined:
         lines.extend(["", "## Quarantined (Preprint / Missing-DOI — Do Not Cite as Primary Evidence)"])
@@ -1077,17 +1124,18 @@ def main(argv: list[str] | None = None) -> int:
         prog="chunked_curator.py",
         description=(
             "Stream Scopus/OpenAlex exports in 100-200 row chunks with exact PRISMA conservation, "
-            "curate question-batch outputs into 3-way evidence boundary tables and master reference pool, "
+            "curate question-batch or flat-corpus outputs into 3-way evidence boundary tables and master reference pool, "
             "or emit stateless anti-context-rot isolated section drafting packets."
         ),
     )
     parser.add_argument(
         "--mode",
         required=True,
-        choices=["scopus-chunks", "section-batches", "section-packet"],
+        choices=["scopus-chunks", "section-batches", "section-packet", "flat-corpus"],
         help="Curation mode.",
     )
     parser.add_argument("--input", type=Path, default=None, help="Input CSV/JSONL/JSON file (or directory for section-batches).")
+    parser.add_argument("--input-jsonl", type=Path, default=None, help="Input JSONL corpus path for flat-corpus mode.")
     parser.add_argument("--chunk-size", type=int, default=150, help="Chunk size for scopus-chunks mode (default: 150, allowed: 100-200).")
     parser.add_argument("--batch-size", type=int, default=8, help="Reference batch size metadata for section-batches mode (default: 8).")
     parser.add_argument("--evidence-boundary", type=Path, default=None, help="Optional evidence-boundary JSON.")
@@ -1098,6 +1146,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--section-id", default="", help="Target section ID for section-packet mode.")
     parser.add_argument("--master-pool", type=Path, default=None, help="Master reference pool JSON/CSV for section-packet mode.")
     parser.add_argument("--prior-continuity", type=Path, default=None, help="Optional prior section continuity Markdown (capped at 10 lines).")
+    parser.add_argument("--continuity-file", type=Path, default=None, help="Alias for --prior-continuity.")
     parser.add_argument("--out-packet", type=Path, default=None, help="Output Markdown path for section-packet mode.")
     parser.add_argument("--discipline", default="", help="Optional discipline profile slug (auto-detected from nearby manifest.yaml when omitted).")
     parser.add_argument("--allow-preprints", action="store_true", help="Allow preprints into active curation/packet allow-list.")
@@ -1105,8 +1154,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        in_path = args.input_jsonl if (args.mode == "flat-corpus" and args.input_jsonl is not None) else args.input
         eff_disc = args.discipline.strip().lower() or _detect_discipline_from_manifest(
-            args.input, args.master_pool, args.out_master, args.out_packet
+            in_path, args.master_pool, args.out_master, args.out_packet
         )
         if args.mode == "section-packet":
             if not args.section_id.strip():
@@ -1115,19 +1165,25 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("--master-pool is required for --mode section-packet.")
             if args.out_packet is None:
                 raise ValueError("--out-packet is required for --mode section-packet.")
+            cont_path = args.prior_continuity or args.continuity_file
             summary, errors = build_section_packet(
                 section_id=args.section_id,
                 master_pool_path=args.master_pool,
                 out_packet=args.out_packet,
-                prior_continuity=args.prior_continuity,
+                prior_continuity=cont_path,
                 allow_empty=args.allow_empty,
                 discipline=eff_disc,
                 allow_preprints=args.allow_preprints,
             )
         else:
-            if args.input is None:
-                raise ValueError(f"--input is required for --mode {args.mode}.")
-            records = load_input_records(args.input)
+            if in_path is None:
+                raise ValueError(f"--input (or --input-jsonl for flat-corpus) is required for --mode {args.mode}.")
+            records = load_input_records(in_path)
+            if args.mode == "flat-corpus":
+                default_sec = args.section_id.strip() or "1"
+                for rec in records:
+                    if not str(rec.get("section_id") or rec.get("primary_section") or "").strip():
+                        rec["section_id"] = default_sec
             boundary = load_boundary(args.evidence_boundary)
             if args.mode == "scopus-chunks":
                 summary, errors = run_scopus_chunks(
@@ -1151,6 +1207,8 @@ def main(argv: list[str] | None = None) -> int:
                     discipline=eff_disc,
                     allow_preprints=args.allow_preprints,
                 )
+                if args.mode == "flat-corpus":
+                    summary["mode"] = "flat-corpus"
     except Exception as exc:  # noqa: BLE001
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
